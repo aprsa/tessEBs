@@ -503,7 +503,6 @@ class ApiTicAddView(View):
 
 
 @method_decorator(login_required, name='dispatch')
-@method_decorator(csrf_exempt, name='dispatch')
 class ApiEphemAddView(View):
     def post(self, request):
         try:
