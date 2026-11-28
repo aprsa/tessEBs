@@ -648,7 +648,7 @@ class EB(models.Model):
 
                 try:
                     data = self.tic.get_lightcurve(provenance=provenance)
-                except ValueError:  # provenance is linked to the TIC but not in its FITS file
+                except (ValueError, FileNotFoundError):  # local FITS file or requested provenance is missing
                     continue
                 if len(data[provenance]) <= 1:
                     continue
