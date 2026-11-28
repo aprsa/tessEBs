@@ -476,6 +476,7 @@ def create_ephemeris_ui(tess_id):
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    'X-CSRFToken': document.getElementsByName('csrfmiddlewaretoken')[0].value,
                     'Accept': 'application/json'
                 },
                 body: JSON.stringify({

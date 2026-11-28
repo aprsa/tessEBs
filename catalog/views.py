@@ -8,8 +8,9 @@ import json
 
 import numpy as np
 from django.conf import settings
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse, FileResponse
+from django.core.exceptions import BadRequest
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.csrf import csrf_exempt
@@ -85,6 +86,12 @@ class DetailsView(TemplateView):
             context['data_exist'] = os.path.exists(fits_file)
         else:
             context['data_exist'] = False
+
+        # the phase plot needs to be redrawn when the ephemeris in the catalog
+        # changes; the timestamp below allows us to bypass the browser cache.
+        provenance_name = context.get('provenance_name', 'TESS-SPOC')
+        ph_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{signal_id:02d}.{provenance_name}.ph.png')
+        context['ph_version'] = int(os.path.getmtime(ph_file)) if os.path.exists(ph_file) else 0
 
         return context
 
@@ -296,7 +303,35 @@ class TriageView(TemplateView):
             context['plots'][provenance.name]['spd'] = f'catalog/spd_figs/{os.path.basename(spd_file)}' if os.path.exists(spd_file) else None
             context['plots'][provenance.name]['ph'] = f'catalog/lc_figs/{os.path.basename(ph_file)}' if os.path.exists(ph_file) else None
 
+        context['ephem_ids_in_catalog'] = set(context['list_of_ebs'].values_list('ephemeris_id', flat=True))
+
         return context
+
+    @method_decorator(login_required)
+    def post(self, request, tess_id):
+        if 'update_in_catalog' not in request.POST:
+            return self.http_method_not_allowed(request)  # 'Add to catalog' is not wired up yet
+
+        try:
+            ephem_pk = int(request.POST['ephemeris'])
+            eb_pk = int(request.POST['eb']) if 'eb' in request.POST else None
+        except (KeyError, ValueError):
+            raise BadRequest('select an ephemeris and a catalog entry to apply it to.')
+
+        ephem = get_object_or_404(Ephemeris, pk=ephem_pk, tic__tess_id=tess_id)
+        ebs = EB.objects.filter(tic__tess_id=tess_id)
+        if eb_pk is not None:
+            eb = get_object_or_404(ebs, pk=eb_pk)
+        elif ebs.count() == 1:
+            eb = ebs.get()
+        else:
+            raise BadRequest('select the catalog entry to apply the ephemeris to.')
+
+        eb.ephemeris = ephem
+        eb.save()
+        eb.create_static_files(force_overwrite=True)  # redraw the catalog-page phase plots
+
+        return redirect('triage', tess_id=tess_id)
 
 
 class ChangePasswordView(PasswordChangeView):
@@ -479,7 +514,7 @@ class ApiTicAddView(View):
             }, status=400)
 
 
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator(login_required, name='dispatch')
 class ApiEphemAddView(View):
     def post(self, request):
         try:

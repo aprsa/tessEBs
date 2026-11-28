@@ -183,12 +183,12 @@
     <div align="center">
         {% if provenance_name %}
             <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{provenance_name}}.zlc.png" alt="Zoomed-in timeseries plot" width="66%">
-            <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{signal_id|stringformat:'02d'}}.{{provenance_name}}.ph.png" alt="Phase plot" width="33%">
+            <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{signal_id|stringformat:'02d'}}.{{provenance_name}}.ph.png?v={{ ph_version }}" alt="Phase plot" width="33%">
             <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{provenance_name}}.lc.png" alt="Timeseries plot" width="66%">
             <img src="static/catalog/spd_figs/tic{{tess_id|stringformat:'010d'}}.{{provenance_name}}.spd.png" alt="Spectral power density plot" width="33%">
         {% else %}
             <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.TESS-SPOC.zlc.png" alt="Zoomed-in timeseries plot" width="66%">
-            <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{signal_id|stringformat:'02d'}}.TESS-SPOC.ph.png" alt="Phase plot" width="33%">
+            <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{signal_id|stringformat:'02d'}}.TESS-SPOC.ph.png?v={{ ph_version }}" alt="Phase plot" width="33%">
             <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.TESS-SPOC.lc.png" alt="Timeseries plot" width="66%">
             <img src="static/catalog/spd_figs/tic{{tess_id|stringformat:'010d'}}.TESS-SPOC.spd.png" alt="Spectral power density plot" width="33%">
         {% endif %}

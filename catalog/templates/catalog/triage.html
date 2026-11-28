@@ -41,9 +41,20 @@
         <label for="ephemeris">Ephemeris:</label>
         <select id="ephemeris" name="ephemeris">
             {% for ephemeris in tic.ephemerides.all %}
-                <option value="{{ ephemeris }}"> {{ ephemeris }} </option>
+                <option value="{{ ephemeris.pk }}" {% if ephemeris.pk in ephem_ids_in_catalog %}selected{% endif %}> {{ ephemeris }}{% if ephemeris.pk in ephem_ids_in_catalog %} (in catalog){% endif %} </option>
             {% endfor %}
         </select>
+        {% if list_of_ebs and tic.ephemerides.exists %}
+            {% if list_of_ebs|length > 1 %}
+                <select name="eb">
+                    {% for eb in list_of_ebs %}
+                        <option value="{{ eb.pk }}"> {{ eb }} </option>
+                    {% endfor %}
+                </select>
+            {% endif %}
+            {# disable after a tick, not immediately: a disabled button's name isn't submitted #}
+            <button type="submit" name="update_in_catalog" onclick="setTimeout(() => { this.disabled = true; this.textContent = 'Applying...'; })">Apply to catalog entry</button>
+        {% endif %}
         <br><br>
 
         {% for provenance in tic.provenances.all %}

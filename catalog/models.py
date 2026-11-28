@@ -637,15 +637,19 @@ class EB(models.Model):
         provenances = [provenance] if provenance is not None else [p.name for p in self.tic.provenances.all()]
 
         if plot_ph:
-            bjd0 = self.bjd0 if self.bjd0 is not None else 0.0
-            period = self.period if self.period is not None else 1.0
+            eph = self.ephemeris
+            bjd0 = eph.bjd0 if eph and eph.bjd0 is not None else 0.0
+            period = eph.period if eph and eph.period is not None else 1.0
 
             for provenance in provenances:
                 fname = f'{static_dir}/lc_figs/tic{self.tic.tess_id:010d}.{self.signal_id:02d}.{provenance}.ph.png'
                 if os.path.exists(fname) and not force_overwrite:
                     continue
 
-                data = self.tic.get_lightcurve(provenance=provenance)
+                try:
+                    data = self.tic.get_lightcurve(provenance=provenance)
+                except (ValueError, FileNotFoundError):  # local FITS file or requested provenance is missing
+                    continue
                 if len(data[provenance]) <= 1:
                     continue
 
@@ -654,7 +658,7 @@ class EB(models.Model):
                 plt.figure('phfig', figsize=(8, 5))
                 plt.xlabel('Phase')
                 plt.ylabel('Normalized PDC flux')
-                plt.title(f'TIC {self.tic.tess_id:010d}, period {self.period:0.4f} days')
+                plt.title(f'TIC {self.tic.tess_id:010d}, period {period:0.4f} days')
                 plt.plot(phases, data[provenance]['fluxes'], 'b.')
                 plt.plot(phases[phases > +0.4]-1.0, data[provenance]['fluxes'][phases > +0.4], 'b.')
                 plt.plot(phases[phases < -0.4]+1.0, data[provenance]['fluxes'][phases < -0.4], 'b.')
