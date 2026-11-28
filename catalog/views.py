@@ -10,6 +10,7 @@ import numpy as np
 from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse, FileResponse
+from django.core.exceptions import BadRequest
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.csrf import csrf_exempt
@@ -311,9 +312,20 @@ class TriageView(TemplateView):
         if 'update_in_catalog' not in request.POST:
             return self.http_method_not_allowed(request)  # 'Add to catalog' is not wired up yet
 
-        ephem = get_object_or_404(Ephemeris, pk=request.POST['ephemeris'], tic__tess_id=tess_id)
+        try:
+            ephem_pk = int(request.POST['ephemeris'])
+            eb_pk = int(request.POST['eb']) if 'eb' in request.POST else None
+        except (KeyError, ValueError):
+            raise BadRequest('select an ephemeris and a catalog entry to apply it to.')
+
+        ephem = get_object_or_404(Ephemeris, pk=ephem_pk, tic__tess_id=tess_id)
         ebs = EB.objects.filter(tic__tess_id=tess_id)
-        eb = get_object_or_404(ebs, pk=request.POST['eb']) if 'eb' in request.POST else ebs.get()
+        if eb_pk is not None:
+            eb = get_object_or_404(ebs, pk=eb_pk)
+        elif ebs.count() == 1:
+            eb = ebs.get()
+        else:
+            raise BadRequest('select the catalog entry to apply the ephemeris to.')
 
         eb.ephemeris = ephem
         eb.save()

@@ -44,7 +44,7 @@
                 <option value="{{ ephemeris.pk }}" {% if ephemeris.pk in ephem_ids_in_catalog %}selected{% endif %}> {{ ephemeris }}{% if ephemeris.pk in ephem_ids_in_catalog %} (in catalog){% endif %} </option>
             {% endfor %}
         </select>
-        {% if list_of_ebs %}
+        {% if list_of_ebs and tic.ephemerides.exists %}
             {% if list_of_ebs|length > 1 %}
                 <select name="eb">
                     {% for eb in list_of_ebs %}
