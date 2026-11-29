@@ -538,7 +538,7 @@ class Origin(models.Model):
 class HistoryEntry(models.Model):
     """
     A history entry, shared by all EBs it applies to (for example, a bulk
-    update from an external table); create it with HistoryEntry.record() or
+    update from an external table); create it with HistoryEntry.bulk_add() or
     EB.add_history().
     """
 
@@ -711,7 +711,7 @@ class EB(models.Model):
     def add_history(self, description, username=None):
         """
         Record a change to this EB in its history. For a change that applies
-        to many EBs, use HistoryEntry.record() to share a single entry.
+        to many EBs, use HistoryEntry.bulk_add() to share a single entry.
 
         Parameters
         ----------
