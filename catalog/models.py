@@ -322,6 +322,7 @@ class TIC(models.Model):
             ephemeris = Ephemeris(tic=tic, source=source, bjd0=bjd0, bjd0_uncert=bjd0_uncert, period=period, period_uncert=period_uncert)
             ephemeris.save()
         elif isinstance(ephemeris, Ephemeris):
+            ephemeris.tic = tic
             ephemeris.source = source
             ephemeris.save()
         else:
