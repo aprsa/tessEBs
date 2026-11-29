@@ -332,8 +332,9 @@ class TriageView(TemplateView):
         else:
             raise BadRequest('select the catalog entry to apply the ephemeris to.')
 
-        old_ephem = eb.ephemeris
         with transaction.atomic():
+            eb = EB.objects.select_for_update().get(pk=eb.pk)
+            old_ephem = eb.ephemeris
             eb.ephemeris = ephem
             eb.save()
             if old_ephem != ephem:
