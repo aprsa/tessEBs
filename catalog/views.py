@@ -15,7 +15,8 @@ from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.csrf import csrf_exempt
 from django.core.paginator import Paginator
-from django.db.models import Q, Count
+from django.db import transaction
+from django.db.models import Q, Count, Prefetch
 from django.contrib.auth import logout
 from django.urls import reverse_lazy
 
@@ -29,7 +30,7 @@ from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
 from . import backend
 from . import pipeline as pl
 from .ephemeris_ui import create_ephemeris_ui
-from .models import EB, TIC, Ephemeris, EphemerisSource, Comment
+from .models import EB, TIC, Ephemeris, EphemerisSource, Comment, HistoryEntry
 from .forms import ChangeForm
 
 import json
@@ -79,6 +80,10 @@ class DetailsView(TemplateView):
 
         context['tic'] = tic
         context['list_of_ebs'] = EB.objects.filter(tic__tess_id=tess_id)
+        # history entries can be shared between EBs, so each is listed once with the signals of this TIC it applies to:
+        context['history'] = HistoryEntry.objects.filter(eb_history__tic__tess_id=tess_id).distinct().prefetch_related(
+            Prefetch('eb_history', queryset=EB.objects.filter(tic__tess_id=tess_id).order_by('signal_id'), to_attr='signals')
+        )
 
         if tic is not None:
             # check if the syndicated fits file exists:
@@ -327,8 +332,13 @@ class TriageView(TemplateView):
         else:
             raise BadRequest('select the catalog entry to apply the ephemeris to.')
 
-        eb.ephemeris = ephem
-        eb.save()
+        old_ephem = eb.ephemeris
+        with transaction.atomic():
+            eb.ephemeris = ephem
+            eb.save()
+            if old_ephem != ephem:
+                old = f'{old_ephem} ({old_ephem.source})' if old_ephem else 'none'
+                eb.add_history(f'ephemeris changed in triage: {old} -> {ephem} ({ephem.source})', username=request.user.get_username())
         eb.create_static_files(force_overwrite=True)  # redraw the catalog-page phase plots
 
         return redirect('triage', tess_id=tess_id)
