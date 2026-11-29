@@ -70,7 +70,7 @@ class Provenance(models.Model):
 
 class TIC(models.Model):
     # this class defines the fields from the TESS input catalog:
-    tess_id = models.BigIntegerField('tess id')
+    tess_id = models.BigIntegerField('tess id', unique=True)
     ra = models.FloatField('ra', null=True, blank=True)
     dec = models.FloatField('dec', null=True, blank=True)
     glon = models.FloatField('galactic longitude', null=True, blank=True)
