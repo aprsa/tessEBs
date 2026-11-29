@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 from . import backend
 from .pipeline import run_lombscargle, run_bls
 from .provenances import get_provenance
@@ -8,6 +8,11 @@ import numpy as np
 import matplotlib.pyplot as plt
 from astropy.io import fits
 from astropy.table import Table
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    # only in Pylance's bundled Django stubs; at runtime Django builds this manager class on the fly:
+    from django.db.models.manager import ManyToManyRelatedManager
 
 
 class Sector(models.Model):
@@ -194,7 +199,10 @@ class TIC(models.Model):
                 if provenance+'-SPD' in hdul and not force_overwrite:
                     continue
 
-                spd = run_lombscargle(hdul[provenance].data)
+                lc_hdu = hdul[provenance]
+                if not isinstance(lc_hdu, fits.BinTableHDU):
+                    raise TypeError(f'expected a FITS binary table for provenance {provenance}')
+                spd = run_lombscargle(lc_hdu.data)
                 spd = np.vstack((spd['periods'], spd['powers'])).T
 
                 # remove any old SPD data:
@@ -311,17 +319,17 @@ class TIC(models.Model):
             period = ephemeris.setdefault('period', 1.0)
             period_uncert = ephemeris.setdefault('period_uncert', 0.0)
 
-            ephemeris = Ephemeris(tic=tic, bjd0=bjd0, bjd0_uncert=bjd0_uncert, period=period, period_uncert=period_uncert)
+            ephemeris = Ephemeris(tic=tic, source=source, bjd0=bjd0, bjd0_uncert=bjd0_uncert, period=period, period_uncert=period_uncert)
             ephemeris.save()
-            ephemeris.source.add(source)
         elif isinstance(ephemeris, Ephemeris):
+            ephemeris.tic = tic
+            ephemeris.source = source
             ephemeris.save()
-            ephemeris.source.add(source)
         else:
             raise ValueError('ephemeris needs to be either an Ephemeris instance or a dictionary')
 
         # add ephemeris to the TIC:
-        tic.ephemerides.add(ephemeris)
+        # tic.ephemerides.add(ephemeris)
 
         # look up origin if given and add it if not found:
         # origin = kwargs.get('origin', None)
@@ -527,6 +535,70 @@ class Origin(models.Model):
         )
 
 
+class HistoryEntry(models.Model):
+    """
+    A history entry, shared by all EBs it applies to (for example, a bulk
+    update from an external table); create it with HistoryEntry.bulk_add() or
+    EB.add_history().
+    """
+
+    timestamp = models.DateTimeField('timestamp', auto_now_add=True)
+    username = models.CharField('username', max_length=150, null=True, blank=True)  # None for changes made by scripts
+    description = models.TextField('description')
+
+    # the reverse side of EB.history, which Django adds at runtime; it is
+    # declared here (as an annotation only) so that type checkers know it:
+    eb_history: 'ManyToManyRelatedManager[EB, models.Model]'
+
+    class Meta:
+        ordering = ['timestamp', 'pk']
+        verbose_name_plural = 'history entries'
+
+    @classmethod
+    def bulk_add(cls, description, ebs, username=None):
+        """
+        Record a single history entry that applies to all passed EBs.
+
+        Parameters
+        ----------
+        description : str
+            What changed; include the old and new values where it makes sense,
+            so the entry stays meaningful after the objects it mentions are gone.
+        ebs : iterable of EB or EB queryset
+            The EBs the change applies to.
+        username : str, optional
+            Who made the change; leave as None for scripted changes.
+
+        Returns
+        -------
+        HistoryEntry
+            The new history entry.
+
+        Raises
+        ------
+        ValueError
+            If `ebs` is empty.
+        """
+        ebs = list(ebs)
+        if not ebs:
+            raise ValueError('a history entry needs at least one EB to apply to.')
+
+        with transaction.atomic():
+            entry = cls.objects.create(description=description, username=username)
+            entry.eb_history.add(*ebs)
+        return entry
+
+    def __str__(self):
+        return f'{self.timestamp}: {self.description}'
+
+    def __repr__(self):
+        return (
+            f"<HistoryEntry(timestamp={self.timestamp}, "
+            f"username='{self.username}', "
+            f"description='{self.description}')>"
+        )
+
+
 class EB(models.Model):
     tic = models.ForeignKey('catalog.TIC', on_delete=models.PROTECT)
     origin = models.ManyToManyField(Origin)
@@ -535,6 +607,7 @@ class EB(models.Model):
     in_catalog = models.BooleanField('in catalog')
     date_added = models.DateTimeField('date added', auto_now_add=True)
     date_modified = models.DateTimeField('date modified', null=True, blank=True, auto_now=True)
+    history = models.ManyToManyField(HistoryEntry, blank=True, related_name='eb_history')
 
     # define data source choices:
     class ObjectSource(models.TextChoices):
@@ -602,7 +675,8 @@ class EB(models.Model):
 
         # If period is not provided, and the TIC exists in the
         # database, refuse to add another one unless forced:
-        if self.period is None and EB.objects.filter(tic=self.tic).count() != 0:
+        period = self.ephemeris.period if self.ephemeris is not None else None
+        if period is None and EB.objects.filter(tic=self.tic).count() != 0:
             if not force_adding:
                 print('TIC %010d is already present in the database, not saving (pass force_adding=True to override).' % self.tic.tess_id)
                 return
@@ -615,14 +689,15 @@ class EB(models.Model):
 
         # If period is provided and the TIC does exist in the
         # database, check its value against the tolerance:
-        if self.period is not None and EB.objects.filter(tic=self.tic).count() > 0:
+        if period is not None and EB.objects.filter(tic=self.tic).count() > 0:
             counter = 1
             for entry in EB.objects.filter(tic=self.tic):
+                entry_period = entry.ephemeris.period if entry.ephemeris is not None else None
                 # if the existing entry does not have a period, update the record:
-                if entry.period is None:
+                if entry_period is None:
                     break
-                if abs(self.period-entry.period) < tol and not force_adding:
-                    print('TIC %010d with period %5.5f-d already exists (signal %02d), not saving (pass force_adding=True to override).' % (self.tic.tess_id, self.period, counter))
+                if abs(period-entry_period) < tol and not force_adding:
+                    print('TIC %010d with period %5.5f-d already exists (signal %02d), not saving (pass force_adding=True to override).' % (self.tic.tess_id, period, counter))
                     return
                 counter += 1
 
@@ -632,6 +707,26 @@ class EB(models.Model):
             for sector in sectors:
                 self.sectors.add(sector)
             return
+
+    def add_history(self, description, username=None):
+        """
+        Record a change to this EB in its history. For a change that applies
+        to many EBs, use HistoryEntry.bulk_add() to share a single entry.
+
+        Parameters
+        ----------
+        description : str
+            What changed; include the old and new values where it makes sense,
+            so the entry stays meaningful after the objects it mentions are gone.
+        username : str, optional
+            Who made the change; leave as None for scripted changes.
+
+        Returns
+        -------
+        HistoryEntry
+            The new history entry.
+        """
+        return HistoryEntry.bulk_add(description, [self], username=username)
 
     def create_static_files(self, static_dir='static/catalog', provenance=None, plot_ph=True, force_overwrite=False):
         provenances = [provenance] if provenance is not None else [p.name for p in self.tic.provenances.all()]

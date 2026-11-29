@@ -180,6 +180,31 @@
         {% endfor %}
     </table>
 
+    {% if history %}
+    <br>
+
+    <table class="details-table">
+        <thead>
+            <th><div class="tooltip">Signals<span class="tooltiptext">TIC signal IDs the change applies to</span></div></th>
+            <th><div class="tooltip">Date<span class="tooltiptext">When the change was made</span></div></th>
+            {% if user.is_authenticated %}
+                <th><div class="tooltip">User<span class="tooltiptext">Who made the change</span></div></th>
+            {% endif %}
+            <th><div class="tooltip">Change<span class="tooltiptext">History of changes to this entry</span></div></th>
+        </thead>
+        {% for entry in history %}
+            <tr>
+                <td> {% for eb in entry.signals %}{{ eb.signal_id }}{% if not forloop.last %}, {% endif %}{% endfor %} </td>
+                <td> {{ entry.timestamp|date:"Y-m-d H:i" }} </td>
+                {% if user.is_authenticated %}
+                    <td> {{ entry.username|default:"(script)" }} </td>
+                {% endif %}
+                <td style="text-align: left;"> {{ entry.description }} </td>
+            </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+
     <div align="center">
         {% if provenance_name %}
             <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{provenance_name}}.zlc.png" alt="Zoomed-in timeseries plot" width="66%">
