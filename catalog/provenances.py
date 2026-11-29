@@ -1,15 +1,66 @@
 import glob
+import os
+
 import numpy as np
 
 from astroquery.mast import Observations
 from astropy.io import fits
 
 
+# TESS quality bits (SDPDD Table 32) that MAST lists as "likely of lesser quality":
+# 1 attitude tweak, 2 safe mode, 4 coarse point, 8 earth point, 16 argabrightening,
+# 32 desaturation event, 128 manual exclude, 512 impulsive outlier, 4096 scattered
+# light, 16384 bad calibration. Cadences flagged only with other bits (e.g. 256
+# discontinuity corrected, 1024 collateral cosmic ray, 2048 predicted stray light,
+# 8192) are usable.
+TESS_DEFAULT_BITMASK = 21183
+
+# TASOC corrector flags (Handberg et al. 2021, Table 1): 1 bad pixel data,
+# 2 manual exclude, 4 sigma clipped, 8-64 jump corrected, 128 interpolated,
+# 256 rejected. The TASOC pipeline default masks only 1 and 2.
+TASOC_DEFAULT_BITMASK = 3
+
+
+class Header(str):
+    """
+    A manifest value that names a header keyword (one value per file) instead
+    of a table column; used for provenances that provide a single, per-file
+    flux uncertainty.
+    """
+
+
 class Provenance:
+    """
+    Base class for light curve provenances. Each subclass is a manifest that
+    describes how to download and read one MAST provenance:
+
+    name : str
+        MAST provenance name.
+    filename : str
+        glob pattern of light curve file names; `{id}` is replaced by the
+        TIC attribute named by `object_id`, formatted as in the file names.
+    object_id : str
+        TIC attribute that identifies the target in file names.
+    cols : dict
+        'time', 'flux': column name, or a list of names (first present is used);
+        'ferr': column name, list of names, Header(keyword) or None if the
+            provenance provides no uncertainties (NaNs are reported);
+        'flag': None, a column name (any nonzero value marks a bad cadence)
+            or a {column: bitmask} dict (cadences with any of the bits set are
+            bad; a bitmask of None means any nonzero value is bad). Character
+            flags are good if '0' or 'G'.
+    time_offset : float
+        added to the time column to convert it to BTJD (BJD-2457000).
+    flux_in_ppm : bool
+        flux and its uncertainty are relative deviations in ppm.
+    """
     name = 'generic'
+    filename = None
     fits_extension = 1
     object_id = 'tess_id'
     suffix = 'lc.fits'
+    time_offset = 0.0
+    flux_in_ppm = False
 
     def __init__(self):
         pass
@@ -30,83 +81,101 @@ class Provenance:
         data = Observations.download_products(product_list, download_dir=download_dir, **self.data_filter)
         return data
 
+    def files(self, tic, data_dir='static/catalog/mastDownload'):
+        object_id = getattr(tic, self.object_id)
+        if object_id is None:
+            return []
+
+        pattern = self.filename.format(id=object_id)
+        fits_list = glob.glob(f'{data_dir}/**/{pattern}', recursive=True)
+
+        # guard against the same product downloaded into more than one directory:
+        by_name = {os.path.basename(f): f for f in sorted(fits_list)}
+        return [by_name[name] for name in sorted(by_name)]
+
+    @staticmethod
+    def _column(data, names, fits_file):
+        # some provenances have multiple column names based on the version.
+        if isinstance(names, str):
+            names = [names]
+        for name in names:
+            if name in data.columns.names:
+                return np.array(data[name], dtype=np.float64)
+        raise ValueError(f'none of the columns {names} found in {fits_file}.')
+
+    def _errors(self, hdul, data, fits_file):
+        ferr = self.cols['ferr']
+        if ferr is None:
+            return np.full(len(data), np.nan)
+        if isinstance(ferr, Header):
+            value = hdul[self.fits_extension].header.get(ferr, hdul[0].header.get(ferr))
+            return np.full(len(data), np.nan if value is None else float(value))
+        return self._column(data, ferr, fits_file)
+
+    def _good_cadences(self, data):
+        good = np.ones(len(data), dtype=bool)
+
+        flag = self.cols['flag']
+        if flag is None:
+            return good
+        if isinstance(flag, str):
+            flag = {flag: None}
+
+        for column, bitmask in flag.items():
+            flags = np.asarray(data[column])
+            if flags.dtype.kind in 'SU':
+                good &= np.isin(np.char.strip(flags.astype(str)), ['0', 'G'])
+            elif bitmask is None:
+                good &= flags == 0
+            else:
+                good &= (flags.astype(np.int64) & bitmask) == 0
+
+        return good
+
     def lc(self, tic, data_dir='static/catalog/mastDownload', **kwargs):
         normalize = kwargs.get('normalize', True)
         remove_nans = kwargs.get('remove_nans', True)
 
-        fits_list = glob.glob(f'{data_dir}/**/*{self.name.lower()}*{getattr(tic, self.object_id)}*{self.suffix}', recursive=True)
-        if len(fits_list) == 0:
-            return None, None, None
-
         all_times, all_fluxes, all_ferrs = [], [], []
 
-        for fits_file in fits_list:
+        for fits_file in self.files(tic, data_dir=data_dir):
             with fits.open(fits_file) as hdul:
                 try:
                     data = hdul[self.fits_extension].data
                 except Exception as e:
                     print(f'Error reading {fits_file}: {e}')
                     continue
-                times = data[self.cols['time']]
 
-                # some provenances have multiple flux/ferr keywords based on the version.
-                if type(self.cols['flux']) is list:
-                    # try all keywords in order:
-                    found = False
-                    for kw in self.cols['flux']:
-                        if kw in data.columns.names:
-                            found = True
-                            break
+                times = self._column(data, self.cols['time'], fits_file) + self.time_offset
+                fluxes = self._column(data, self.cols['flux'], fits_file)
+                ferrs = self._errors(hdul, data, fits_file)
+                good = self._good_cadences(data)
 
-                    if not found:
-                        raise ValueError(f'Flux keyword not found in {fits_file}.')
+            if self.flux_in_ppm:
+                fluxes = 1.0 + 1e-6 * fluxes
+                ferrs = 1e-6 * ferrs
 
-                    fluxes = data[kw]
-                else:
-                    fluxes = data[self.cols['flux']]
+            # remove bad quality flags:
+            times, fluxes, ferrs = times[good], fluxes[good], ferrs[good]
 
-                if type(self.cols['ferr']) is list:
-                    # try all keywords in order:
-                    found = False
-                    for kw in self.cols['ferr']:
-                        if kw in data.columns.names:
-                            found = True
-                            break
+            if remove_nans:
+                mask = np.isfinite(times) & np.isfinite(fluxes)
+                # uncertainties that are missing or come from the header do not invalidate the cadence:
+                if self.cols['ferr'] is not None and not isinstance(self.cols['ferr'], Header):
+                    mask &= np.isfinite(ferrs)
+                times, fluxes, ferrs = times[mask], fluxes[mask], ferrs[mask]
 
-                    if not found:
-                        raise ValueError(f'Flux error keyword not found in {fits_file}.')
-
-                    ferrs = data[kw]
-                else:
-                    ferrs = data[self.cols['ferr']]
-
-                # flags are either integers or characters or None:
-                if self.cols['flag'] is None:
-                    flags = np.zeros_like(times)
-                else:
-                    flags = data[self.cols['flag']]
-                    if type(data[self.cols['flag']]) is np.char.chararray:
-                        flags = np.array([0 if f == 'G' else -1 for f in flags])
-
-                # remove bad quality flags:
-                times = times[flags == 0]
-                fluxes = fluxes[flags == 0]
-                ferrs = ferrs[flags == 0]
-
-                if remove_nans:
-                    mask = ~((times != times) | (fluxes != fluxes) | (ferrs != ferrs))
-                    times = times[mask]
-                    fluxes = fluxes[mask]
-                    ferrs = ferrs[mask]
-
-                if normalize:
-                    mean_flux = np.nanmean(fluxes)
-                    ferrs /= mean_flux
-                    fluxes /= mean_flux
+            if normalize and len(fluxes) > 0:
+                mean_flux = np.nanmean(fluxes)
+                ferrs /= mean_flux
+                fluxes /= mean_flux
 
             all_times.append(times)
             all_fluxes.append(fluxes)
             all_ferrs.append(ferrs)
+
+        if len(all_times) == 0:
+            return None, None, None
 
         all_times = np.concatenate(all_times)
         all_fluxes = np.concatenate(all_fluxes)
@@ -120,6 +189,8 @@ class Provenance:
 
 class SPOCProvenance(Provenance):
     name = 'SPOC'
+    # 2-min cadence; the 20-s light curves end in -a_fast-lc.fits:
+    filename = 'tess*-s????-{id:016d}-????-s_lc.fits'
     fits_extension = 1
 
     query_filter = {
@@ -135,12 +206,13 @@ class SPOCProvenance(Provenance):
         'time': 'TIME',
         'flux': 'SAP_FLUX',
         'ferr': 'SAP_FLUX_ERR',
-        'flag': 'QUALITY'
+        'flag': {'QUALITY': TESS_DEFAULT_BITMASK},
     }
 
 
 class TESSSPOCProvenance(Provenance):
     name = 'TESS-SPOC'
+    filename = 'hlsp_tess-spoc_tess_phot_{id:016d}-s????_tess_v*_lc.fits'
     fits_extension = 1
 
     query_filter = {
@@ -155,12 +227,13 @@ class TESSSPOCProvenance(Provenance):
         'time': 'TIME',
         'flux': 'PDCSAP_FLUX',
         'ferr': 'PDCSAP_FLUX_ERR',
-        'flag': 'QUALITY'
+        'flag': {'QUALITY': TESS_DEFAULT_BITMASK},
     }
 
 
 class QLPProvenance(Provenance):
     name = 'QLP'
+    filename = 'hlsp_qlp_tess_ffi_s????-{id:016d}_tess_v*_llc.fits'
     fits_extension = 1
 
     query_filter = {
@@ -171,16 +244,20 @@ class QLPProvenance(Provenance):
     data_filter = {
         'description': 'FITS',
     }
+    # all QLP fluxes are normalized; the only uncertainty column belongs to the
+    # detrended flux (KSPSAP_* in sectors 1-55, DET_* from sector 56 on):
     cols = {
         'time': 'TIME',
-        'flux': ['DET_FLUX', 'KSPSAP_FLUX'],
+        'flux': ['SAP_FLUX'],
         'ferr': ['DET_FLUX_ERR', 'KSPSAP_FLUX_ERR'],
-        'flag': 'QUALITY'
+        # QLP's own low-precision flag is 4096 in sectors 1-55 and 2**30 since:
+        'flag': {'QUALITY': TESS_DEFAULT_BITMASK | 2**30},
     }
 
 
 class GSFCEleanorLiteProvenance(Provenance):
     name = 'GSFC-ELEANOR-LITE'
+    filename = 'hlsp_gsfc-eleanor-lite_tess_ffi_s????-{id:016d}_tess_v*_lc.fits'
     fits_extension = 1
 
     query_filter = {
@@ -194,14 +271,16 @@ class GSFCEleanorLiteProvenance(Provenance):
         'time': 'TIME',
         'flux': 'CORR_FLUX',
         'ferr': 'FLUX_ERR',
-        'flag': 'QUALITY'
+        'flag': 'QUALITY',  # eleanor recommends quality == 0
     }
 
 
 class TGLCProvenance(Provenance):
     name = 'TGLC'
+    # TGLC file names use the Gaia DR3 id:
+    filename = 'hlsp_tglc_tess_ffi_gaiaid-{id}-s????-cam?-ccd?_tess_v*_llc.fits'
     fits_extension = 1
-    object_id = 'gaia_id'
+    object_id = 'gaia_dr3_id'
 
     query_filter = {
         'dataproduct_type': 'timeseries',
@@ -210,16 +289,19 @@ class TGLCProvenance(Provenance):
     }
     data_filter = {
     }
+    # TGLC has no per-cadence uncertainties, only a per-file scatter of each flux:
     cols = {
         'time': 'time',
         'flux': 'aperture_flux',
-        'ferr': 'background',
-        'flag': 'TESS_flags'
+        'ferr': Header('APER_ERR'),
+        'flag': {'TESS_flags': None, 'TGLC_flags': None},
     }
 
 
 class T16Provenance(Provenance):
     name = 'T16'
+    # T16 file names use the Gaia DR2 id:
+    filename = 'hlsp_t16_tess_ffi_s????-cam?-ccd?-{id:020d}_tess_v*_llc.fits'
     fits_extension = 1
     object_id = 'gaia_id'
 
@@ -240,8 +322,12 @@ class T16Provenance(Provenance):
 
 class CDIPSProvenance(Provenance):
     name = 'CDIPS'
+    # CDIPS file names use the Gaia DR2 id:
+    filename = 'hlsp_cdips_tess_ffi_gaiatwo{id:022d}-s????-cam?-ccd?_tess_v*_llc.fits'
     fits_extension = 1
     object_id = 'gaia_id'
+    # TMID_BJD is the full BJD (BJDREFI = 0):
+    time_offset = -2457000.0
 
     query_filter = {
         'dataproduct_type': 'timeseries',
@@ -260,7 +346,10 @@ class CDIPSProvenance(Provenance):
 
 class TASOCProvenance(Provenance):
     name = 'TASOC'
+    filename = 'hlsp_tasoc_tess_*_tic{id:011d}-s????-cam?-ccd?-c????_tess_v*-lc.fits'
     fits_extension = 1
+    # FLUX_CORR and FLUX_CORR_ERR are in ppm:
+    flux_in_ppm = True
 
     query_filter = {
         'dataproduct_type': 'timeseries',
@@ -273,12 +362,25 @@ class TASOCProvenance(Provenance):
         'time': 'TIME',
         'flux': 'FLUX_CORR',
         'ferr': 'FLUX_CORR_ERR',
-        'flag': 'QUALITY'
+        'flag': {'QUALITY': TASOC_DEFAULT_BITMASK},
     }
+
+    def files(self, tic, data_dir='static/catalog/mastDownload'):
+        # CBV-corrected light curves exist for both cadences; ensemble-corrected
+        # ones only for some 1800-s light curves, as an alternative correction of
+        # the same photometry. Use the CBV one and fall back to the ensemble one
+        # only where the CBV one is missing.
+        fits_list = super().files(tic, data_dir=data_dir)
+        names = {os.path.basename(f) for f in fits_list}
+        return [
+            f for f in fits_list
+            if not (f.endswith('_ens-lc.fits') and os.path.basename(f).replace('_ens-lc.fits', '_cbv-lc.fits') in names)
+        ]
 
 
 class DiamanteProvenance(Provenance):
     name = 'DIAMANTE'
+    filename = 'hlsp_diamante_tess_lightcurve_tic-{id:016d}_tess_v*_llc.fits'
     fits_extension = 1
 
     query_filter = {
@@ -292,12 +394,13 @@ class DiamanteProvenance(Provenance):
         'time': 'BTJD',
         'flux': 'LC1_AP1',
         'ferr': 'ELC1_AP1',
-        'flag': 'FLAG_AP1'
+        'flag': 'FLAG_AP1',  # flagged cadences hold placeholder values
     }
 
 
 class PathosProvenance(Provenance):
     name = 'PATHOS'
+    filename = 'hlsp_pathos_tess_lightcurve_tic-{id:010d}-s????_tess_v*_llc.fits'
     fits_extension = 1
 
     query_filter = {
@@ -307,11 +410,33 @@ class PathosProvenance(Provenance):
     }
     data_filter = {
     }
+    # PATHOS provides no flux uncertainties:
     cols = {
         'time': 'TIME',
         'flux': ['PSF_FLUX_COR', 'AP1_FLUX_COR'],
-        'ferr': 'SKY_LOCAL',
-        'flag': 'DQUALITY'
+        'ferr': None,
+        'flag': 'DQUALITY',
+    }
+
+
+class TARSProvenance(Provenance):
+    name = 'TARS'
+    filename = 'hlsp_tars_tess_ffi_s????-{id:016d}_tess_v*_lc.fits'
+    fits_extension = 1
+
+    query_filter = {
+        'dataproduct_type': 'timeseries',
+        'project': 'TESS',
+        'provenance_name': 'TARS',
+    }
+    data_filter = {
+    }
+    # TARS provides normalized flux only, without uncertainties or quality flags:
+    cols = {
+        'time': 'TIME',
+        'flux': 'FLUX',
+        'ferr': None,
+        'flag': None,
     }
 
 

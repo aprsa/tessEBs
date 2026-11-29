@@ -102,6 +102,9 @@ def run_vartools_lombscargle(time, flux, ferr, pmin=0.1, pmax=15, subsample=0.00
 
 
 def run_bls(time, flux, ferr, pmin=0.1, duration=0.05):
+    # some provenances provide no (or NaN) uncertainties; BLS then weighs all points equally:
+    if ferr is not None and not np.all(np.isfinite(ferr)):
+        ferr = None
     bls = BLS(t=time, y=flux, dy=ferr)
     periodogram = bls.autopower(duration, minimum_n_transit=2, minimum_period=pmin, maximum_period=(time[-1]-time[0])/2)
     max_power = np.argmax(periodogram.power)
