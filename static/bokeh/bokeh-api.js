@@ -30,7 +30,7 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 (function(root, factory) {
-  factory(root["Bokeh"], "3.7.0-dev.4");
+  factory(root["Bokeh"], "3.10.2");
 })(this, function(Bokeh, version) {
   let define;
   return (function(modules, entry, aliases, externals) {
@@ -42,32 +42,32 @@
     }
   })
 ({
-587: /* api/main.js */ function _(require, module, exports, __esModule, __esExport) {
+684: /* api/main.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    tslib_1.__exportStar(require(588) /* ./index */, exports);
+    tslib_1.__exportStar(require(685) /* ./index */, exports);
 },
-588: /* api/index.js */ function _(require, module, exports, __esModule, __esExport) {
+685: /* api/index.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const LinAlg = tslib_1.__importStar(require(589) /* ./linalg */);
+    const LinAlg = tslib_1.__importStar(require(686) /* ./linalg */);
     exports.LinAlg = LinAlg;
-    const Charts = tslib_1.__importStar(require(590) /* ./charts */);
+    const Charts = tslib_1.__importStar(require(687) /* ./charts */);
     exports.Charts = Charts;
-    const Plotting = tslib_1.__importStar(require(593) /* ./plotting */);
+    const Plotting = tslib_1.__importStar(require(690) /* ./plotting */);
     exports.Plotting = Plotting;
-    const Palettes = tslib_1.__importStar(require(591) /* ./palettes */);
+    const Palettes = tslib_1.__importStar(require(688) /* ./palettes */);
     exports.Palettes = Palettes;
-    exports.Themes = tslib_1.__importStar(require(600) /* ./themes */);
+    exports.Themes = tslib_1.__importStar(require(697) /* ./themes */);
     var document_1 = require(5) /* ../document */;
     __esExport("Document", document_1.Document);
-    var templating_1 = require(247) /* ../core/util/templating */;
+    var templating_1 = require(329) /* ../core/util/templating */;
     __esExport("sprintf", templating_1.sprintf);
-    tslib_1.__exportStar(require(592) /* ./models */, exports);
-    var expr_1 = require(601) /* ./expr */;
+    tslib_1.__exportStar(require(689) /* ./models */, exports);
+    var expr_1 = require(698) /* ./expr */;
     __esExport("f", expr_1.f);
 },
-589: /* api/linalg.js */ function _(require, module, exports, __esModule, __esExport) {
+686: /* api/linalg.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.is_Numerical = is_Numerical;
     const tslib_1 = require(1) /* tslib */;
@@ -78,18 +78,18 @@
     __esExport("size", object_1.size);
     __esExport("extend", object_1.extend);
     tslib_1.__exportStar(require(10) /* ../core/util/array */, exports);
-    tslib_1.__exportStar(require(40) /* ../core/util/string */, exports);
-    tslib_1.__exportStar(require(115) /* ../core/util/random */, exports);
+    tslib_1.__exportStar(require(41) /* ../core/util/string */, exports);
+    tslib_1.__exportStar(require(74) /* ../core/util/random */, exports);
     tslib_1.__exportStar(require(8) /* ../core/util/types */, exports);
-    tslib_1.__exportStar(require(26) /* ../core/util/eq */, exports);
-    const ndarray_1 = require(30) /* ../core/util/ndarray */;
+    tslib_1.__exportStar(require(27) /* ../core/util/eq */, exports);
+    const ndarray_1 = require(31) /* ../core/util/ndarray */;
     const types_1 = require(8) /* ../core/util/types */;
     const array_1 = require(10) /* ../core/util/array */;
-    const arrayable_1 = require(13) /* ../core/util/arrayable */;
-    const random_1 = require(115) /* ../core/util/random */;
-    const eq_1 = require(26) /* ../core/util/eq */;
-    const math_1 = require(11) /* ../core/util/math */;
-    const math = tslib_1.__importStar(require(11) /* ../core/util/math */);
+    const arrayable_1 = require(14) /* ../core/util/arrayable */;
+    const random_1 = require(74) /* ../core/util/random */;
+    const eq_1 = require(27) /* ../core/util/eq */;
+    const math_1 = require(12) /* ../core/util/math */;
+    const math = tslib_1.__importStar(require(12) /* ../core/util/math */);
     function is_Numerical(x) {
         return (0, types_1.isNumber)(x) || (0, math_1.is_Floating)(x) || (0, ndarray_1.is_NDArray)(x) || (0, types_1.isArrayable)(x);
     }
@@ -450,6 +450,7 @@
         let random;
         (function (random) {
             class RandomGenerator {
+                _random;
                 constructor(seed) {
                     this._random = new random_1.Random(seed ?? Date.now());
                 }
@@ -458,7 +459,6 @@
                     return (0, ndarray_1.ndarray)(array.buffer, { shape: [size], dtype: "float64" });
                 }
             }
-            RandomGenerator.__name__ = "RandomGenerator";
             random.RandomGenerator = RandomGenerator;
             function default_rng(seed) {
                 return new RandomGenerator(seed);
@@ -467,18 +467,18 @@
         })(random = np.random || (np.random = {}));
     })(exports.np || (exports.np = {}));
 },
-590: /* api/charts.js */ function _(require, module, exports, __esModule, __esExport) {
+687: /* api/charts.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.pie = pie;
     exports.bar = bar;
     const tslib_1 = require(1) /* tslib */;
-    const palettes = tslib_1.__importStar(require(591) /* ./palettes */);
-    const color_1 = require(22) /* ../core/util/color */;
+    const palettes = tslib_1.__importStar(require(688) /* ./palettes */);
+    const color_1 = require(23) /* ../core/util/color */;
     const array_1 = require(10) /* ../core/util/array */;
     const object_1 = require(9) /* ../core/util/object */;
     const types_1 = require(8) /* ../core/util/types */;
-    const templating_1 = require(247) /* ../core/util/templating */;
-    const models_1 = require(592) /* ./models */;
+    const templating_1 = require(329) /* ../core/util/templating */;
+    const models_1 = require(689) /* ./models */;
     function resolve_palette(palette = "Spectral11") {
         return (0, types_1.isArray)(palette) ? palette : palettes[palette];
     }
@@ -727,7 +727,7 @@
         return plot;
     }
 },
-591: /* api/palettes.js */ function _(require, module, exports, __esModule, __esExport) {
+688: /* api/palettes.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.Greens4 = exports.Greens3 = exports.Blues9 = exports.Blues8 = exports.Blues7 = exports.Blues6 = exports.Blues5 = exports.Blues4 = exports.Blues3 = exports.Purples9 = exports.Purples8 = exports.Purples7 = exports.Purples6 = exports.Purples5 = exports.Purples4 = exports.Purples3 = exports.YlOrBr9 = exports.YlOrBr8 = exports.YlOrBr7 = exports.YlOrBr6 = exports.YlOrBr5 = exports.YlOrBr4 = exports.YlOrBr3 = exports.YlOrRd9 = exports.YlOrRd8 = exports.YlOrRd7 = exports.YlOrRd6 = exports.YlOrRd5 = exports.YlOrRd4 = exports.YlOrRd3 = exports.OrRd9 = exports.OrRd8 = exports.OrRd7 = exports.OrRd6 = exports.OrRd5 = exports.OrRd4 = exports.OrRd3 = exports.PuRd9 = exports.PuRd8 = exports.PuRd7 = exports.PuRd6 = exports.PuRd5 = exports.PuRd4 = exports.PuRd3 = exports.RdPu9 = exports.RdPu8 = exports.RdPu7 = exports.RdPu6 = exports.RdPu5 = exports.RdPu4 = void 0;
     exports.PRGn5 = exports.PRGn4 = exports.PRGn3 = exports.BrBG11 = exports.BrBG10 = exports.BrBG9 = exports.BrBG8 = exports.BrBG7 = exports.BrBG6 = exports.BrBG5 = exports.BrBG4 = exports.BrBG3 = exports.PuOr11 = exports.PuOr10 = exports.PuOr9 = exports.PuOr8 = exports.PuOr7 = exports.PuOr6 = exports.PuOr5 = exports.PuOr4 = exports.PuOr3 = exports.Greys256 = exports.Greys11 = exports.Greys10 = exports.Greys9 = exports.Greys8 = exports.Greys7 = exports.Greys6 = exports.Greys5 = exports.Greys4 = exports.Greys3 = exports.Reds9 = exports.Reds8 = exports.Reds7 = exports.Reds6 = exports.Reds5 = exports.Reds4 = exports.Reds3 = exports.Oranges9 = exports.Oranges8 = exports.Oranges7 = exports.Oranges6 = exports.Oranges5 = exports.Oranges4 = exports.Oranges3 = exports.Greens9 = exports.Greens8 = exports.Greens7 = exports.Greens6 = exports.Greens5 = void 0;
@@ -751,8 +751,8 @@
     exports.turbo = turbo;
     exports.grey = grey;
     const array_1 = require(10) /* ../core/util/array */;
-    const arrayable_1 = require(13) /* ../core/util/arrayable */;
-    const color_1 = require(22) /* ../core/util/color */;
+    const arrayable_1 = require(14) /* ../core/util/arrayable */;
+    const color_1 = require(23) /* ../core/util/color */;
     exports.YlGn3 = [0x31a354ff, 0xaddd8eff, 0xf7fcb9ff];
     exports.YlGn4 = [0x238443ff, 0x78c679ff, 0xc2e699ff, 0xffffccff];
     exports.YlGn5 = [0x006837ff, 0x31a354ff, 0x78c679ff, 0xc2e699ff, 0xffffccff];
@@ -1706,48 +1706,48 @@
         return linear_palette(exports.Greys256, n);
     }
 },
-592: /* api/models.js */ function _(require, module, exports, __esModule, __esExport) {
+689: /* api/models.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    tslib_1.__exportStar(require(77) /* ../models */, exports);
+    tslib_1.__exportStar(require(92) /* ../models */, exports);
 },
-593: /* api/plotting.js */ function _(require, module, exports, __esModule, __esExport) {
+690: /* api/plotting.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    var figure_1 = require(594) /* ./figure */;
+    var figure_1 = require(691) /* ./figure */;
     __esExport("figure", figure_1.figure);
     __esExport("Figure", figure_1.Figure);
-    var io_1 = require(597) /* ./io */;
+    var io_1 = require(694) /* ./io */;
     __esExport("show", io_1.show);
-    var gridplot_1 = require(598) /* ./gridplot */;
+    var gridplot_1 = require(695) /* ./gridplot */;
     __esExport("gridplot", gridplot_1.gridplot);
-    var color_1 = require(22) /* ../core/util/color */;
+    var color_1 = require(23) /* ../core/util/color */;
     __esExport("color", color_1.color2css);
 },
-594: /* api/figure.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+691: /* api/figure.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.figure = figure;
     const tslib_1 = require(1) /* tslib */;
-    const vectorization_1 = require(28) /* ../core/vectorization */;
-    const properties_1 = require(18) /* ../core/properties */;
-    const class_1 = require(595) /* ../core/class */;
-    const eq_1 = require(26) /* ../core/util/eq */;
+    const vectorization_1 = require(29) /* ../core/vectorization */;
+    const properties_1 = require(20) /* ../core/properties */;
+    const class_1 = require(692) /* ../core/class */;
+    const eq_1 = require(27) /* ../core/util/eq */;
     const array_1 = require(10) /* ../core/util/array */;
     const object_1 = require(9) /* ../core/util/object */;
     const types_1 = require(8) /* ../core/util/types */;
-    const iterator_1 = require(34) /* ../core/util/iterator */;
-    const nd = tslib_1.__importStar(require(30) /* ../core/util/ndarray */);
-    const models_1 = require(592) /* ./models */;
-    const legend_1 = require(286) /* ../models/annotations/legend */;
-    const legend_item_1 = require(287) /* ../models/annotations/legend_item */;
-    const figure_1 = require(456) /* ../models/plots/figure */;
-    const gesture_tool_1 = require(303) /* ../models/tools/gestures/gesture_tool */;
-    const glyph_api_1 = require(596) /* ./glyph_api */;
-    const _default_tools = ["pan", "wheel_zoom", "box_zoom", "save", "reset", "help"];
+    const iterator_1 = require(15) /* ../core/util/iterator */;
+    const nd = tslib_1.__importStar(require(31) /* ../core/util/ndarray */);
+    const models_1 = require(689) /* ./models */;
+    const legend_1 = require(367) /* ../models/annotations/legend */;
+    const legend_item_1 = require(368) /* ../models/annotations/legend_item */;
+    const figure_1 = require(539) /* ../models/plots/figure */;
+    const gesture_tool_1 = require(390) /* ../models/tools/gestures/gesture_tool */;
+    const glyph_api_1 = require(693) /* ./glyph_api */;
+    const _default_tools = ["pan", "wheel_zoom", "auto_box_zoom", "save", "reset", "help"];
     // export type ExtMarkerType = MarkerType | "*" | "+" | "o" | "ox" | "o+"
     const _default_color = "#1f77b4";
     const _default_alpha = 1.0;
     class ModelProxy {
+        models;
         constructor(models) {
             this.models = models;
             const mapping = new Map();
@@ -1784,8 +1784,9 @@
             yield* this.models;
         }
     }
-    ModelProxy.__name__ = "ModelProxy";
     class SubFigure extends glyph_api_1.GlyphAPI {
+        coordinates;
+        parent;
         constructor(coordinates, parent) {
             super();
             this.coordinates = coordinates;
@@ -1797,7 +1798,6 @@
         }
     }
     exports.SubFigure = SubFigure;
-    SubFigure.__name__ = "SubFigure";
     class Figure extends figure_1.Figure {
         get xaxes() {
             return [...this.below, ...this.above].filter((r) => r instanceof models_1.Axis);
@@ -1847,6 +1847,9 @@
                 return legend;
             }
         }
+        static {
+            (0, class_1.extend)(this, glyph_api_1.GlyphAPI);
+        }
         constructor(attrs = {}) {
             attrs = { ...attrs };
             const x_axis_type = attrs.x_axis_type === undefined ? "auto" : attrs.x_axis_type;
@@ -1865,12 +1868,12 @@
             const y_axis_label = attrs.y_axis_label ?? "";
             delete attrs.x_axis_label;
             delete attrs.y_axis_label;
-            const x_range = _a._get_range(attrs.x_range);
-            const y_range = _a._get_range(attrs.y_range);
+            const x_range = Figure._get_range(attrs.x_range);
+            const y_range = Figure._get_range(attrs.y_range);
             delete attrs.x_range;
             delete attrs.y_range;
-            const x_scale = attrs.x_scale ?? _a._get_scale(x_range, x_axis_type);
-            const y_scale = attrs.y_scale ?? _a._get_scale(y_range, y_axis_type);
+            const x_scale = attrs.x_scale ?? Figure._get_scale(x_range, x_axis_type);
+            const y_scale = attrs.y_scale ?? Figure._get_scale(y_range, y_axis_type);
             delete attrs.x_scale;
             delete attrs.y_scale;
             const { active_drag, active_inspect, active_scroll, active_tap, active_multi, } = attrs;
@@ -2237,6 +2240,7 @@
                     case "auto":
                     case "linear":
                     case "datetime":
+                    case "timedelta":
                     case "mercator":
                         return new models_1.LinearScale();
                     case "log":
@@ -2280,6 +2284,8 @@
                     return new models_1.LogAxis();
                 case "datetime":
                     return new models_1.DatetimeAxis();
+                case "timedelta":
+                    return new models_1.TimedeltaAxis();
                 case "mercator": {
                     const axis = new models_1.MercatorAxis();
                     const dimension = dim == 0 ? "lon" : "lat";
@@ -2385,16 +2391,11 @@
         }
     }
     exports.Figure = Figure;
-    _a = Figure;
-    Figure.__name__ = "Figure";
-    (() => {
-        (0, class_1.extend)(_a, glyph_api_1.GlyphAPI);
-    })();
     function figure(attributes) {
         return new Figure(attributes);
     }
 },
-595: /* core/class.js */ function _(require, module, exports, __esModule, __esExport) {
+692: /* core/class.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.extend = extend;
     function extend(ctor, ...mixins) {
@@ -2408,9 +2409,9 @@
         }
     }
 },
-596: /* api/glyph_api.js */ function _(require, module, exports, __esModule, __esExport) {
+693: /* api/glyph_api.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const glyphs_1 = require(355) /* ../models/glyphs */;
+    const glyphs_1 = require(456) /* ../models/glyphs */;
     class GlyphAPI {
         annular_wedge(...args) {
             return this._glyph(glyphs_1.AnnularWedge, "annular_wedge", ["x", "y", "inner_radius", "outer_radius", "start_angle", "end_angle"], args);
@@ -2618,14 +2619,13 @@
         }
     }
     exports.GlyphAPI = GlyphAPI;
-    GlyphAPI.__name__ = "GlyphAPI";
 },
-597: /* api/io.js */ function _(require, module, exports, __esModule, __esExport) {
+694: /* api/io.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.show = show;
     const document_1 = require(5) /* ../document */;
-    const standalone_1 = require(54) /* ../embed/standalone */;
-    const dom_1 = require(63) /* ../core/dom */;
+    const standalone_1 = require(81) /* ../embed/standalone */;
+    const dom_1 = require(61) /* ../core/dom */;
     const types_1 = require(8) /* ../core/util/types */;
     async function show(obj, target) {
         const doc = (() => {
@@ -2689,21 +2689,21 @@
         });
     }
 },
-598: /* api/gridplot.js */ function _(require, module, exports, __esModule, __esExport) {
+695: /* api/gridplot.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.group_tools = group_tools;
     exports.gridplot = gridplot;
-    const plots_1 = require(441) /* ../models/plots */;
-    const tool_proxy_1 = require(297) /* ../models/tools/tool_proxy */;
-    const save_tool_1 = require(510) /* ../models/tools/actions/save_tool */;
-    const copy_tool_1 = require(501) /* ../models/tools/actions/copy_tool */;
-    const examine_tool_1 = require(504) /* ../models/tools/actions/examine_tool */;
-    const fullscreen_tool_1 = require(503) /* ../models/tools/actions/fullscreen_tool */;
-    const toolbar_1 = require(295) /* ../models/tools/toolbar */;
-    const ui_element_1 = require(111) /* ../models/ui/ui_element */;
-    const layout_dom_1 = require(409) /* ../models/layouts/layout_dom */;
-    const matrix_1 = require(599) /* ../core/util/matrix */;
-    const eq_1 = require(26) /* ../core/util/eq */;
+    const plots_1 = require(534) /* ../models/plots */;
+    const tool_proxy_1 = require(383) /* ../models/tools/tool_proxy */;
+    const save_tool_1 = require(598) /* ../models/tools/actions/save_tool */;
+    const copy_tool_1 = require(589) /* ../models/tools/actions/copy_tool */;
+    const examine_tool_1 = require(592) /* ../models/tools/actions/examine_tool */;
+    const fullscreen_tool_1 = require(591) /* ../models/tools/actions/fullscreen_tool */;
+    const toolbar_1 = require(378) /* ../models/tools/toolbar */;
+    const ui_element_1 = require(55) /* ../models/ui/ui_element */;
+    const layout_dom_1 = require(131) /* ../models/layouts/layout_dom */;
+    const matrix_1 = require(696) /* ../core/util/matrix */;
+    const eq_1 = require(27) /* ../core/util/eq */;
     const array_1 = require(10) /* ../core/util/array */;
     const types_1 = require(8) /* ../core/util/types */;
     function group_tools(tools, merge, ignore = new Set(["overlay", "renderers"])) {
@@ -2871,10 +2871,13 @@
         return gp;
     }
 },
-599: /* core/util/matrix.js */ function _(require, module, exports, __esModule, __esExport) {
+696: /* core/util/matrix.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const array_1 = require(10) /* ./array */;
     class Matrix {
+        nrows;
+        ncols;
+        _matrix;
         constructor(nrows, ncols, init) {
             this.nrows = nrows;
             this.ncols = ncols;
@@ -2938,24 +2941,26 @@
         }
     }
     exports.Matrix = Matrix;
-    Matrix.__name__ = "Matrix";
 },
-600: /* api/themes.js */ function _(require, module, exports, __esModule, __esExport) {
+697: /* api/themes.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const has_props_1 = require(14) /* ../core/has_props */;
+    const has_props_1 = require(16) /* ../core/has_props */;
     const object_1 = require(9) /* ../core/util/object */;
     class ThemedAttrs {
+        type;
+        attrs;
+        defaults;
         constructor(type, attrs) {
             this.type = type;
             this.attrs = attrs;
             this.defaults = new Map((0, object_1.entries)(attrs));
         }
     }
-    ThemedAttrs.__name__ = "ThemedAttrs";
     function themed(type, attrs) {
         return new ThemedAttrs(type, attrs);
     }
     class Theme {
+        attrs;
         constructor(attrs) {
             this.attrs = attrs;
         }
@@ -2969,8 +2974,7 @@
             return undefined;
         }
     }
-    Theme.__name__ = "Theme";
-    const models_1 = require(592) /* ./models */;
+    const models_1 = require(689) /* ./models */;
     exports.dark_minimal = new Theme([
         themed(models_1.Plot, {
             background_fill_color: "#20262b",
@@ -3236,13 +3240,13 @@
         }),
     ]);
 },
-601: /* api/expr.js */ function _(require, module, exports, __esModule, __esExport) {
+698: /* api/expr.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.f = f;
     const types_1 = require(8) /* ../core/util/types */;
     const object_1 = require(9) /* ../core/util/object */;
-    const parser_1 = require(602) /* ./parser */;
-    const linalg_1 = require(589) /* ./linalg */;
+    const parser_1 = require(699) /* ./parser */;
+    const linalg_1 = require(686) /* ./linalg */;
     function evaluate(ast, refs) {
         const np_proxy = (0, object_1.dict)(linalg_1.np);
         function resolve(ast) {
@@ -3353,7 +3357,7 @@
         }
     }
 },
-602: /* api/parser.js */ function _(require, module, exports, __esModule, __esExport) {
+699: /* api/parser.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     // Based on https://ericsmekens.github.io/jsep/.
     const object_1 = require(9) /* ../core/util/object */;
@@ -3445,12 +3449,12 @@
     }
     class ParseError extends Error {
     }
-    ParseError.__name__ = "ParseError";
     class Parser {
+        expr;
+        // `index` stores the character number we are currently at
+        // All of the gobbles below will modify `index` as we move along
+        index = 0;
         constructor(expr) {
-            // `index` stores the character number we are currently at
-            // All of the gobbles below will modify `index` as we move along
-            this.index = 0;
             this.expr = expr;
         }
         get char() {
@@ -3949,7 +3953,6 @@
         }
     }
     exports.Parser = Parser;
-    Parser.__name__ = "Parser";
 },
-}, 587, {"api/main":587,"api/index":588,"api/linalg":589,"api/charts":590,"api/palettes":591,"api/models":592,"api/plotting":593,"api/figure":594,"core/class":595,"api/glyph_api":596,"api/io":597,"api/gridplot":598,"core/util/matrix":599,"api/themes":600,"api/expr":601,"api/parser":602}, {});});
+}, 684, {"api/main":684,"api/index":685,"api/linalg":686,"api/charts":687,"api/palettes":688,"api/models":689,"api/plotting":690,"api/figure":691,"core/class":692,"api/glyph_api":693,"api/io":694,"api/gridplot":695,"core/util/matrix":696,"api/themes":697,"api/expr":698,"api/parser":699}, {});});
 //# sourceMappingURL=bokeh-api.js.map

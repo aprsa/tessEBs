@@ -1,13 +1,18 @@
 services:
   mariadb:
     container_name: tessEBs_db
-    image: mariadb
+    # MariaDB LTS release; with MARIADB_AUTO_UPGRADE the container upgrades the
+    # system tables when it starts on a database made by an older MariaDB:
+    image: mariadb:12.3
     env_file:
       - .env
+    environment:
+      MARIADB_AUTO_UPGRADE: 1
     command: --max_allowed_packet=32505856
     restart: always
     volumes:
-      - ./tessEBs.20250323.sql:/docker-entrypoint-initdb.d/dbimport.sql:ro
+      # a new (empty) database is loaded from the dumps in ./dbinit (*.sql or *.sql.gz):
+      - ./dbinit:/docker-entrypoint-initdb.d:ro
       - dbdata:/var/lib/mysql
       - /tmp/tessEBs/mysqld:/var/run/mysqld
     healthcheck:
@@ -22,6 +27,12 @@ services:
     build:
       context: ./
       dockerfile: Dockerfile
+      # where the code comes from: TESSEBS_REF of TESSEBS_REMOTE by default, or
+      # the local checkout with `TESSEBS_SOURCE=local docker compose up --build`:
+      args:
+        TESSEBS_SOURCE: ${TESSEBS_SOURCE:-git}
+        TESSEBS_REMOTE: ${TESSEBS_REMOTE:-https://github.com/aprsa/tessEBs.git}
+        TESSEBS_REF: ${TESSEBS_REF:-main}
     depends_on:
       mariadb:
         condition: service_healthy
@@ -29,8 +40,10 @@ services:
       - ./catalog/static:/srv/www/tessEBs/catalog/static
       - ./static:/srv/www/tessEBs/static
       - /tmp/tessEBs/mysqld:/var/run/mysqld
+      # the same socket at its host path, so one HOST in private.py works both here and in a venv:
+      - /tmp/tessEBs/mysqld:/tmp/tessEBs/mysqld
     working_dir: /srv/www/tessEBs
-    command: sh -c "uwsgi --http :8080 --wsgi-file tessEBs/wsgi.py --master --processes 4 --threads 2 --log-x-forwarded-for --static-map2 /static=/srv/www/tessEBs --log-5xx"
+    command: sh -c "uwsgi --http :8080 --wsgi-file tessEBs/wsgi.py --master --processes 4 --threads 2 --log-x-forwarded-for --static-map /static/bokeh=/opt/bokehjs --static-map2 /static=/srv/www/tessEBs --log-5xx"
     restart: always
     ports:
       - "8080:8080"

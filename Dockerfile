@@ -1,37 +1,44 @@
-# Use an official Python runtime as a parent image
-FROM python:3.11-bookworm
+# syntax=docker/dockerfile:1
 
-# Install node and npm for bokeh:
-RUN apt-get update
-RUN apt-get install -y nodejs npm
+# Where the portal's code comes from (see docker-compose.yaml for the defaults):
+#   TESSEBS_SOURCE=git    TESSEBS_REF of TESSEBS_REMOTE (production: main on github)
+#   TESSEBS_SOURCE=local  the local checkout as it is, uncommitted changes included (development)
+ARG TESSEBS_SOURCE=git
+
+FROM scratch AS source-local
+COPY . /
+
+FROM scratch AS source-git
+ARG TESSEBS_REMOTE=https://github.com/aprsa/tessEBs.git
+ARG TESSEBS_REF=main
+# fetched afresh whenever the branch moves:
+ADD ${TESSEBS_REMOTE}#${TESSEBS_REF} /
+
+FROM source-${TESSEBS_SOURCE} AS source
+
+# Use an official Python runtime as a parent image
+FROM python:3.14-trixie
 
 # Update pip to latest:
 RUN pip install --upgrade pip
 
-# Install other packages that the portal needs:
-RUN pip install numpy scipy matplotlib astropy astroquery
+# Install the pinned packages that the portal needs; this layer is rebuilt only
+# when requirements.txt changes:
+COPY --from=source /requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
-# Install django stuff:
-RUN pip install django django-csv-export-view mysqlclient uwsgi
+# BokehJS ships with the bokeh package; link it to a fixed path that uWSGI serves
+# as /static/bokeh (see docker-compose.yaml), so the JS always matches the package:
+RUN ln -s "$(python -c 'import bokeh, os; print(os.path.join(os.path.dirname(bokeh.__file__), "server", "static", "js"))')" /opt/bokehjs
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1
 ENV DJANGO_ALLOWED_HOSTS="localhost 127.0.0.1 [::1]"
 
-# Set the working directory
-WORKDIR /opt/build
+# The TESS EB portal:
+COPY --from=source / /srv/www/tessEBs
 
-# Build the custom bokeh version:
-COPY deps /opt/build/
-RUN pip install bokeh/
-
-# Clean up the build directory:
-RUN rm -rf /opt/build/bokeh
-
-# Grab TESS EB server:
-RUN git clone https://github.com/aprsa/tessEBs /srv/www/tessEBs
-
-# Copy secrets:
+# Copy secrets (always from the local checkout, they are not on github):
 COPY tessEBs/private.py /srv/www/tessEBs/tessEBs/private.py
 
 # Open port 8080 to localhost:

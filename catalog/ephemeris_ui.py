@@ -570,9 +570,9 @@ def create_ephemeris_ui(tess_id):
     )
 
     # Plot data:
-    lc_plot = lcf.circle('time', 'flux', size=2, color='blue', nonselection_alpha=0.1, source=displayed_data)
+    lc_plot = lcf.scatter('time', 'flux', size=2, color='blue', nonselection_alpha=0.1, source=displayed_data)
     sp_plot = spdf.line('period', 'power', color='blue', source=spd_data)
-    ph_plot = phf.circle('phase', 'flux', size=2, color='blue', nonselection_alpha=0.1, source=displayed_data)
+    ph_plot = phf.scatter('phase', 'flux', size=2, color='blue', nonselection_alpha=0.1, source=displayed_data)
 
     # Attach callbacks:
     provenance_widget.js_on_change(

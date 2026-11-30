@@ -4,13 +4,31 @@ This code utilizes [django](https://www.djangoproject.com/) to create and mainta
 
 ## Deploying a dockerized version
 
-The tessEBs backend and website can be run from the docker container. By default, the base docker image is python:3.11-bookworm and the website is served by uwsgi.
+The tessEBs backend and website can be run from docker containers: the database runs on the mariadb LTS image (12.3) and the website on python:3.14-trixie, with the Python packages installed from the pinned `requirements.txt` and served by uwsgi.
 
 To build and deploy a dockerized tessEBs image, issue:
 
 ```bash
 docker compose up --build -d
 ```
+
+By default the image is built from the `main` branch on github (production). The source of the code is set by three variables, taken from the shell or from `.env`:
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `TESSEBS_SOURCE` | `git` | `git` builds `TESSEBS_REF` of `TESSEBS_REMOTE`; `local` builds the local checkout as it is, uncommitted changes included (development) |
+| `TESSEBS_REMOTE` | `https://github.com/aprsa/tessEBs.git` | repository to build from, e.g. a fork |
+| `TESSEBS_REF` | `main` | branch (or tag) to build |
+
+For example, to build and run the local checkout:
+
+```bash
+TESSEBS_SOURCE=local docker compose up --build -d
+```
+
+`tessEBs/private.py` is always taken from the local checkout.
+
+When the database volume is empty (a new deployment, or after `docker compose down -v`), mariadb loads the dumps that are in `dbinit/` (`*.sql` or `*.sql.gz`); put the latest dump there to build the database from scratch, then run `manage.py migrate`.
 
 ## Database structure
 
@@ -30,12 +48,12 @@ The database structure is defined in `catalog/models.py`. The main tables are:
 
 ## Installation
 
-The tessEBs backend is compatible with python 3.6+ and django 3.0+. The actual deployment versions are python 3.12.3 and django 5.2.3.
+The tessEBs backend requires python 3.12+. The deployed versions are pinned in `requirements.txt` (currently python 3.14 and django 6.1).
 
 To deploy the database (and the website) locally:
 
 * initialize a virtual environment
-* install django 5.0+, numpy, mariadb
+* install the python packages with `pip install -r requirements-dev.txt`, and mariadb
 * create an empty `tessEBs` database
 * create `tessEBs/private.py` to set up the server and a link to the database
 * run top-level `manage.py` to make all database migrations.
@@ -52,7 +70,10 @@ NAME = 'tessEBs'  # name of the mariadb database; has to be tessEBs if settings.
 USER = 'user'  # mariadb username with full access to the database
 PASSWORD = 'password'  # mariadb password with full access to the database
 ALLOWED_HOSTS = ['allowed_hostname']  # hostname(s) that have access to the database
+HOST = '/tmp/tessEBs/mysqld/mysqld.sock'  # optional: database socket (or host name); the default is the local socket
 ```
+
+The `HOST` above is the socket of the dockerized mariadb; it works both inside the django container and from a virtual environment on the host. Leave it out to use a locally installed mariadb.
 
 ## Running a server:
 

@@ -30,7 +30,7 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 (function(root, factory) {
-  factory(root["Bokeh"], "3.7.0-dev.4");
+  factory(root["Bokeh"], "3.10.2");
 })(this, function(Bokeh, version) {
   let define;
   return (function(modules, entry, aliases, externals) {
@@ -42,116 +42,118 @@
     }
   })
 ({
-603: /* models/widgets/main.js */ function _(require, module, exports, __esModule, __esExport) {
+700: /* models/widgets/main.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const Widgets = tslib_1.__importStar(require(604) /* ./index */);
+    const Widgets = tslib_1.__importStar(require(701) /* ./index */);
     exports.Widgets = Widgets;
     const base_1 = require(7) /* ../../base */;
     (0, base_1.register_models)(Widgets);
 },
-604: /* models/widgets/index.js */ function _(require, module, exports, __esModule, __esExport) {
+701: /* models/widgets/index.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    var abstract_button_1 = require(605) /* ./abstract_button */;
+    var abstract_button_1 = require(702) /* ./abstract_button */;
     __esExport("AbstractButton", abstract_button_1.AbstractButton);
-    var autocomplete_input_1 = require(609) /* ./autocomplete_input */;
+    var autocomplete_input_1 = require(705) /* ./autocomplete_input */;
     __esExport("AutocompleteInput", autocomplete_input_1.AutocompleteInput);
-    var button_1 = require(615) /* ./button */;
+    var button_1 = require(711) /* ./button */;
     __esExport("Button", button_1.Button);
-    var checkbox_button_group_1 = require(616) /* ./checkbox_button_group */;
+    var checkbox_button_group_1 = require(712) /* ./checkbox_button_group */;
     __esExport("CheckboxButtonGroup", checkbox_button_group_1.CheckboxButtonGroup);
-    var checkbox_group_1 = require(619) /* ./checkbox_group */;
+    var checkbox_group_1 = require(715) /* ./checkbox_group */;
     __esExport("CheckboxGroup", checkbox_group_1.CheckboxGroup);
-    var checkbox_1 = require(622) /* ./checkbox */;
+    var checkbox_1 = require(718) /* ./checkbox */;
     __esExport("Checkbox", checkbox_1.Checkbox);
-    var color_picker_1 = require(624) /* ./color_picker */;
+    var color_picker_1 = require(721) /* ./color_picker */;
     __esExport("ColorPicker", color_picker_1.ColorPicker);
-    var date_picker_1 = require(625) /* ./date_picker */;
+    var date_picker_1 = require(722) /* ./date_picker */;
     __esExport("DatePicker", date_picker_1.DatePicker);
-    var date_range_picker_1 = require(637) /* ./date_range_picker */;
+    var date_range_picker_1 = require(734) /* ./date_range_picker */;
     __esExport("DateRangePicker", date_range_picker_1.DateRangePicker);
-    var datetime_picker_1 = require(638) /* ./datetime_picker */;
+    var datetime_picker_1 = require(735) /* ./datetime_picker */;
     __esExport("DatetimePicker", datetime_picker_1.DatetimePicker);
-    var datetime_range_picker_1 = require(640) /* ./datetime_range_picker */;
+    var datetime_range_picker_1 = require(737) /* ./datetime_range_picker */;
     __esExport("DatetimeRangePicker", datetime_range_picker_1.DatetimeRangePicker);
-    var div_1 = require(641) /* ./div */;
+    var div_1 = require(738) /* ./div */;
     __esExport("Div", div_1.Div);
-    var dropdown_1 = require(644) /* ./dropdown */;
+    var dropdown_1 = require(741) /* ./dropdown */;
     __esExport("Dropdown", dropdown_1.Dropdown);
-    var file_input_1 = require(646) /* ./file_input */;
+    var file_input_1 = require(743) /* ./file_input */;
     __esExport("FileInput", file_input_1.FileInput);
-    var help_button_1 = require(647) /* ./help_button */;
+    __esExport("FileInputChange", file_input_1.FileInputChange);
+    var help_button_1 = require(744) /* ./help_button */;
     __esExport("HelpButton", help_button_1.HelpButton);
-    var input_widget_1 = require(612) /* ./input_widget */;
+    var input_widget_1 = require(708) /* ./input_widget */;
     __esExport("InputWidget", input_widget_1.InputWidget);
-    var markup_1 = require(642) /* ./markup */;
+    var markdown_1 = require(745) /* ./markdown */;
+    __esExport("Markdown", markdown_1.Markdown);
+    var markup_1 = require(739) /* ./markup */;
     __esExport("Markup", markup_1.Markup);
-    var multi_choice_1 = require(648) /* ./multi_choice */;
+    var multi_choice_1 = require(748) /* ./multi_choice */;
     __esExport("MultiChoice", multi_choice_1.MultiChoice);
-    var multiselect_1 = require(651) /* ./multiselect */;
+    var multiselect_1 = require(751) /* ./multiselect */;
     __esExport("MultiSelect", multiselect_1.MultiSelect);
-    var multiple_date_picker_1 = require(652) /* ./multiple_date_picker */;
+    var multiple_date_picker_1 = require(752) /* ./multiple_date_picker */;
     __esExport("MultipleDatePicker", multiple_date_picker_1.MultipleDatePicker);
-    var multiple_datetime_picker_1 = require(653) /* ./multiple_datetime_picker */;
+    var multiple_datetime_picker_1 = require(753) /* ./multiple_datetime_picker */;
     __esExport("MultipleDatetimePicker", multiple_datetime_picker_1.MultipleDatetimePicker);
-    var numeric_input_1 = require(654) /* ./numeric_input */;
+    var numeric_input_1 = require(754) /* ./numeric_input */;
     __esExport("NumericInput", numeric_input_1.NumericInput);
-    var palette_select_1 = require(655) /* ./palette_select */;
+    var palette_select_1 = require(755) /* ./palette_select */;
     __esExport("PaletteSelect", palette_select_1.PaletteSelect);
-    var paragraph_1 = require(661) /* ./paragraph */;
+    var paragraph_1 = require(761) /* ./paragraph */;
     __esExport("Paragraph", paragraph_1.Paragraph);
-    var password_input_1 = require(662) /* ./password_input */;
+    var password_input_1 = require(762) /* ./password_input */;
     __esExport("PasswordInput", password_input_1.PasswordInput);
-    var pretext_1 = require(664) /* ./pretext */;
+    var pretext_1 = require(764) /* ./pretext */;
     __esExport("PreText", pretext_1.PreText);
-    var radio_button_group_1 = require(665) /* ./radio_button_group */;
+    var progress_1 = require(765) /* ./progress */;
+    __esExport("Progress", progress_1.Progress);
+    var radio_button_group_1 = require(768) /* ./radio_button_group */;
     __esExport("RadioButtonGroup", radio_button_group_1.RadioButtonGroup);
-    var radio_group_1 = require(666) /* ./radio_group */;
+    var radio_group_1 = require(769) /* ./radio_group */;
     __esExport("RadioGroup", radio_group_1.RadioGroup);
-    var select_1 = require(667) /* ./select */;
+    var select_1 = require(770) /* ./select */;
     __esExport("Select", select_1.Select);
-    var spinner_1 = require(668) /* ./spinner */;
+    var spinner_1 = require(771) /* ./spinner */;
     __esExport("Spinner", spinner_1.Spinner);
-    var switch_1 = require(669) /* ./switch */;
+    var switch_1 = require(772) /* ./switch */;
     __esExport("Switch", switch_1.Switch);
-    var textarea_input_1 = require(671) /* ./textarea_input */;
+    var textarea_input_1 = require(774) /* ./textarea_input */;
     __esExport("TextAreaInput", textarea_input_1.TextAreaInput);
-    var text_input_1 = require(610) /* ./text_input */;
+    var text_input_1 = require(706) /* ./text_input */;
     __esExport("TextInput", text_input_1.TextInput);
-    var time_picker_1 = require(672) /* ./time_picker */;
+    var time_picker_1 = require(775) /* ./time_picker */;
     __esExport("TimePicker", time_picker_1.TimePicker);
-    var toggle_1 = require(673) /* ./toggle */;
+    var toggle_1 = require(776) /* ./toggle */;
     __esExport("Toggle", toggle_1.Toggle);
-    var widget_1 = require(712) /* ./widget */;
+    var widget_1 = require(801) /* ./widget */;
     __esExport("Widget", widget_1.Widget);
-    tslib_1.__exportStar(require(674) /* ./sliders */, exports);
+    tslib_1.__exportStar(require(777) /* ./sliders */, exports);
 },
-605: /* models/widgets/abstract_button.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+702: /* models/widgets/abstract_button.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const enums_1 = require(20) /* ../../core/enums */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const build_views_1 = require(56) /* ../../core/build_views */;
+    const enums_1 = require(21) /* ../../core/enums */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const build_views_1 = require(69) /* ../../core/build_views */;
     const types_1 = require(8) /* ../../core/util/types */;
-    const control_1 = require(606) /* ./control */;
-    const dom_node_1 = require(125) /* ../dom/dom_node */;
-    const text_1 = require(324) /* ../dom/text */;
-    const icon_1 = require(490) /* ../ui/icons/icon */;
-    const buttons_css_1 = tslib_1.__importStar(require(608) /* ../../styles/buttons.css */), buttons = buttons_css_1;
+    const control_1 = require(703) /* ./control */;
+    const dom_node_1 = require(130) /* ../dom/dom_node */;
+    const text_1 = require(429) /* ../dom/text */;
+    const icon_1 = require(573) /* ../ui/icons/icon */;
+    const buttons_css_1 = tslib_1.__importStar(require(77) /* ../../styles/buttons.css */), buttons = buttons_css_1;
     class AbstractButtonView extends control_1.ControlView {
+        label_view;
+        icon_view;
+        button_el;
+        group_el;
         *controls() {
             yield this.button_el;
         }
-        *children() {
-            yield* super.children();
-            if (this.label_view != null) {
-                yield this.label_view;
-            }
-            if (this.icon_view != null) {
-                yield this.icon_view;
-            }
+        children_views() {
+            return [...super.children_views(), this.label_view, this.icon_view];
         }
         async lazy_initialize() {
             await super.lazy_initialize();
@@ -188,11 +190,6 @@
                 this.rerender();
             });
         }
-        remove() {
-            this.label_view?.remove();
-            this.icon_view?.remove();
-            super.remove();
-        }
         stylesheets() {
             return [...super.stylesheets(), buttons_css_1.default];
         }
@@ -219,27 +216,24 @@
         click() { }
     }
     exports.AbstractButtonView = AbstractButtonView;
-    AbstractButtonView.__name__ = "AbstractButtonView";
     class AbstractButton extends control_1.Control {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(({ Str, Ref, Or, Nullable }) => ({
+                label: [Or(Ref(dom_node_1.DOMNode), Str), "Button"],
+                icon: [Nullable(Ref(icon_1.Icon)), null],
+                button_type: [enums_1.ButtonType, "default"],
+            }));
+        }
     }
     exports.AbstractButton = AbstractButton;
-    _a = AbstractButton;
-    AbstractButton.__name__ = "AbstractButton";
-    (() => {
-        _a.define(({ Str, Ref, Or, Nullable }) => ({
-            label: [Or(Ref(dom_node_1.DOMNode), Str), "Button"],
-            icon: [Nullable(Ref(icon_1.Icon)), null],
-            button_type: [enums_1.ButtonType, "default"],
-        }));
-    })();
 },
-606: /* models/widgets/control.js */ function _(require, module, exports, __esModule, __esExport) {
+703: /* models/widgets/control.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const widget_1 = require(712) /* ./widget */;
-    const dom_1 = require(63) /* ../../core/dom */;
+    const widget_1 = require(801) /* ./widget */;
+    const dom_1 = require(61) /* ../../core/dom */;
     class ControlView extends widget_1.WidgetView {
         connect_signals() {
             super.connect_signals();
@@ -251,20 +245,17 @@
         }
     }
     exports.ControlView = ControlView;
-    ControlView.__name__ = "ControlView";
     class Control extends widget_1.Widget {
         constructor(attrs) {
             super(attrs);
         }
     }
     exports.Control = Control;
-    Control.__name__ = "Control";
 },
-712: /* models/widgets/widget.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+801: /* models/widgets/widget.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const layout_dom_1 = require(409) /* ../layouts/layout_dom */;
-    const providers_1 = require(182) /* ../text/providers */;
+    const layout_dom_1 = require(131) /* ../layouts/layout_dom */;
+    const providers_1 = require(264) /* ../text/providers */;
     class WidgetView extends layout_dom_1.LayoutDOMView {
         get child_models() {
             return [];
@@ -307,58 +298,35 @@
             }
             return this.provider.MathJax.find_tex(text).length > 0;
         }
-        ;
     }
     exports.WidgetView = WidgetView;
-    WidgetView.__name__ = "WidgetView";
     class Widget extends layout_dom_1.LayoutDOM {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.override({
+                margin: 5,
+            });
+        }
     }
     exports.Widget = Widget;
-    _a = Widget;
-    Widget.__name__ = "Widget";
-    (() => {
-        _a.override({
-            margin: 5,
-        });
-    })();
 },
-608: /* styles/buttons.css.js */ function _(require, module, exports, __esModule, __esExport) {
-    __esModule();
-    exports.btn = "bk-btn";
-    exports.active = "bk-active";
-    exports.btn_default = "bk-btn-default";
-    exports.btn_primary = "bk-btn-primary";
-    exports.btn_success = "bk-btn-success";
-    exports.btn_warning = "bk-btn-warning";
-    exports.btn_danger = "bk-btn-danger";
-    exports.btn_light = "bk-btn-light";
-    exports.btn_group = "bk-btn-group";
-    exports.vertical = "bk-vertical";
-    exports.horizontal = "bk-horizontal";
-    exports.dropdown_toggle = "bk-dropdown-toggle";
-    exports.default = `.bk-btn,::file-selector-button{height:100%;display:inline-block;text-align:center;vertical-align:middle;white-space:nowrap;cursor:pointer;padding:var(--padding-vertical) var(--padding-horizontal);font-size:var(--font-size);border:1px solid transparent;border-radius:var(--border-radius);outline:0;outline-offset:-5px;user-select:none;-webkit-user-select:none;}.bk-btn:hover,::file-selector-button:hover,.bk-btn:focus,::file-selector-button:focus{text-decoration:none;}.bk-btn:active,::file-selector-button:active,.bk-active.bk-btn,.bk-active::file-selector-button{background-image:none;box-shadow:inset 0 3px 5px rgba(0, 0, 0, 0.125);}.bk-btn[disabled]{cursor:not-allowed;pointer-events:none;opacity:0.65;box-shadow:none;}::file-selector-button{color:#333;background-color:#fff;border-color:#ccc;}::file-selector-button:hover{background-color:#f5f5f5;border-color:#b8b8b8;}.bk-active::file-selector-button{background-color:#ebebeb;border-color:#adadad;}::file-selector-button[disabled],::file-selector-button[disabled]:hover,::file-selector-button[disabled]:focus,::file-selector-button[disabled]:active,.bk-active::file-selector-button[disabled]{background-color:#e6e6e6;border-color:#ccc;}::file-selector-button:focus,::file-selector-button:active{outline:1px dotted #ccc;}.bk-btn-default{color:#333;background-color:#fff;border-color:#ccc;}.bk-btn-default:hover{background-color:#f5f5f5;border-color:#b8b8b8;}.bk-active.bk-btn-default{background-color:#ebebeb;border-color:#adadad;}.bk-btn-default[disabled],.bk-btn-default[disabled]:hover,.bk-btn-default[disabled]:focus,.bk-btn-default[disabled]:active,.bk-active.bk-btn-default[disabled]{background-color:#e6e6e6;border-color:#ccc;}.bk-btn-default:focus,.bk-btn-default:active{outline:1px dotted #ccc;}.bk-btn-primary{color:#fff;background-color:#428bca;border-color:#357ebd;}.bk-btn-primary:hover{background-color:#3681c1;border-color:#2c699e;}.bk-active.bk-btn-primary{background-color:#3276b1;border-color:#285e8e;}.bk-btn-primary[disabled],.bk-btn-primary[disabled]:hover,.bk-btn-primary[disabled]:focus,.bk-btn-primary[disabled]:active,.bk-active.bk-btn-primary[disabled]{background-color:#506f89;border-color:#357ebd;}.bk-btn-primary:focus,.bk-btn-primary:active{outline:1px dotted #ccc;}.bk-btn-success{color:#fff;background-color:#5cb85c;border-color:#4cae4c;}.bk-btn-success:hover{background-color:#4eb24e;border-color:#409240;}.bk-active.bk-btn-success{background-color:#47a447;border-color:#398439;}.bk-btn-success[disabled],.bk-btn-success[disabled]:hover,.bk-btn-success[disabled]:focus,.bk-btn-success[disabled]:active,.bk-active.bk-btn-success[disabled]{background-color:#667b66;border-color:#4cae4c;}.bk-btn-success:focus,.bk-btn-success:active{outline:1px dotted #ccc;}.bk-btn-warning{color:#fff;background-color:#f0ad4e;border-color:#eea236;}.bk-btn-warning:hover{background-color:#eea43b;border-color:#e89014;}.bk-active.bk-btn-warning{background-color:#ed9c28;border-color:#d58512;}.bk-btn-warning[disabled],.bk-btn-warning[disabled]:hover,.bk-btn-warning[disabled]:focus,.bk-btn-warning[disabled]:active,.bk-active.bk-btn-warning[disabled]{background-color:#c89143;border-color:#eea236;}.bk-btn-warning:focus,.bk-btn-warning:active{outline:1px dotted #ccc;}.bk-btn-danger{color:#fff;background-color:#d9534f;border-color:#d43f3a;}.bk-btn-danger:hover{background-color:#d5433e;border-color:#bd2d29;}.bk-active.bk-btn-danger{background-color:#d2322d;border-color:#ac2925;}.bk-btn-danger[disabled],.bk-btn-danger[disabled]:hover,.bk-btn-danger[disabled]:focus,.bk-btn-danger[disabled]:active,.bk-active.bk-btn-danger[disabled]{background-color:#a55350;border-color:#d43f3a;}.bk-btn-danger:focus,.bk-btn-danger:active{outline:1px dotted #ccc;}.bk-btn-light{color:#333;background-color:#fff;border-color:#ccc;border-color:transparent;}.bk-btn-light:hover{background-color:#f5f5f5;border-color:#b8b8b8;}.bk-active.bk-btn-light{background-color:#ebebeb;border-color:#adadad;}.bk-btn-light[disabled],.bk-btn-light[disabled]:hover,.bk-btn-light[disabled]:focus,.bk-btn-light[disabled]:active,.bk-active.bk-btn-light[disabled]{background-color:#e6e6e6;border-color:#ccc;}.bk-btn-light:focus,.bk-btn-light:active{outline:1px dotted #ccc;}.bk-btn-group{height:100%;display:flex;flex-wrap:nowrap;align-items:center;}.bk-btn-group:not(.bk-vertical),.bk-btn-group.bk-horizontal{flex-direction:row;}.bk-btn-group.bk-vertical{flex-direction:column;}.bk-btn-group > .bk-btn{flex-grow:1;}.bk-btn-group:not(.bk-vertical) > .bk-btn + .bk-btn{margin-left:-1px;}.bk-btn-group.bk-vertical > .bk-btn + .bk-btn{margin-top:-1px;}.bk-btn-group:not(.bk-vertical) > .bk-btn:first-child:not(:last-child){border-bottom-right-radius:0;border-top-right-radius:0;}.bk-btn-group.bk-vertical > .bk-btn:first-child:not(:last-child){border-bottom-left-radius:0;border-bottom-right-radius:0;}.bk-btn-group:not(.bk-vertical) > .bk-btn:not(:first-child):last-child{border-bottom-left-radius:0;border-top-left-radius:0;}.bk-btn-group.bk-vertical > .bk-btn:not(:first-child):last-child{border-top-left-radius:0;border-top-right-radius:0;}.bk-btn-group > .bk-btn:not(:first-child):not(:last-child){border-radius:0;}.bk-btn-group.bk-vertical > .bk-btn{width:100%;}.bk-btn-group .bk-dropdown-toggle{flex:0 0 0;padding:var(--padding-vertical) calc(var(--padding-horizontal)/2);}`;
-},
-609: /* models/widgets/autocomplete_input.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+705: /* models/widgets/autocomplete_input.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const text_input_1 = require(610) /* ./text_input */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const iterator_1 = require(34) /* ../../core/util/iterator */;
-    const math_1 = require(11) /* ../../core/util/math */;
-    const kinds_1 = require(21) /* ../../core/kinds */;
-    const dropdown_css_1 = tslib_1.__importStar(require(614) /* ../../styles/dropdown.css */), dropdown = dropdown_css_1;
+    const text_input_1 = require(706) /* ./text_input */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const iterator_1 = require(15) /* ../../core/util/iterator */;
+    const math_1 = require(12) /* ../../core/util/math */;
+    const kinds_1 = require(22) /* ../../core/kinds */;
+    const dropdown_css_1 = tslib_1.__importStar(require(710) /* ../../styles/dropdown.css */), dropdown = dropdown_css_1;
     const SearchStrategy = (0, kinds_1.Enum)("starts_with", "includes");
     class AutocompleteInputView extends text_input_1.TextInputView {
-        constructor() {
-            super(...arguments);
-            this._open = false;
-            this._last_value = "";
-            this._hover_index = 0;
-        }
+        _open = false;
+        _last_value = "";
+        _hover_index = 0;
+        menu;
         stylesheets() {
             return [...super.stylesheets(), dropdown_css_1.default];
         }
@@ -439,7 +407,7 @@
                         this._hide_menu();
                     }
                 };
-                document.addEventListener("click", listener);
+                document.addEventListener("click", listener, { signal: this.abort_signal });
             }
         }
         _hide_menu() {
@@ -498,35 +466,31 @@
         }
     }
     exports.AutocompleteInputView = AutocompleteInputView;
-    AutocompleteInputView.__name__ = "AutocompleteInputView";
     class AutocompleteInput extends text_input_1.TextInput {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = AutocompleteInputView;
+            this.define(({ Bool, Int, Str, List, NonNegative, Positive, Nullable }) => ({
+                completions: [List(Str), []],
+                min_characters: [NonNegative(Int), 2],
+                max_completions: [Nullable(Positive(Int)), null],
+                case_sensitive: [Bool, true],
+                restrict: [Bool, true],
+                search_strategy: [SearchStrategy, "starts_with"],
+            }));
+        }
     }
     exports.AutocompleteInput = AutocompleteInput;
-    _a = AutocompleteInput;
-    AutocompleteInput.__name__ = "AutocompleteInput";
-    (() => {
-        _a.prototype.default_view = AutocompleteInputView;
-        _a.define(({ Bool, Int, Str, List, NonNegative, Positive, Nullable }) => ({
-            completions: [List(Str), []],
-            min_characters: [NonNegative(Int), 2],
-            max_completions: [Nullable(Positive(Int)), null],
-            case_sensitive: [Bool, true],
-            restrict: [Bool, true],
-            search_strategy: [SearchStrategy, "starts_with"],
-        }));
-    })();
 },
-610: /* models/widgets/text_input.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+706: /* models/widgets/text_input.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const text_like_input_1 = require(611) /* ./text_like_input */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const bokeh_events_1 = require(53) /* ../../core/bokeh_events */;
-    const inputs = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
+    const text_like_input_1 = require(707) /* ./text_like_input */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const bokeh_events_1 = require(80) /* ../../core/bokeh_events */;
+    const inputs = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
     class TextInputView extends text_like_input_1.TextLikeInputView {
         connect_signals() {
             super.connect_signals();
@@ -552,27 +516,23 @@
         }
     }
     exports.TextInputView = TextInputView;
-    TextInputView.__name__ = "TextInputView";
     class TextInput extends text_like_input_1.TextLikeInput {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = TextInputView;
+            this.define(({ Str, Nullable }) => ({
+                prefix: [Nullable(Str), null],
+                suffix: [Nullable(Str), null],
+            }));
+        }
     }
     exports.TextInput = TextInput;
-    _a = TextInput;
-    TextInput.__name__ = "TextInput";
-    (() => {
-        _a.prototype.default_view = TextInputView;
-        _a.define(({ Str, Nullable }) => ({
-            prefix: [Nullable(Str), null],
-            suffix: [Nullable(Str), null],
-        }));
-    })();
 },
-611: /* models/widgets/text_like_input.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+707: /* models/widgets/text_like_input.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const input_widget_1 = require(612) /* ./input_widget */;
+    const input_widget_1 = require(708) /* ./input_widget */;
     class TextLikeInputView extends input_widget_1.InputWidgetView {
         connect_signals() {
             super.connect_signals();
@@ -612,26 +572,22 @@
         }
     }
     exports.TextLikeInputView = TextLikeInputView;
-    TextLikeInputView.__name__ = "TextLikeInputView";
     class TextLikeInput extends input_widget_1.InputWidget {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(({ Int, Str, Nullable }) => ({
+                value: [Str, ""],
+                value_input: [Str, ""],
+                placeholder: [Str, ""],
+                max_length: [Nullable(Int), null],
+            }));
+        }
     }
     exports.TextLikeInput = TextLikeInput;
-    _a = TextLikeInput;
-    TextLikeInput.__name__ = "TextLikeInput";
-    (() => {
-        _a.define(({ Int, Str, Nullable }) => ({
-            value: [Str, ""],
-            value_input: [Str, ""],
-            placeholder: [Str, ""],
-            max_length: [Nullable(Int), null],
-        }));
-    })();
 },
-612: /* models/widgets/input_widget.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a, _b;
+708: /* models/widgets/input_widget.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
     var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
@@ -644,18 +600,18 @@
                     r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
         return c > 3 && r && Object.defineProperty(target, key, r), r;
     };
-    var ClearInput_1;
-    const control_1 = require(606) /* ./control */;
-    const tooltip_1 = require(423) /* ../ui/tooltip */;
-    const html_1 = require(411) /* ../dom/html */;
+    const control_1 = require(703) /* ./control */;
+    const tooltip_1 = require(516) /* ../ui/tooltip */;
+    const html_1 = require(133) /* ../dom/html */;
     const types_1 = require(8) /* ../../core/util/types */;
-    const build_views_1 = require(56) /* ../../core/build_views */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const view_1 = require(58) /* ../../core/view */;
-    const bokeh_events_1 = require(53) /* ../../core/bokeh_events */;
-    const inputs_css_1 = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */), inputs = inputs_css_1;
-    const icons_css_1 = tslib_1.__importDefault(require(123) /* ../../styles/icons.css */);
-    let ClearInput = (_a = class ClearInput extends bokeh_events_1.ModelEvent {
+    const build_views_1 = require(69) /* ../../core/build_views */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const view_1 = require(65) /* ../../core/view */;
+    const bokeh_events_1 = require(80) /* ../../core/bokeh_events */;
+    const inputs_css_1 = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */), inputs = inputs_css_1;
+    const icons_css_1 = tslib_1.__importDefault(require(76) /* ../../styles/icons.css */);
+    let ClearInput = class ClearInput extends bokeh_events_1.ModelEvent {
+        model;
         constructor(model) {
             super();
             this.model = model;
@@ -663,51 +619,33 @@
         }
         static from_values(values) {
             const { model } = values;
-            return new ClearInput_1(model);
+            return new ClearInput(model);
         }
-    },
-        (() => {
-            ClearInput_1 = _a;
-        })(),
-        _a.__name__ = "ClearInput",
-        _a);
+    };
     exports.ClearInput = ClearInput;
-    exports.ClearInput = ClearInput = ClearInput_1 = __decorate([
+    exports.ClearInput = ClearInput = __decorate([
         (0, bokeh_events_1.server_event)("clear_input")
     ], ClearInput);
     class InputWidgetView extends control_1.ControlView {
-        constructor() {
-            super(...arguments);
-            this.description = null;
-            this.desc_el = null;
-        }
+        title;
+        description = null;
+        input_el;
+        title_el;
+        desc_el = null;
+        group_el;
         *controls() {
             yield this.input_el;
         }
-        *children() {
-            yield* super.children();
+        children_views() {
             const { title, description } = this;
-            if (title instanceof view_1.View) {
-                yield title;
-            }
-            if (description instanceof view_1.View) {
-                yield description;
-            }
+            const title_view = title instanceof view_1.View ? [title] : [];
+            const description_view = description instanceof view_1.View ? [description] : [];
+            return [...super.children_views(), ...title_view, ...description_view];
         }
         async lazy_initialize() {
             await super.lazy_initialize();
             await this._build_title();
             await this._build_description();
-        }
-        remove() {
-            const { title, description } = this;
-            if (title instanceof view_1.View) {
-                title.remove();
-            }
-            if (description instanceof view_1.View) {
-                description.remove();
-            }
-            super.remove();
         }
         connect_signals() {
             super.connect_signals();
@@ -784,16 +722,19 @@
                             persistent = false;
                             toggle(false);
                         }
-                    });
+                    }, { signal: this.abort_signal });
                     window.addEventListener("blur", () => {
                         persistent = false;
                         toggle(false);
-                    });
+                    }, { signal: this.abort_signal });
                 }
                 return desc_el;
             }
         }
         async _build_title() {
+            if (this.title instanceof view_1.View) {
+                this.title.remove();
+            }
             const { title } = this.model;
             if (title instanceof html_1.HTML) {
                 this.title = await (0, build_views_1.build_view)(title, { parent: this });
@@ -803,6 +744,9 @@
             }
         }
         async _build_description() {
+            if (this.description instanceof view_1.View) {
+                this.description.remove();
+            }
             const { description } = this.model;
             if (description instanceof tooltip_1.Tooltip) {
                 this.description = await (0, build_views_1.build_view)(description, { parent: this });
@@ -828,26 +772,24 @@
         change_input() { }
     }
     exports.InputWidgetView = InputWidgetView;
-    InputWidgetView.__name__ = "InputWidgetView";
     class InputWidget extends control_1.Control {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(({ Str, Nullable, Or, Ref }) => ({
+                title: [Or(Str, Ref(html_1.HTML)), ""],
+                description: [Nullable(Or(Str, Ref(tooltip_1.Tooltip))), null],
+            }));
+        }
     }
     exports.InputWidget = InputWidget;
-    _b = InputWidget;
-    InputWidget.__name__ = "InputWidget";
-    (() => {
-        _b.define(({ Str, Nullable, Or, Ref }) => ({
-            title: [Or(Str, Ref(html_1.HTML)), ""],
-            description: [Nullable(Or(Str, Ref(tooltip_1.Tooltip))), null],
-        }));
-    })();
 },
-613: /* styles/widgets/inputs.css.js */ function _(require, module, exports, __esModule, __esExport) {
+709: /* styles/widgets/inputs.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.input = "bk-input";
     exports.disabled = "bk-disabled";
+    exports.icon = "bk-icon";
     exports.input_container = "bk-input-container";
     exports.input_prefix = "bk-input-prefix";
     exports.input_suffix = "bk-input-suffix";
@@ -858,24 +800,22 @@
     exports.spin_btn_up = "bk-spin-btn-up";
     exports.spin_btn_down = "bk-spin-btn-down";
     exports.description = "bk-description";
-    exports.icon = "bk-icon";
     exports.opaque = "bk-opaque";
-    exports.default = `:host{--input-min-height:calc(var(--line-height-computed) + 2*var(--padding-vertical) + 2px);}.bk-input{position:relative;display:inline-block;width:100%;flex-grow:1;min-height:var(--input-min-height);padding:0 var(--padding-horizontal);background-color:#fff;border:1px solid #ccc;border-radius:var(--border-radius);resize:none;}.bk-input:focus{border-color:#66afe9;outline:0;box-shadow:inset 0 1px 1px rgba(0, 0, 0, 0.075), 0 0 8px rgba(102, 175, 233, 0.6);}.bk-input::placeholder,.bk-input:-ms-input-placeholder,.bk-input::-moz-placeholder,.bk-input::-webkit-input-placeholder{color:#999;opacity:1;}.bk-input[disabled],.bk-input.bk-disabled{cursor:not-allowed;background-color:#eee;opacity:1;}.bk-input-container{width:100%;height:100%;display:flex;flex-direction:row;flex-wrap:nowrap;}.bk-input-container .bk-input-prefix,.bk-input-container .bk-input-suffix{display:flex;align-items:center;flex:0 1 0;border:1px solid #ccc;border-radius:var(--border-radius);padding:0 var(--padding-horizontal);background-color:#e6e6e6;}.bk-input-container .bk-input-prefix{border-right:none;border-top-right-radius:0;border-bottom-right-radius:0;}.bk-input-container .bk-input-suffix{border-left:none;border-top-left-radius:0;border-bottom-left-radius:0;}.bk-input-container .bk-input{flex:1 0 0;}.bk-input-container .bk-input:not(:first-child){border-top-left-radius:0;border-bottom-left-radius:0;}.bk-input-container .bk-input:not(:last-child){border-top-right-radius:0;border-bottom-right-radius:0;}input[type=file].bk-input{padding-left:0;}input[type=file]::file-selector-button{box-sizing:inherit;font-family:inherit;font-size:inherit;line-height:inherit;}select:not([multiple]).bk-input,select:not([size]).bk-input{height:auto;appearance:none;-webkit-appearance:none;background-image:url('data:image/svg+xml;utf8,<svg version="1.1" viewBox="0 0 25 20" xmlns="http://www.w3.org/2000/svg"><path d="M 0,0 25,0 12.5,20 Z" fill="black" /></svg>');background-position:right 0.5em center;background-size:8px 6px;background-repeat:no-repeat;padding-right:calc(var(--padding-horizontal) + 8px);}option{padding:0;}select[multiple].bk-input,select[size].bk-input,textarea.bk-input{height:auto;}.bk-input-group{position:relative;width:100%;height:100%;display:inline-flex;flex-wrap:nowrap;align-items:start;flex-direction:column;white-space:nowrap;}.bk-input-group.bk-inline{flex-direction:row;}.bk-input-group.bk-inline > *:not(:first-child){margin-left:5px;}.bk-input-group > .bk-spin-wrapper{display:inherit;width:inherit;height:inherit;position:relative;overflow:hidden;padding:0;vertical-align:middle;}.bk-input-group > .bk-spin-wrapper input{padding-right:20px;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn{position:absolute;display:block;height:50%;min-height:0;min-width:0;width:30px;padding:0;margin:0;right:0;border:none;background:none;cursor:pointer;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn:before{content:"";display:inline-block;transform:translateY(-50%);border-left:5px solid transparent;border-right:5px solid transparent;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-up{top:0;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-up:before{border-bottom:5px solid black;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-up:disabled:before{border-bottom-color:grey;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-down{bottom:0;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-down:before{border-top:5px solid black;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-down:disabled:before{border-top-color:grey;}.bk-description{position:relative;display:inline-block;margin-left:0.25em;vertical-align:middle;margin-top:-2px;cursor:pointer;}.bk-description > .bk-icon{opacity:0.5;width:18px;height:18px;background-color:gray;mask-image:var(--bokeh-icon-help);mask-size:contain;mask-repeat:no-repeat;-webkit-mask-image:var(--bokeh-icon-help);-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;}label:hover > .bk-description > .bk-icon,.bk-icon.bk-opaque{opacity:1;}`;
+    exports.default = `:host{--input-min-height:calc(var(--line-height-computed) + 2*var(--padding-vertical) + 2px);--focus-border-color:var(--input-focus-border-color);--focus-halo-color:var(--input-focus-halo-color);--disabled-opacity:1;}.bk-input{position:relative;display:inline-block;width:100%;flex-grow:1;min-height:var(--input-min-height);padding:0 var(--padding-horizontal);background-color:var(--background-color);border:var(--border);border-radius:var(--border-radius);resize:none;}.bk-input:focus{border-color:var(--focus-border-color);outline:0;box-shadow:inset 0 1px 1px rgba(0, 0, 0, 0.075), 0 0 8px var(--focus-halo-color);}.bk-input::placeholder,.bk-input:-ms-input-placeholder,.bk-input::-moz-placeholder,.bk-input::-webkit-input-placeholder{color:var(--placeholder-color);opacity:1;}.bk-input[disabled],.bk-input.bk-disabled{background-color:var(--disabled-background-color);color:var(--disabled-color);cursor:not-allowed;pointer-events:none;opacity:var(--disabled-opacity);}.bk-input[disabled] .bk-icon,.bk-input.bk-disabled .bk-icon{color:inherit;}.bk-input-container{width:100%;height:100%;display:flex;flex-direction:row;flex-wrap:nowrap;}.bk-input-container .bk-input-prefix,.bk-input-container .bk-input-suffix{display:flex;align-items:center;flex:0 1 0;border:var(--border);border-radius:var(--border-radius);padding:0 var(--padding-horizontal);background-color:var(--surface-background-color);}.bk-input-container .bk-input-prefix{border-right:none;border-top-right-radius:0;border-bottom-right-radius:0;}.bk-input-container .bk-input-suffix{border-left:none;border-top-left-radius:0;border-bottom-left-radius:0;}.bk-input-container .bk-input{flex:1 0 0;}.bk-input-container .bk-input:not(:first-child){border-top-left-radius:0;border-bottom-left-radius:0;}.bk-input-container .bk-input:not(:last-child){border-top-right-radius:0;border-bottom-right-radius:0;}input[type=file].bk-input{padding-left:0;}input[type=file]::file-selector-button{box-sizing:inherit;font-family:inherit;font-size:inherit;line-height:inherit;}select:not([multiple]).bk-input,select:not([size]).bk-input{height:auto;appearance:none;-webkit-appearance:none;background-image:url('data:image/svg+xml;utf8,<svg version="1.1" viewBox="0 0 25 20" xmlns="http://www.w3.org/2000/svg"><path d="M 0,0 25,0 12.5,20 Z" fill="black" /></svg>');background-position:right 0.5em center;background-size:8px 6px;background-repeat:no-repeat;padding-right:calc(var(--padding-horizontal) + 8px);}option{padding:0;}select[multiple].bk-input,select[size].bk-input,textarea.bk-input{height:auto;}.bk-input-group{position:relative;width:100%;height:100%;display:inline-flex;flex-wrap:nowrap;align-items:start;flex-direction:column;white-space:nowrap;}.bk-input-group.bk-inline{flex-direction:row;}.bk-input-group.bk-inline > *:not(:first-child){margin-left:5px;}.bk-input-group > .bk-spin-wrapper{display:inherit;width:inherit;height:inherit;position:relative;overflow:hidden;padding:0;vertical-align:middle;}.bk-input-group > .bk-spin-wrapper input{padding-right:20px;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn{position:absolute;display:block;height:50%;min-height:0;min-width:0;width:30px;padding:0;margin:0;right:0;border:none;background:none;cursor:pointer;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn:before{content:"";display:inline-block;transform:translateY(-50%);border-left:5px solid transparent;border-right:5px solid transparent;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-up{top:0;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-up:before{border-bottom:5px solid var(--color);}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-up:disabled:before{border-bottom-color:var(--disabled-color);}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-down{bottom:0;}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-down:before{border-top:5px solid var(--color);}.bk-input-group > .bk-spin-wrapper > .bk-spin-btn.bk-spin-btn-down:disabled:before{border-top-color:var(--disabled-color);}.bk-description{position:relative;display:inline-block;margin-left:0.25em;vertical-align:middle;margin-top:-2px;cursor:pointer;}.bk-description > .bk-icon{width:18px;height:18px;background-color:var(--color);mask-image:var(--bokeh-icon-help);mask-size:contain;mask-repeat:no-repeat;-webkit-mask-image:var(--bokeh-icon-help);-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;}label:hover > .bk-description > .bk-icon,.bk-icon.bk-opaque{opacity:1;}`;
 },
-614: /* styles/dropdown.css.js */ function _(require, module, exports, __esModule, __esExport) {
+710: /* styles/dropdown.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.menu = "bk-menu";
     exports.above = "bk-above";
     exports.below = "bk-below";
     exports.divider = "bk-divider";
     exports.active = "bk-active";
-    exports.default = `:host{position:relative;}.bk-menu{position:absolute;left:0;width:100%;z-index:var(--bokeh-top-level);cursor:pointer;font-size:var(--font-size);background-color:#fff;border:1px solid #ccc;border-radius:var(--border-radius);box-shadow:0 6px 12px rgba(0, 0, 0, 0.175);}.bk-menu.bk-above{bottom:100%;}.bk-menu.bk-below{top:100%;}.bk-menu > .bk-divider{height:1px;margin:calc(var(--line-height-computed)/2 - 1px) 0;overflow:hidden;background-color:#e5e5e5;}.bk-menu > :not(.bk-divider){padding:var(--padding-vertical) var(--padding-horizontal);}.bk-menu > :not(.bk-divider):hover,.bk-menu > :not(.bk-divider).bk-active{background-color:#e6e6e6;}`;
+    exports.default = `:host{position:relative;--menu-width:100%;--menu-template-columns:max-content max-content 1fr max-content max-content;}.bk-menu{position:absolute;left:0;width:100%;z-index:var(--bokeh-top-level);cursor:pointer;font-size:var(--font-size);background-color:var(--background-color);border:var(--border);border-radius:var(--border-radius);box-shadow:var(--box-shadow-x-symmetric);}.bk-menu.bk-above{bottom:100%;}.bk-menu.bk-below{top:100%;}.bk-menu > .bk-divider{height:1px;margin:calc(var(--line-height-computed)/2 - 1px) 0;overflow:hidden;background-color:var(--divider-color);}.bk-menu > :not(.bk-divider){padding:var(--padding-vertical) var(--padding-horizontal);}.bk-menu > :not(.bk-divider):hover,.bk-menu > :not(.bk-divider).bk-active{background-color:var(--surface-background-color);}`;
 },
-615: /* models/widgets/button.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+711: /* models/widgets/button.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const abstract_button_1 = require(605) /* ./abstract_button */;
-    const bokeh_events_1 = require(53) /* ../../core/bokeh_events */;
+    const abstract_button_1 = require(702) /* ./abstract_button */;
+    const bokeh_events_1 = require(80) /* ../../core/bokeh_events */;
     class ButtonView extends abstract_button_1.AbstractButtonView {
         click() {
             this.model.trigger_event(new bokeh_events_1.ButtonClick());
@@ -883,31 +823,27 @@
         }
     }
     exports.ButtonView = ButtonView;
-    ButtonView.__name__ = "ButtonView";
     class Button extends abstract_button_1.AbstractButton {
         constructor(attrs) {
             super(attrs);
+        }
+        static {
+            this.prototype.default_view = ButtonView;
+            this.override({
+                label: "Button",
+            });
         }
         on_click(callback) {
             this.on_event(bokeh_events_1.ButtonClick, callback);
         }
     }
     exports.Button = Button;
-    _a = Button;
-    Button.__name__ = "Button";
-    (() => {
-        _a.prototype.default_view = ButtonView;
-        _a.override({
-            label: "Button",
-        });
-    })();
 },
-616: /* models/widgets/checkbox_button_group.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+712: /* models/widgets/checkbox_button_group.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const toggle_button_group_1 = require(617) /* ./toggle_button_group */;
-    const buttons = tslib_1.__importStar(require(608) /* ../../styles/buttons.css */);
+    const toggle_button_group_1 = require(713) /* ./toggle_button_group */;
+    const buttons = tslib_1.__importStar(require(77) /* ../../styles/buttons.css */);
     class CheckboxButtonGroupView extends toggle_button_group_1.ToggleButtonGroupView {
         get active() {
             return new Set(this.model.active);
@@ -925,32 +861,29 @@
         }
     }
     exports.CheckboxButtonGroupView = CheckboxButtonGroupView;
-    CheckboxButtonGroupView.__name__ = "CheckboxButtonGroupView";
     class CheckboxButtonGroup extends toggle_button_group_1.ToggleButtonGroup {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = CheckboxButtonGroupView;
+            this.define(({ Int, List }) => ({
+                active: [List(Int), []],
+            }));
+        }
     }
     exports.CheckboxButtonGroup = CheckboxButtonGroup;
-    _a = CheckboxButtonGroup;
-    CheckboxButtonGroup.__name__ = "CheckboxButtonGroup";
-    (() => {
-        _a.prototype.default_view = CheckboxButtonGroupView;
-        _a.define(({ Int, List }) => ({
-            active: [List(Int), []],
-        }));
-    })();
 },
-617: /* models/widgets/toggle_button_group.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+713: /* models/widgets/toggle_button_group.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const oriented_control_1 = require(618) /* ./oriented_control */;
-    const bokeh_events_1 = require(53) /* ../../core/bokeh_events */;
-    const enums_1 = require(20) /* ../../core/enums */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const buttons_css_1 = tslib_1.__importStar(require(608) /* ../../styles/buttons.css */), buttons = buttons_css_1;
+    const oriented_control_1 = require(714) /* ./oriented_control */;
+    const bokeh_events_1 = require(80) /* ../../core/bokeh_events */;
+    const enums_1 = require(21) /* ../../core/enums */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const buttons_css_1 = tslib_1.__importStar(require(77) /* ../../styles/buttons.css */), buttons = buttons_css_1;
     class ToggleButtonGroupView extends oriented_control_1.OrientedControlView {
+        _buttons;
         *controls() {
             yield* this._buttons; // TODO: HTMLButtonElement[]
         }
@@ -984,54 +917,46 @@
         }
     }
     exports.ToggleButtonGroupView = ToggleButtonGroupView;
-    ToggleButtonGroupView.__name__ = "ToggleButtonGroupView";
     class ToggleButtonGroup extends oriented_control_1.OrientedControl {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(({ Str, List }) => ({
+                labels: [List(Str), []],
+                button_type: [enums_1.ButtonType, "default"],
+            }));
+        }
     }
     exports.ToggleButtonGroup = ToggleButtonGroup;
-    _a = ToggleButtonGroup;
-    ToggleButtonGroup.__name__ = "ToggleButtonGroup";
-    (() => {
-        _a.define(({ Str, List }) => ({
-            labels: [List(Str), []],
-            button_type: [enums_1.ButtonType, "default"],
-        }));
-    })();
 },
-618: /* models/widgets/oriented_control.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+714: /* models/widgets/oriented_control.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const control_1 = require(606) /* ./control */;
-    const enums_1 = require(20) /* ../../core/enums */;
+    const control_1 = require(703) /* ./control */;
+    const enums_1 = require(21) /* ../../core/enums */;
     class OrientedControlView extends control_1.ControlView {
     }
     exports.OrientedControlView = OrientedControlView;
-    OrientedControlView.__name__ = "OrientedControlView";
     class OrientedControl extends control_1.Control {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(() => ({
+                orientation: [enums_1.Orientation, "horizontal"],
+            }));
+        }
     }
     exports.OrientedControl = OrientedControl;
-    _a = OrientedControl;
-    OrientedControl.__name__ = "OrientedControl";
-    (() => {
-        _a.define(() => ({
-            orientation: [enums_1.Orientation, "horizontal"],
-        }));
-    })();
 },
-619: /* models/widgets/checkbox_group.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+715: /* models/widgets/checkbox_group.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const toggle_input_group_1 = require(620) /* ./toggle_input_group */;
-    const dom_1 = require(63) /* ../../core/dom */;
+    const toggle_input_group_1 = require(716) /* ./toggle_input_group */;
+    const dom_1 = require(61) /* ../../core/dom */;
     const array_1 = require(10) /* ../../core/util/array */;
-    const iterator_1 = require(34) /* ../../core/util/iterator */;
-    const inputs = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
+    const iterator_1 = require(15) /* ../../core/util/iterator */;
+    const inputs = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
     class CheckboxGroupView extends toggle_input_group_1.ToggleInputGroupView {
         get active() {
             return new Set(this.model.active);
@@ -1073,30 +998,27 @@
         }
     }
     exports.CheckboxGroupView = CheckboxGroupView;
-    CheckboxGroupView.__name__ = "CheckboxGroupView";
     class CheckboxGroup extends toggle_input_group_1.ToggleInputGroup {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = CheckboxGroupView;
+            this.define(({ Int, List }) => ({
+                active: [List(Int), []],
+            }));
+        }
     }
     exports.CheckboxGroup = CheckboxGroup;
-    _a = CheckboxGroup;
-    CheckboxGroup.__name__ = "CheckboxGroup";
-    (() => {
-        _a.prototype.default_view = CheckboxGroupView;
-        _a.define(({ Int, List }) => ({
-            active: [List(Int), []],
-        }));
-    })();
 },
-620: /* models/widgets/toggle_input_group.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+716: /* models/widgets/toggle_input_group.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const control_1 = require(606) /* ./control */;
-    const inputs_css_1 = tslib_1.__importDefault(require(613) /* ../../styles/widgets/inputs.css */);
-    const checkbox_css_1 = tslib_1.__importDefault(require(621) /* ../../styles/widgets/checkbox.css */);
+    const control_1 = require(703) /* ./control */;
+    const inputs_css_1 = tslib_1.__importDefault(require(709) /* ../../styles/widgets/inputs.css */);
+    const checkbox_css_1 = tslib_1.__importDefault(require(717) /* ../../styles/widgets/checkbox.css */);
     class ToggleInputGroupView extends control_1.ControlView {
+        _inputs;
         *controls() {
             yield* this._inputs;
         }
@@ -1110,47 +1032,39 @@
         }
     }
     exports.ToggleInputGroupView = ToggleInputGroupView;
-    ToggleInputGroupView.__name__ = "ToggleInputGroupView";
     class ToggleInputGroup extends control_1.Control {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(({ Bool, Str, List }) => ({
+                labels: [List(Str), []],
+                inline: [Bool, false],
+            }));
+        }
     }
     exports.ToggleInputGroup = ToggleInputGroup;
-    _a = ToggleInputGroup;
-    ToggleInputGroup.__name__ = "ToggleInputGroup";
-    (() => {
-        _a.define(({ Bool, Str, List }) => ({
-            labels: [List(Str), []],
-            inline: [Bool, false],
-        }));
-    })();
 },
-621: /* styles/widgets/checkbox.css.js */ function _(require, module, exports, __esModule, __esExport) {
+717: /* styles/widgets/checkbox.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.default = `input[type="checkbox"],input[type="radio"]{margin:0;}input[type="checkbox"] + *,input[type="radio"] + *{position:relative;top:-2px;margin-left:3px;}`;
 },
-622: /* models/widgets/checkbox.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+718: /* models/widgets/checkbox.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const toggle_input_1 = require(623) /* ./toggle_input */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const checkbox_css_1 = tslib_1.__importDefault(require(621) /* ../../styles/widgets/checkbox.css */);
+    const toggle_input_1 = require(719) /* ./toggle_input */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const checkbox_css_1 = tslib_1.__importDefault(require(717) /* ../../styles/widgets/checkbox.css */);
     class CheckboxView extends toggle_input_1.ToggleInputView {
+        checkbox_el;
         stylesheets() {
             return [...super.stylesheets(), checkbox_css_1.default];
-        }
-        connect_signals() {
-            super.connect_signals();
-            const { label } = this.model.properties;
-            this.on_change(label, () => this._update_label());
         }
         render() {
             super.render();
             this.checkbox_el = (0, dom_1.input)({ type: "checkbox" });
-            this.label_el = (0, dom_1.span)(this.model.label);
             this.checkbox_el.addEventListener("change", () => this._toggle_active());
+            this._update_label();
             this._update_active();
             this._update_disabled();
             this.shadow_el.append(this.checkbox_el, this.label_el);
@@ -1161,68 +1075,75 @@
         _update_disabled() {
             this.checkbox_el.toggleAttribute("disabled", this.model.disabled);
         }
-        _update_label() {
-            this.label_el.textContent = this.model.label;
-        }
     }
     exports.CheckboxView = CheckboxView;
-    CheckboxView.__name__ = "CheckboxView";
     class Checkbox extends toggle_input_1.ToggleInput {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = CheckboxView;
+        }
     }
     exports.Checkbox = Checkbox;
-    _a = Checkbox;
-    Checkbox.__name__ = "Checkbox";
-    (() => {
-        _a.prototype.default_view = CheckboxView;
-        _a.define(({ Str }) => ({
-            label: [Str, ""],
-        }));
-    })();
 },
-623: /* models/widgets/toggle_input.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+719: /* models/widgets/toggle_input.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const widget_1 = require(712) /* ./widget */;
+    const tslib_1 = require(1) /* tslib */;
+    const widget_1 = require(801) /* ./widget */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const toggle_input_css = tslib_1.__importStar(require(720) /* ../../styles/widgets/toggle_input.css */);
     class ToggleInputView extends widget_1.WidgetView {
+        label_el;
+        stylesheets() {
+            return [...super.stylesheets(), toggle_input_css.default];
+        }
         connect_signals() {
             super.connect_signals();
-            const { active, disabled } = this.model.properties;
+            const { active, disabled, label } = this.model.properties;
             this.on_change(active, () => this._update_active());
             this.on_change(disabled, () => this._update_disabled());
+            this.on_change(label, () => this._update_label());
         }
         _toggle_active() {
             if (!this.model.disabled) {
                 this.model.active = !this.model.active;
             }
         }
+        render() {
+            super.render();
+            this.label_el = (0, dom_1.div)({ class: toggle_input_css.label }, this.model.label);
+        }
+        _update_label() {
+            this.label_el.textContent = this.model.label;
+        }
     }
     exports.ToggleInputView = ToggleInputView;
-    ToggleInputView.__name__ = "ToggleInputView";
     class ToggleInput extends widget_1.Widget {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(({ Bool, Str }) => ({
+                active: [Bool, false],
+                label: [Str, ""],
+            }));
+        }
     }
     exports.ToggleInput = ToggleInput;
-    _a = ToggleInput;
-    ToggleInput.__name__ = "ToggleInput";
-    (() => {
-        _a.define(({ Bool }) => ({
-            active: [Bool, false],
-        }));
-    })();
 },
-624: /* models/widgets/color_picker.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+720: /* styles/widgets/toggle_input.css.js */ function _(require, module, exports, __esModule, __esExport) {
+    __esModule();
+    exports.label = "bk-label";
+    exports.default = `.bk-label{position:relative;display:inline;}.bk-label:empty{display:none;}`;
+},
+721: /* models/widgets/color_picker.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const input_widget_1 = require(612) /* ./input_widget */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const color_1 = require(22) /* ../../core/util/color */;
-    const inputs = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
+    const input_widget_1 = require(708) /* ./input_widget */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const color_1 = require(23) /* ../../core/util/color */;
+    const inputs = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
     class ColorPickerView extends input_widget_1.InputWidgetView {
         connect_signals() {
             super.connect_signals();
@@ -1249,27 +1170,23 @@
         }
     }
     exports.ColorPickerView = ColorPickerView;
-    ColorPickerView.__name__ = "ColorPickerView";
     class ColorPicker extends input_widget_1.InputWidget {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = ColorPickerView;
+            this.define(({ Color }) => ({
+                color: [Color, "#000000"],
+            }));
+        }
     }
     exports.ColorPicker = ColorPicker;
-    _a = ColorPicker;
-    ColorPicker.__name__ = "ColorPicker";
-    (() => {
-        _a.prototype.default_view = ColorPickerView;
-        _a.define(({ Color }) => ({
-            color: [Color, "#000000"],
-        }));
-    })();
 },
-625: /* models/widgets/date_picker.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+722: /* models/widgets/date_picker.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const base_date_picker_1 = require(626) /* ./base_date_picker */;
-    const assert_1 = require(12) /* ../../core/util/assert */;
+    const base_date_picker_1 = require(723) /* ./base_date_picker */;
+    const assert_1 = require(13) /* ../../core/util/assert */;
     class DatePickerView extends base_date_picker_1.BaseDatePickerView {
         get flatpickr_options() {
             return {
@@ -1292,28 +1209,24 @@
         }
     }
     exports.DatePickerView = DatePickerView;
-    DatePickerView.__name__ = "DatePickerView";
     class DatePicker extends base_date_picker_1.BaseDatePicker {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = DatePickerView;
+            this.define(({ Nullable }) => ({
+                value: [Nullable(base_date_picker_1.DateLike), null],
+            }));
+        }
     }
     exports.DatePicker = DatePicker;
-    _a = DatePicker;
-    DatePicker.__name__ = "DatePicker";
-    (() => {
-        _a.prototype.default_view = DatePickerView;
-        _a.define(({ Nullable }) => ({
-            value: [Nullable(base_date_picker_1.DateLike), null],
-        }));
-    })();
 },
-626: /* models/widgets/base_date_picker.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+723: /* models/widgets/base_date_picker.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const picker_base_1 = require(627) /* ./picker_base */;
+    const picker_base_1 = require(724) /* ./picker_base */;
     const types_1 = require(8) /* ../../core/util/types */;
-    const kinds_1 = require(21) /* ../../core/kinds */;
+    const kinds_1 = require(22) /* ../../core/kinds */;
     exports.DateLike = (0, kinds_1.Or)((0, kinds_1.Ref)(Date), kinds_1.Str, kinds_1.Float);
     exports.DateLikeList = (0, kinds_1.List)((0, kinds_1.Or)(exports.DateLike, (0, kinds_1.Tuple)(exports.DateLike, exports.DateLike), (0, kinds_1.Struct)({ from: exports.DateLike, to: exports.DateLike })));
     class BaseDatePickerView extends picker_base_1.PickerBaseView {
@@ -1391,38 +1304,35 @@
         }
     }
     exports.BaseDatePickerView = BaseDatePickerView;
-    BaseDatePickerView.__name__ = "BaseDatePickerView";
     class BaseDatePicker extends picker_base_1.PickerBase {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(({ Nullable }) => ({
+                min_date: [Nullable(exports.DateLike), null],
+                max_date: [Nullable(exports.DateLike), null],
+                disabled_dates: [Nullable(exports.DateLikeList), null],
+                enabled_dates: [Nullable(exports.DateLikeList), null],
+                date_format: [kinds_1.Str, "Y-m-d"],
+            }));
+        }
     }
     exports.BaseDatePicker = BaseDatePicker;
-    _a = BaseDatePicker;
-    BaseDatePicker.__name__ = "BaseDatePicker";
-    (() => {
-        _a.define(({ Nullable }) => ({
-            min_date: [Nullable(exports.DateLike), null],
-            max_date: [Nullable(exports.DateLike), null],
-            disabled_dates: [Nullable(exports.DateLikeList), null],
-            enabled_dates: [Nullable(exports.DateLikeList), null],
-            date_format: [kinds_1.Str, "Y-m-d"],
-        }));
-    })();
 },
-627: /* models/widgets/picker_base.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+724: /* models/widgets/picker_base.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const flatpickr_1 = tslib_1.__importDefault(require(628) /* flatpickr */);
-    const input_widget_1 = require(612) /* ./input_widget */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const enums_1 = require(20) /* ../../core/enums */;
-    const dom_2 = require(63) /* ../../core/dom */;
-    const assert_1 = require(12) /* ../../core/util/assert */;
-    const flatpickr_css_1 = tslib_1.__importDefault(require(636) /* ../../styles/widgets/flatpickr.css */);
-    const inputs = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
+    const flatpickr_1 = tslib_1.__importDefault(require(725) /* flatpickr */);
+    const input_widget_1 = require(708) /* ./input_widget */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const enums_1 = require(21) /* ../../core/enums */;
+    const dom_2 = require(61) /* ../../core/dom */;
+    const assert_1 = require(13) /* ../../core/util/assert */;
+    const flatpickr_css_1 = tslib_1.__importDefault(require(733) /* ../../styles/widgets/flatpickr.css */);
+    const inputs = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
     class PickerBaseView extends input_widget_1.InputWidgetView {
+        _picker;
         get picker() {
             (0, assert_1.assert)(this._picker != null);
             return this._picker;
@@ -1546,25 +1456,22 @@
         }
     }
     exports.PickerBaseView = PickerBaseView;
-    PickerBaseView.__name__ = "PickerBaseView";
     class PickerBase extends input_widget_1.InputWidget {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(({ Bool }) => {
+                return {
+                    position: [enums_1.CalendarPosition, "auto"],
+                    inline: [Bool, false],
+                };
+            });
+        }
     }
     exports.PickerBase = PickerBase;
-    _a = PickerBase;
-    PickerBase.__name__ = "PickerBase";
-    (() => {
-        _a.define(({ Bool }) => {
-            return {
-                position: [enums_1.CalendarPosition, "auto"],
-                inline: [Bool, false],
-            };
-        });
-    })();
 },
-628: /* flatpickr/dist/esm/index.js */ function _(require, module, exports, __esModule, __esExport) {
+725: /* flatpickr/dist/esm/index.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
     var __assign = (this && this.__assign) || function () {
@@ -1587,13 +1494,13 @@
                 r[k] = a[j];
         return r;
     };
-    const options_1 = require(629) /* ./types/options */;
-    const default_1 = tslib_1.__importDefault(require(630) /* ./l10n/default */);
-    const utils_1 = require(631) /* ./utils */;
-    const dom_1 = require(632) /* ./utils/dom */;
-    const dates_1 = require(633) /* ./utils/dates */;
-    const formatting_1 = require(634) /* ./utils/formatting */;
-    require(635) /* ./utils/polyfills */;
+    const options_1 = require(726) /* ./types/options */;
+    const default_1 = tslib_1.__importDefault(require(727) /* ./l10n/default */);
+    const utils_1 = require(728) /* ./utils */;
+    const dom_1 = require(729) /* ./utils/dom */;
+    const dates_1 = require(730) /* ./utils/dates */;
+    const formatting_1 = require(731) /* ./utils/formatting */;
+    require(732) /* ./utils/polyfills */;
     var DEBOUNCED_CHANGE_MS = 300;
     function FlatpickrInstance(element, instanceConfig) {
         var self = {
@@ -3640,7 +3547,7 @@
     }
     exports.default = flatpickr;
 },
-629: /* flatpickr/dist/esm/types/options.js */ function _(require, module, exports, __esModule, __esExport) {
+726: /* flatpickr/dist/esm/types/options.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.HOOKS = [
         "onChange",
@@ -3726,7 +3633,7 @@
         wrap: false,
     };
 },
-630: /* flatpickr/dist/esm/l10n/default.js */ function _(require, module, exports, __esModule, __esExport) {
+727: /* flatpickr/dist/esm/l10n/default.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.english = {
         weekdays: {
@@ -3801,7 +3708,7 @@
     };
     exports.default = exports.english;
 },
-631: /* flatpickr/dist/esm/utils/index.js */ function _(require, module, exports, __esModule, __esExport) {
+728: /* flatpickr/dist/esm/utils/index.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.debounce = debounce;
     var pad = function (number, length) {
@@ -3827,7 +3734,7 @@
     };
     exports.arrayify = arrayify;
 },
-632: /* flatpickr/dist/esm/utils/dom.js */ function _(require, module, exports, __esModule, __esExport) {
+729: /* flatpickr/dist/esm/utils/dom.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.toggleClass = toggleClass;
     exports.createElement = createElement;
@@ -3890,14 +3797,14 @@
         }
     }
 },
-633: /* flatpickr/dist/esm/utils/dates.js */ function _(require, module, exports, __esModule, __esExport) {
+730: /* flatpickr/dist/esm/utils/dates.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.compareDates = compareDates;
     exports.compareTimes = compareTimes;
     exports.getDefaultHours = getDefaultHours;
-    const formatting_1 = require(634) /* ./formatting */;
-    const options_1 = require(629) /* ../types/options */;
-    const default_1 = require(630) /* ../l10n/default */;
+    const formatting_1 = require(731) /* ./formatting */;
+    const options_1 = require(726) /* ../types/options */;
+    const default_1 = require(727) /* ../l10n/default */;
     var createDateFormatter = function (_a) {
         var _b = _a.config, config = _b === void 0 ? options_1.defaults : _b, _c = _a.l10n, l10n = _c === void 0 ? default_1.english : _c, _d = _a.isMobile, isMobile = _d === void 0 ? false : _d;
         return function (dateObj, frmt, overrideLocale) {
@@ -4046,9 +3953,9 @@
         return { hours: hours, minutes: minutes, seconds: seconds };
     }
 },
-634: /* flatpickr/dist/esm/utils/formatting.js */ function _(require, module, exports, __esModule, __esExport) {
+731: /* flatpickr/dist/esm/utils/formatting.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const utils_1 = require(631) /* ../utils */;
+    const utils_1 = require(728) /* ../utils */;
     var doNothing = function () { return undefined; };
     var monthToStr = function (monthNumber, shorthand, locale) { return locale.months[shorthand ? "shorthand" : "longhand"][monthNumber]; };
     exports.monthToStr = monthToStr;
@@ -4184,7 +4091,7 @@
         y: function (date) { return String(date.getFullYear()).substring(2); },
     };
 },
-635: /* flatpickr/dist/esm/utils/polyfills.js */ function _(require, module, exports, __esModule, __esExport) {
+732: /* flatpickr/dist/esm/utils/polyfills.js */ function _(require, module, exports, __esModule, __esExport) {
     if (typeof Object.assign !== "function") {
         Object.assign = function (target) {
             var args = [];
@@ -4207,21 +4114,37 @@
         };
     }
 },
-636: /* styles/widgets/flatpickr.css.js */ function _(require, module, exports, __esModule, __esExport) {
+733: /* styles/widgets/flatpickr.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    exports.default = `.flatpickr-calendar{background:transparent;opacity:0;display:none;text-align:center;visibility:hidden;padding:0;-webkit-animation:none;animation:none;direction:ltr;border:0;font-size:14px;line-height:24px;border-radius:5px;position:absolute;width:307.875px;-webkit-box-sizing:border-box;box-sizing:border-box;-ms-touch-action:manipulation;touch-action:manipulation;background:#fff;-webkit-box-shadow:1px 0 0 #e6e6e6, -1px 0 0 #e6e6e6, 0 1px 0 #e6e6e6, 0 -1px 0 #e6e6e6, 0 3px 13px rgba(0, 0, 0, 0.08);box-shadow:1px 0 0 #e6e6e6, -1px 0 0 #e6e6e6, 0 1px 0 #e6e6e6, 0 -1px 0 #e6e6e6, 0 3px 13px rgba(0, 0, 0, 0.08);}.flatpickr-calendar.open,.flatpickr-calendar.inline{opacity:1;max-height:640px;visibility:visible;}.flatpickr-calendar.open{display:inline-block;z-index:99999;}.flatpickr-calendar.animate.open{-webkit-animation:fpFadeInDown 300ms cubic-bezier(0.23, 1, 0.32, 1);animation:fpFadeInDown 300ms cubic-bezier(0.23, 1, 0.32, 1);}.flatpickr-calendar.inline{display:block;position:relative;top:2px;}.flatpickr-calendar.static{position:absolute;top:calc(100% + 2px);}.flatpickr-calendar.static.open{z-index:999;display:block;}.flatpickr-calendar.multiMonth .flatpickr-days .dayContainer:nth-child(n+1) .flatpickr-day.inRange:nth-child(7n+7){-webkit-box-shadow:none !important;box-shadow:none !important;}.flatpickr-calendar.multiMonth .flatpickr-days .dayContainer:nth-child(n+2) .flatpickr-day.inRange:nth-child(7n+1){-webkit-box-shadow:-2px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;box-shadow:-2px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;}.flatpickr-calendar .hasWeeks .dayContainer,.flatpickr-calendar .hasTime .dayContainer{border-bottom:0;border-bottom-right-radius:0;border-bottom-left-radius:0;}.flatpickr-calendar .hasWeeks .dayContainer{border-left:0;}.flatpickr-calendar.hasTime .flatpickr-time{height:40px;border-top:1px solid #e6e6e6;}.flatpickr-calendar.noCalendar.hasTime .flatpickr-time{height:auto;}.flatpickr-calendar:before,.flatpickr-calendar:after{position:absolute;display:block;pointer-events:none;border:solid transparent;content:'';height:0;width:0;left:22px;}.flatpickr-calendar.rightMost:before,.flatpickr-calendar.arrowRight:before,.flatpickr-calendar.rightMost:after,.flatpickr-calendar.arrowRight:after{left:auto;right:22px;}.flatpickr-calendar.arrowCenter:before,.flatpickr-calendar.arrowCenter:after{left:50%;right:50%;}.flatpickr-calendar:before{border-width:5px;margin:0 -5px;}.flatpickr-calendar:after{border-width:4px;margin:0 -4px;}.flatpickr-calendar.arrowTop:before,.flatpickr-calendar.arrowTop:after{bottom:100%;}.flatpickr-calendar.arrowTop:before{border-bottom-color:#e6e6e6;}.flatpickr-calendar.arrowTop:after{border-bottom-color:#fff;}.flatpickr-calendar.arrowBottom:before,.flatpickr-calendar.arrowBottom:after{top:100%;}.flatpickr-calendar.arrowBottom:before{border-top-color:#e6e6e6;}.flatpickr-calendar.arrowBottom:after{border-top-color:#fff;}.flatpickr-calendar:focus{outline:0;}.flatpickr-wrapper{position:relative;display:inline-block;}.flatpickr-months{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;}.flatpickr-months .flatpickr-month{background:transparent;color:rgba(0, 0, 0, 0.9);fill:rgba(0, 0, 0, 0.9);height:34px;line-height:1;text-align:center;position:relative;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;overflow:hidden;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;}.flatpickr-months .flatpickr-prev-month,.flatpickr-months .flatpickr-next-month{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;text-decoration:none;cursor:pointer;position:absolute;top:0;height:34px;padding:10px;z-index:3;color:rgba(0, 0, 0, 0.9);fill:rgba(0, 0, 0, 0.9);}.flatpickr-months .flatpickr-prev-month.flatpickr-disabled,.flatpickr-months .flatpickr-next-month.flatpickr-disabled{display:none;}.flatpickr-months .flatpickr-prev-month i,.flatpickr-months .flatpickr-next-month i{position:relative;}.flatpickr-months .flatpickr-prev-month.flatpickr-prev-month,.flatpickr-months .flatpickr-next-month.flatpickr-prev-month{left:0;}.flatpickr-months .flatpickr-prev-month.flatpickr-next-month,.flatpickr-months .flatpickr-next-month.flatpickr-next-month{right:0;}.flatpickr-months .flatpickr-prev-month:hover,.flatpickr-months .flatpickr-next-month:hover{color:#959ea9;}.flatpickr-months .flatpickr-prev-month:hover svg,.flatpickr-months .flatpickr-next-month:hover svg{fill:#f64747;}.flatpickr-months .flatpickr-prev-month svg,.flatpickr-months .flatpickr-next-month svg{width:14px;height:14px;}.flatpickr-months .flatpickr-prev-month svg path,.flatpickr-months .flatpickr-next-month svg path{-webkit-transition:fill 0.1s;transition:fill 0.1s;fill:inherit;}.numInputWrapper{position:relative;height:auto;}.numInputWrapper input,.numInputWrapper span{display:inline-block;}.numInputWrapper input{width:100%;}.numInputWrapper input::-ms-clear{display:none;}.numInputWrapper input::-webkit-outer-spin-button,.numInputWrapper input::-webkit-inner-spin-button{margin:0;-webkit-appearance:none;}.numInputWrapper span{position:absolute;right:0;width:14px;padding:0 4px 0 2px;height:50%;line-height:50%;opacity:0;cursor:pointer;border:1px solid rgba(57, 57, 57, 0.15);-webkit-box-sizing:border-box;box-sizing:border-box;}.numInputWrapper span:hover{background:rgba(0, 0, 0, 0.1);}.numInputWrapper span:active{background:rgba(0, 0, 0, 0.2);}.numInputWrapper span:after{display:block;content:"";position:absolute;}.numInputWrapper span.arrowUp{top:0;border-bottom:0;}.numInputWrapper span.arrowUp:after{border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:4px solid rgba(57, 57, 57, 0.6);top:26%;}.numInputWrapper span.arrowDown{top:50%;}.numInputWrapper span.arrowDown:after{border-left:4px solid transparent;border-right:4px solid transparent;border-top:4px solid rgba(57, 57, 57, 0.6);top:40%;}.numInputWrapper span svg{width:inherit;height:auto;}.numInputWrapper span svg path{fill:rgba(0, 0, 0, 0.5);}.numInputWrapper:hover{background:rgba(0, 0, 0, 0.05);}.numInputWrapper:hover span{opacity:1;}.flatpickr-current-month{font-size:135%;line-height:inherit;font-weight:300;color:inherit;position:absolute;width:75%;left:12.5%;padding:7.48px 0 0 0;line-height:1;height:34px;display:inline-block;text-align:center;-webkit-transform:translate3d(0px, 0px, 0px);transform:translate3d(0px, 0px, 0px);}.flatpickr-current-month span.cur-month{font-family:inherit;font-weight:700;color:inherit;display:inline-block;margin-left:0.5ch;padding:0;}.flatpickr-current-month span.cur-month:hover{background:rgba(0, 0, 0, 0.05);}.flatpickr-current-month .numInputWrapper{width:6ch;width:7ch\0;display:inline-block;}.flatpickr-current-month .numInputWrapper span.arrowUp:after{border-bottom-color:rgba(0, 0, 0, 0.9);}.flatpickr-current-month .numInputWrapper span.arrowDown:after{border-top-color:rgba(0, 0, 0, 0.9);}.flatpickr-current-month input.cur-year{background:transparent;-webkit-box-sizing:border-box;box-sizing:border-box;color:inherit;cursor:text;padding:0 0 0 0.5ch;margin:0;display:inline-block;font-size:inherit;font-family:inherit;font-weight:300;line-height:inherit;height:auto;border:0;border-radius:0;vertical-align:initial;-webkit-appearance:textfield;-moz-appearance:textfield;appearance:textfield;}.flatpickr-current-month input.cur-year:focus{outline:0;}.flatpickr-current-month input.cur-year[disabled],.flatpickr-current-month input.cur-year[disabled]:hover{font-size:100%;color:rgba(0, 0, 0, 0.5);background:transparent;pointer-events:none;}.flatpickr-current-month .flatpickr-monthDropdown-months{appearance:menulist;background:transparent;border:none;border-radius:0;box-sizing:border-box;color:inherit;cursor:pointer;font-size:inherit;font-family:inherit;font-weight:300;height:auto;line-height:inherit;margin:-1px 0 0 0;outline:none;padding:0 0 0 0.5ch;position:relative;vertical-align:initial;-webkit-box-sizing:border-box;-webkit-appearance:menulist;-moz-appearance:menulist;width:auto;}.flatpickr-current-month .flatpickr-monthDropdown-months:focus,.flatpickr-current-month .flatpickr-monthDropdown-months:active{outline:none;}.flatpickr-current-month .flatpickr-monthDropdown-months:hover{background:rgba(0, 0, 0, 0.05);}.flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month{background-color:transparent;outline:none;padding:0;}.flatpickr-weekdays{background:transparent;text-align:center;overflow:hidden;width:100%;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-align:center;-webkit-align-items:center;-ms-flex-align:center;align-items:center;height:28px;}.flatpickr-weekdays .flatpickr-weekdaycontainer{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;}span.flatpickr-weekday{cursor:default;font-size:90%;background:transparent;color:rgba(0, 0, 0, 0.54);line-height:1;margin:0;text-align:center;display:block;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;font-weight:bolder;}.dayContainer,.flatpickr-weeks{padding:1px 0 0 0;}.flatpickr-days{position:relative;overflow:hidden;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-align:start;-webkit-align-items:flex-start;-ms-flex-align:start;align-items:flex-start;width:307.875px;}.flatpickr-days:focus{outline:0;}.dayContainer{padding:0;outline:0;text-align:left;width:307.875px;min-width:307.875px;max-width:307.875px;-webkit-box-sizing:border-box;box-sizing:border-box;display:inline-block;display:-ms-flexbox;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-ms-flex-wrap:wrap;-ms-flex-pack:justify;-webkit-justify-content:space-around;justify-content:space-around;-webkit-transform:translate3d(0px, 0px, 0px);transform:translate3d(0px, 0px, 0px);opacity:1;}.dayContainer + .dayContainer{-webkit-box-shadow:-1px 0 0 #e6e6e6;box-shadow:-1px 0 0 #e6e6e6;}.flatpickr-day{background:none;border:1px solid transparent;border-radius:150px;-webkit-box-sizing:border-box;box-sizing:border-box;color:#393939;cursor:pointer;font-weight:400;width:14.2857143%;-webkit-flex-basis:14.2857143%;-ms-flex-preferred-size:14.2857143%;flex-basis:14.2857143%;max-width:39px;height:39px;line-height:39px;margin:0;display:inline-block;position:relative;-webkit-box-pack:center;-webkit-justify-content:center;-ms-flex-pack:center;justify-content:center;text-align:center;}.flatpickr-day.inRange,.flatpickr-day.prevMonthDay.inRange,.flatpickr-day.nextMonthDay.inRange,.flatpickr-day.today.inRange,.flatpickr-day.prevMonthDay.today.inRange,.flatpickr-day.nextMonthDay.today.inRange,.flatpickr-day:hover,.flatpickr-day.prevMonthDay:hover,.flatpickr-day.nextMonthDay:hover,.flatpickr-day:focus,.flatpickr-day.prevMonthDay:focus,.flatpickr-day.nextMonthDay:focus{cursor:pointer;outline:0;background:#e6e6e6;border-color:#e6e6e6;}.flatpickr-day.today{border-color:#959ea9;}.flatpickr-day.today:hover,.flatpickr-day.today:focus{border-color:#959ea9;background:#959ea9;color:#fff;}.flatpickr-day.selected,.flatpickr-day.startRange,.flatpickr-day.endRange,.flatpickr-day.selected.inRange,.flatpickr-day.startRange.inRange,.flatpickr-day.endRange.inRange,.flatpickr-day.selected:focus,.flatpickr-day.startRange:focus,.flatpickr-day.endRange:focus,.flatpickr-day.selected:hover,.flatpickr-day.startRange:hover,.flatpickr-day.endRange:hover,.flatpickr-day.selected.prevMonthDay,.flatpickr-day.startRange.prevMonthDay,.flatpickr-day.endRange.prevMonthDay,.flatpickr-day.selected.nextMonthDay,.flatpickr-day.startRange.nextMonthDay,.flatpickr-day.endRange.nextMonthDay{background:#569ff7;-webkit-box-shadow:none;box-shadow:none;color:#fff;border-color:#569ff7;}.flatpickr-day.selected.startRange,.flatpickr-day.startRange.startRange,.flatpickr-day.endRange.startRange{border-radius:50px 0 0 50px;}.flatpickr-day.selected.endRange,.flatpickr-day.startRange.endRange,.flatpickr-day.endRange.endRange{border-radius:0 50px 50px 0;}.flatpickr-day.selected.startRange + .endRange:not(:nth-child(7n+1)),.flatpickr-day.startRange.startRange + .endRange:not(:nth-child(7n+1)),.flatpickr-day.endRange.startRange + .endRange:not(:nth-child(7n+1)){-webkit-box-shadow:-10px 0 0 #569ff7;box-shadow:-10px 0 0 #569ff7;}.flatpickr-day.selected.startRange.endRange,.flatpickr-day.startRange.startRange.endRange,.flatpickr-day.endRange.startRange.endRange{border-radius:50px;}.flatpickr-day.inRange{border-radius:0;-webkit-box-shadow:-5px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;box-shadow:-5px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;}.flatpickr-day.flatpickr-disabled,.flatpickr-day.flatpickr-disabled:hover,.flatpickr-day.prevMonthDay,.flatpickr-day.nextMonthDay,.flatpickr-day.notAllowed,.flatpickr-day.notAllowed.prevMonthDay,.flatpickr-day.notAllowed.nextMonthDay{color:rgba(57, 57, 57, 0.3);background:transparent;border-color:transparent;cursor:default;}.flatpickr-day.flatpickr-disabled,.flatpickr-day.flatpickr-disabled:hover{cursor:not-allowed;color:rgba(57, 57, 57, 0.1);}.flatpickr-day.week.selected{border-radius:0;-webkit-box-shadow:-5px 0 0 #569ff7, 5px 0 0 #569ff7;box-shadow:-5px 0 0 #569ff7, 5px 0 0 #569ff7;}.flatpickr-day.hidden{visibility:hidden;}.rangeMode .flatpickr-day{margin-top:1px;}.flatpickr-weekwrapper{float:left;}.flatpickr-weekwrapper .flatpickr-weeks{padding:0 12px;-webkit-box-shadow:1px 0 0 #e6e6e6;box-shadow:1px 0 0 #e6e6e6;}.flatpickr-weekwrapper .flatpickr-weekday{float:none;width:100%;line-height:28px;}.flatpickr-weekwrapper span.flatpickr-day,.flatpickr-weekwrapper span.flatpickr-day:hover{display:block;width:100%;max-width:none;color:rgba(57, 57, 57, 0.3);background:transparent;cursor:default;border:none;}.flatpickr-innerContainer{display:block;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-sizing:border-box;box-sizing:border-box;overflow:hidden;}.flatpickr-rContainer{display:inline-block;padding:0;-webkit-box-sizing:border-box;box-sizing:border-box;}.flatpickr-time{text-align:center;outline:0;display:block;height:0;line-height:40px;max-height:40px;-webkit-box-sizing:border-box;box-sizing:border-box;overflow:hidden;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;}.flatpickr-time:after{content:"";display:table;clear:both;}.flatpickr-time .numInputWrapper{-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;width:40%;height:40px;float:left;}.flatpickr-time .numInputWrapper span.arrowUp:after{border-bottom-color:#393939;}.flatpickr-time .numInputWrapper span.arrowDown:after{border-top-color:#393939;}.flatpickr-time.hasSeconds .numInputWrapper{width:26%;}.flatpickr-time.time24hr .numInputWrapper{width:49%;}.flatpickr-time input{background:transparent;-webkit-box-shadow:none;box-shadow:none;border:0;border-radius:0;text-align:center;margin:0;padding:0;height:inherit;line-height:inherit;color:#393939;font-size:14px;position:relative;-webkit-box-sizing:border-box;box-sizing:border-box;-webkit-appearance:textfield;-moz-appearance:textfield;appearance:textfield;}.flatpickr-time input.flatpickr-hour{font-weight:bold;}.flatpickr-time input.flatpickr-minute,.flatpickr-time input.flatpickr-second{font-weight:400;}.flatpickr-time input:focus{outline:0;border:0;}.flatpickr-time .flatpickr-time-separator,.flatpickr-time .flatpickr-am-pm{height:inherit;float:left;line-height:inherit;color:#393939;font-weight:bold;width:2%;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;-webkit-align-self:center;-ms-flex-item-align:center;align-self:center;}.flatpickr-time .flatpickr-am-pm{outline:0;width:18%;cursor:pointer;text-align:center;font-weight:400;}.flatpickr-time input:hover,.flatpickr-time .flatpickr-am-pm:hover,.flatpickr-time input:focus,.flatpickr-time .flatpickr-am-pm:focus{background:#eee;}.flatpickr-input[readonly]{cursor:pointer;}@-webkit-keyframes fpFadeInDown{from{opacity:0;-webkit-transform:translate3d(0, -20px, 0);transform:translate3d(0, -20px, 0);}to{opacity:1;-webkit-transform:translate3d(0, 0, 0);transform:translate3d(0, 0, 0);}}@keyframes fpFadeInDown{from{opacity:0;-webkit-transform:translate3d(0, -20px, 0);transform:translate3d(0, -20px, 0);}to{opacity:1;-webkit-transform:translate3d(0, 0, 0);transform:translate3d(0, 0, 0);}}.flatpickr-calendar{background:transparent;opacity:0;display:none;text-align:center;visibility:hidden;padding:0;-webkit-animation:none;animation:none;direction:ltr;border:0;font-size:14px;line-height:24px;border-radius:5px;position:absolute;width:307.875px;-webkit-box-sizing:border-box;box-sizing:border-box;-ms-touch-action:manipulation;touch-action:manipulation;-webkit-box-shadow:0 3px 13px rgba(0, 0, 0, 0.08);box-shadow:0 3px 13px rgba(0, 0, 0, 0.08);}.flatpickr-calendar.open,.flatpickr-calendar.inline{opacity:1;max-height:640px;visibility:visible;}.flatpickr-calendar.open{display:inline-block;z-index:99999;}.flatpickr-calendar.animate.open{-webkit-animation:fpFadeInDown 300ms cubic-bezier(0.23, 1, 0.32, 1);animation:fpFadeInDown 300ms cubic-bezier(0.23, 1, 0.32, 1);}.flatpickr-calendar.inline{display:block;position:relative;top:2px;}.flatpickr-calendar.static{position:absolute;top:calc(100% + 2px);}.flatpickr-calendar.static.open{z-index:999;display:block;}.flatpickr-calendar.multiMonth .flatpickr-days .dayContainer:nth-child(n+1) .flatpickr-day.inRange:nth-child(7n+7){-webkit-box-shadow:none !important;box-shadow:none !important;}.flatpickr-calendar.multiMonth .flatpickr-days .dayContainer:nth-child(n+2) .flatpickr-day.inRange:nth-child(7n+1){-webkit-box-shadow:-2px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;box-shadow:-2px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;}.flatpickr-calendar .hasWeeks .dayContainer,.flatpickr-calendar .hasTime .dayContainer{border-bottom:0;border-bottom-right-radius:0;border-bottom-left-radius:0;}.flatpickr-calendar .hasWeeks .dayContainer{border-left:0;}.flatpickr-calendar.hasTime .flatpickr-time{height:40px;border-top:1px solid #eceef1;}.flatpickr-calendar.hasTime .flatpickr-innerContainer{border-bottom:0;}.flatpickr-calendar.hasTime .flatpickr-time{border:1px solid #eceef1;}.flatpickr-calendar.noCalendar.hasTime .flatpickr-time{height:auto;}.flatpickr-calendar:before,.flatpickr-calendar:after{position:absolute;display:block;pointer-events:none;border:solid transparent;content:'';height:0;width:0;left:22px;}.flatpickr-calendar.rightMost:before,.flatpickr-calendar.arrowRight:before,.flatpickr-calendar.rightMost:after,.flatpickr-calendar.arrowRight:after{left:auto;right:22px;}.flatpickr-calendar.arrowCenter:before,.flatpickr-calendar.arrowCenter:after{left:50%;right:50%;}.flatpickr-calendar:before{border-width:5px;margin:0 -5px;}.flatpickr-calendar:after{border-width:4px;margin:0 -4px;}.flatpickr-calendar.arrowTop:before,.flatpickr-calendar.arrowTop:after{bottom:100%;}.flatpickr-calendar.arrowTop:before{border-bottom-color:#eceef1;}.flatpickr-calendar.arrowTop:after{border-bottom-color:#eceef1;}.flatpickr-calendar.arrowBottom:before,.flatpickr-calendar.arrowBottom:after{top:100%;}.flatpickr-calendar.arrowBottom:before{border-top-color:#eceef1;}.flatpickr-calendar.arrowBottom:after{border-top-color:#eceef1;}.flatpickr-calendar:focus{outline:0;}.flatpickr-wrapper{position:relative;display:inline-block;}.flatpickr-months{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;}.flatpickr-months .flatpickr-month{border-radius:5px 5px 0 0;background:#eceef1;color:#5a6171;fill:#5a6171;height:34px;line-height:1;text-align:center;position:relative;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;overflow:hidden;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;}.flatpickr-months .flatpickr-prev-month,.flatpickr-months .flatpickr-next-month{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;text-decoration:none;cursor:pointer;position:absolute;top:0;height:34px;padding:10px;z-index:3;color:#5a6171;fill:#5a6171;}.flatpickr-months .flatpickr-prev-month.flatpickr-disabled,.flatpickr-months .flatpickr-next-month.flatpickr-disabled{display:none;}.flatpickr-months .flatpickr-prev-month i,.flatpickr-months .flatpickr-next-month i{position:relative;}.flatpickr-months .flatpickr-prev-month.flatpickr-prev-month,.flatpickr-months .flatpickr-next-month.flatpickr-prev-month{left:0;}.flatpickr-months .flatpickr-prev-month.flatpickr-next-month,.flatpickr-months .flatpickr-next-month.flatpickr-next-month{right:0;}.flatpickr-months .flatpickr-prev-month:hover,.flatpickr-months .flatpickr-next-month:hover{color:#bbb;}.flatpickr-months .flatpickr-prev-month:hover svg,.flatpickr-months .flatpickr-next-month:hover svg{fill:#f64747;}.flatpickr-months .flatpickr-prev-month svg,.flatpickr-months .flatpickr-next-month svg{width:14px;height:14px;}.flatpickr-months .flatpickr-prev-month svg path,.flatpickr-months .flatpickr-next-month svg path{-webkit-transition:fill 0.1s;transition:fill 0.1s;fill:inherit;}.numInputWrapper{position:relative;height:auto;}.numInputWrapper input,.numInputWrapper span{display:inline-block;}.numInputWrapper input{width:100%;}.numInputWrapper input::-ms-clear{display:none;}.numInputWrapper input::-webkit-outer-spin-button,.numInputWrapper input::-webkit-inner-spin-button{margin:0;-webkit-appearance:none;}.numInputWrapper span{position:absolute;right:0;width:14px;padding:0 4px 0 2px;height:50%;line-height:50%;opacity:0;cursor:pointer;border:1px solid rgba(72, 72, 72, 0.15);-webkit-box-sizing:border-box;box-sizing:border-box;}.numInputWrapper span:hover{background:rgba(0, 0, 0, 0.1);}.numInputWrapper span:active{background:rgba(0, 0, 0, 0.2);}.numInputWrapper span:after{display:block;content:"";position:absolute;}.numInputWrapper span.arrowUp{top:0;border-bottom:0;}.numInputWrapper span.arrowUp:after{border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:4px solid rgba(72, 72, 72, 0.6);top:26%;}.numInputWrapper span.arrowDown{top:50%;}.numInputWrapper span.arrowDown:after{border-left:4px solid transparent;border-right:4px solid transparent;border-top:4px solid rgba(72, 72, 72, 0.6);top:40%;}.numInputWrapper span svg{width:inherit;height:auto;}.numInputWrapper span svg path{fill:rgba(90, 97, 113, 0.5);}.numInputWrapper:hover{background:rgba(0, 0, 0, 0.05);}.numInputWrapper:hover span{opacity:1;}.flatpickr-current-month{font-size:135%;line-height:inherit;font-weight:300;color:inherit;position:absolute;width:75%;left:12.5%;padding:7.48px 0 0 0;line-height:1;height:34px;display:inline-block;text-align:center;-webkit-transform:translate3d(0px, 0px, 0px);transform:translate3d(0px, 0px, 0px);}.flatpickr-current-month span.cur-month{font-family:inherit;font-weight:700;color:inherit;display:inline-block;margin-left:0.5ch;padding:0;}.flatpickr-current-month span.cur-month:hover{background:rgba(0, 0, 0, 0.05);}.flatpickr-current-month .numInputWrapper{width:6ch;width:7ch\0;display:inline-block;}.flatpickr-current-month .numInputWrapper span.arrowUp:after{border-bottom-color:#5a6171;}.flatpickr-current-month .numInputWrapper span.arrowDown:after{border-top-color:#5a6171;}.flatpickr-current-month input.cur-year{background:transparent;-webkit-box-sizing:border-box;box-sizing:border-box;color:inherit;cursor:text;padding:0 0 0 0.5ch;margin:0;display:inline-block;font-size:inherit;font-family:inherit;font-weight:300;line-height:inherit;height:auto;border:0;border-radius:0;vertical-align:initial;-webkit-appearance:textfield;-moz-appearance:textfield;appearance:textfield;}.flatpickr-current-month input.cur-year:focus{outline:0;}.flatpickr-current-month input.cur-year[disabled],.flatpickr-current-month input.cur-year[disabled]:hover{font-size:100%;color:rgba(90, 97, 113, 0.5);background:transparent;pointer-events:none;}.flatpickr-current-month .flatpickr-monthDropdown-months{appearance:menulist;background:#eceef1;border:none;border-radius:0;box-sizing:border-box;color:inherit;cursor:pointer;font-size:inherit;font-family:inherit;font-weight:300;height:auto;line-height:inherit;margin:-1px 0 0 0;outline:none;padding:0 0 0 0.5ch;position:relative;vertical-align:initial;-webkit-box-sizing:border-box;-webkit-appearance:menulist;-moz-appearance:menulist;width:auto;}.flatpickr-current-month .flatpickr-monthDropdown-months:focus,.flatpickr-current-month .flatpickr-monthDropdown-months:active{outline:none;}.flatpickr-current-month .flatpickr-monthDropdown-months:hover{background:rgba(0, 0, 0, 0.05);}.flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month{background-color:#eceef1;outline:none;padding:0;}.flatpickr-weekdays{background:#eceef1;text-align:center;overflow:hidden;width:100%;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-align:center;-webkit-align-items:center;-ms-flex-align:center;align-items:center;height:28px;}.flatpickr-weekdays .flatpickr-weekdaycontainer{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;}span.flatpickr-weekday{cursor:default;font-size:90%;background:#eceef1;color:#5a6171;line-height:1;margin:0;text-align:center;display:block;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;font-weight:bolder;}.dayContainer,.flatpickr-weeks{padding:1px 0 0 0;}.flatpickr-days{position:relative;overflow:hidden;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-align:start;-webkit-align-items:flex-start;-ms-flex-align:start;align-items:flex-start;width:307.875px;border-left:1px solid #eceef1;border-right:1px solid #eceef1;}.flatpickr-days:focus{outline:0;}.dayContainer{padding:0;outline:0;text-align:left;width:307.875px;min-width:307.875px;max-width:307.875px;-webkit-box-sizing:border-box;box-sizing:border-box;display:inline-block;display:-ms-flexbox;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-ms-flex-wrap:wrap;-ms-flex-pack:justify;-webkit-justify-content:space-around;justify-content:space-around;-webkit-transform:translate3d(0px, 0px, 0px);transform:translate3d(0px, 0px, 0px);opacity:1;}.dayContainer + .dayContainer{-webkit-box-shadow:-1px 0 0 #eceef1;box-shadow:-1px 0 0 #eceef1;}.flatpickr-day{background:none;border:1px solid transparent;border-radius:150px;-webkit-box-sizing:border-box;box-sizing:border-box;color:#484848;cursor:pointer;font-weight:400;width:14.2857143%;-webkit-flex-basis:14.2857143%;-ms-flex-preferred-size:14.2857143%;flex-basis:14.2857143%;max-width:39px;height:39px;line-height:39px;margin:0;display:inline-block;position:relative;-webkit-box-pack:center;-webkit-justify-content:center;-ms-flex-pack:center;justify-content:center;text-align:center;}.flatpickr-day.inRange,.flatpickr-day.prevMonthDay.inRange,.flatpickr-day.nextMonthDay.inRange,.flatpickr-day.today.inRange,.flatpickr-day.prevMonthDay.today.inRange,.flatpickr-day.nextMonthDay.today.inRange,.flatpickr-day:hover,.flatpickr-day.prevMonthDay:hover,.flatpickr-day.nextMonthDay:hover,.flatpickr-day:focus,.flatpickr-day.prevMonthDay:focus,.flatpickr-day.nextMonthDay:focus{cursor:pointer;outline:0;background:#e2e2e2;border-color:#e2e2e2;}.flatpickr-day.today{border-color:#bbb;}.flatpickr-day.today:hover,.flatpickr-day.today:focus{border-color:#bbb;background:#bbb;color:#fff;}.flatpickr-day.selected,.flatpickr-day.startRange,.flatpickr-day.endRange,.flatpickr-day.selected.inRange,.flatpickr-day.startRange.inRange,.flatpickr-day.endRange.inRange,.flatpickr-day.selected:focus,.flatpickr-day.startRange:focus,.flatpickr-day.endRange:focus,.flatpickr-day.selected:hover,.flatpickr-day.startRange:hover,.flatpickr-day.endRange:hover,.flatpickr-day.selected.prevMonthDay,.flatpickr-day.startRange.prevMonthDay,.flatpickr-day.endRange.prevMonthDay,.flatpickr-day.selected.nextMonthDay,.flatpickr-day.startRange.nextMonthDay,.flatpickr-day.endRange.nextMonthDay{background:#ff5a5f;-webkit-box-shadow:none;box-shadow:none;color:#fff;border-color:#ff5a5f;}.flatpickr-day.selected.startRange,.flatpickr-day.startRange.startRange,.flatpickr-day.endRange.startRange{border-radius:50px 0 0 50px;}.flatpickr-day.selected.endRange,.flatpickr-day.startRange.endRange,.flatpickr-day.endRange.endRange{border-radius:0 50px 50px 0;}.flatpickr-day.selected.startRange + .endRange:not(:nth-child(7n+1)),.flatpickr-day.startRange.startRange + .endRange:not(:nth-child(7n+1)),.flatpickr-day.endRange.startRange + .endRange:not(:nth-child(7n+1)){-webkit-box-shadow:-10px 0 0 #ff5a5f;box-shadow:-10px 0 0 #ff5a5f;}.flatpickr-day.selected.startRange.endRange,.flatpickr-day.startRange.startRange.endRange,.flatpickr-day.endRange.startRange.endRange{border-radius:50px;}.flatpickr-day.inRange{border-radius:0;-webkit-box-shadow:-5px 0 0 #e2e2e2, 5px 0 0 #e2e2e2;box-shadow:-5px 0 0 #e2e2e2, 5px 0 0 #e2e2e2;}.flatpickr-day.flatpickr-disabled,.flatpickr-day.flatpickr-disabled:hover,.flatpickr-day.prevMonthDay,.flatpickr-day.nextMonthDay,.flatpickr-day.notAllowed,.flatpickr-day.notAllowed.prevMonthDay,.flatpickr-day.notAllowed.nextMonthDay{color:rgba(72, 72, 72, 0.3);background:transparent;border-color:transparent;cursor:default;}.flatpickr-day.flatpickr-disabled,.flatpickr-day.flatpickr-disabled:hover{cursor:not-allowed;color:rgba(72, 72, 72, 0.1);}.flatpickr-day.week.selected{border-radius:0;-webkit-box-shadow:-5px 0 0 #ff5a5f, 5px 0 0 #ff5a5f;box-shadow:-5px 0 0 #ff5a5f, 5px 0 0 #ff5a5f;}.flatpickr-day.hidden{visibility:hidden;}.rangeMode .flatpickr-day{margin-top:1px;}.flatpickr-weekwrapper{float:left;}.flatpickr-weekwrapper .flatpickr-weeks{padding:0 12px;border-left:1px solid #eceef1;}.flatpickr-weekwrapper .flatpickr-weekday{float:none;width:100%;line-height:28px;}.flatpickr-weekwrapper span.flatpickr-day,.flatpickr-weekwrapper span.flatpickr-day:hover{display:block;width:100%;max-width:none;color:rgba(72, 72, 72, 0.3);background:transparent;cursor:default;border:none;}.flatpickr-innerContainer{display:block;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-sizing:border-box;box-sizing:border-box;overflow:hidden;background:#fff;border-bottom:1px solid #eceef1;}.flatpickr-rContainer{display:inline-block;padding:0;-webkit-box-sizing:border-box;box-sizing:border-box;}.flatpickr-time{text-align:center;outline:0;display:block;height:0;line-height:40px;max-height:40px;-webkit-box-sizing:border-box;box-sizing:border-box;overflow:hidden;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;background:#fff;border-radius:0 0 5px 5px;}.flatpickr-time:after{content:"";display:table;clear:both;}.flatpickr-time .numInputWrapper{-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;width:40%;height:40px;float:left;}.flatpickr-time .numInputWrapper span.arrowUp:after{border-bottom-color:#484848;}.flatpickr-time .numInputWrapper span.arrowDown:after{border-top-color:#484848;}.flatpickr-time.hasSeconds .numInputWrapper{width:26%;}.flatpickr-time.time24hr .numInputWrapper{width:49%;}.flatpickr-time input{background:transparent;-webkit-box-shadow:none;box-shadow:none;border:0;border-radius:0;text-align:center;margin:0;padding:0;height:inherit;line-height:inherit;color:#484848;font-size:14px;position:relative;-webkit-box-sizing:border-box;box-sizing:border-box;-webkit-appearance:textfield;-moz-appearance:textfield;appearance:textfield;}.flatpickr-time input.flatpickr-hour{font-weight:bold;}.flatpickr-time input.flatpickr-minute,.flatpickr-time input.flatpickr-second{font-weight:400;}.flatpickr-time input:focus{outline:0;border:0;}.flatpickr-time .flatpickr-time-separator,.flatpickr-time .flatpickr-am-pm{height:inherit;float:left;line-height:inherit;color:#484848;font-weight:bold;width:2%;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;-webkit-align-self:center;-ms-flex-item-align:center;align-self:center;}.flatpickr-time .flatpickr-am-pm{outline:0;width:18%;cursor:pointer;text-align:center;font-weight:400;}.flatpickr-time input:hover,.flatpickr-time .flatpickr-am-pm:hover,.flatpickr-time input:focus,.flatpickr-time .flatpickr-am-pm:focus{background:#eaeaea;}.flatpickr-input[readonly]{cursor:pointer;}@-webkit-keyframes fpFadeInDown{from{opacity:0;-webkit-transform:translate3d(0, -20px, 0);transform:translate3d(0, -20px, 0);}to{opacity:1;-webkit-transform:translate3d(0, 0, 0);transform:translate3d(0, 0, 0);}}@keyframes fpFadeInDown{from{opacity:0;-webkit-transform:translate3d(0, -20px, 0);transform:translate3d(0, -20px, 0);}to{opacity:1;-webkit-transform:translate3d(0, 0, 0);transform:translate3d(0, 0, 0);}}span.flatpickr-day.selected{font-weight:bold;}`;
+    exports.default = `.flatpickr-calendar{background:transparent;opacity:0;display:none;text-align:center;visibility:hidden;padding:0;-webkit-animation:none;animation:none;direction:ltr;border:0;font-size:14px;line-height:24px;border-radius:5px;position:absolute;width:307.875px;-webkit-box-sizing:border-box;box-sizing:border-box;-ms-touch-action:manipulation;touch-action:manipulation;background:#fff;-webkit-box-shadow:1px 0 0 #e6e6e6, -1px 0 0 #e6e6e6, 0 1px 0 #e6e6e6, 0 -1px 0 #e6e6e6, 0 3px 13px rgba(0, 0, 0, 0.08);box-shadow:1px 0 0 #e6e6e6, -1px 0 0 #e6e6e6, 0 1px 0 #e6e6e6, 0 -1px 0 #e6e6e6, 0 3px 13px rgba(0, 0, 0, 0.08);}.flatpickr-calendar.open,.flatpickr-calendar.inline{opacity:1;max-height:640px;visibility:visible;}.flatpickr-calendar.open{display:inline-block;z-index:99999;}.flatpickr-calendar.animate.open{-webkit-animation:fpFadeInDown 300ms cubic-bezier(0.23, 1, 0.32, 1);animation:fpFadeInDown 300ms cubic-bezier(0.23, 1, 0.32, 1);}.flatpickr-calendar.inline{display:block;position:relative;top:2px;}.flatpickr-calendar.static{position:absolute;top:calc(100% + 2px);}.flatpickr-calendar.static.open{z-index:999;display:block;}.flatpickr-calendar.multiMonth .flatpickr-days .dayContainer:nth-child(n+1) .flatpickr-day.inRange:nth-child(7n+7){-webkit-box-shadow:none !important;box-shadow:none !important;}.flatpickr-calendar.multiMonth .flatpickr-days .dayContainer:nth-child(n+2) .flatpickr-day.inRange:nth-child(7n+1){-webkit-box-shadow:-2px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;box-shadow:-2px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;}.flatpickr-calendar .hasWeeks .dayContainer,.flatpickr-calendar .hasTime .dayContainer{border-bottom:0;border-bottom-right-radius:0;border-bottom-left-radius:0;}.flatpickr-calendar .hasWeeks .dayContainer{border-left:0;}.flatpickr-calendar.hasTime .flatpickr-time{height:40px;border-top:1px solid #e6e6e6;}.flatpickr-calendar.noCalendar.hasTime .flatpickr-time{height:auto;}.flatpickr-calendar:before,.flatpickr-calendar:after{position:absolute;display:block;pointer-events:none;border:solid transparent;content:'';height:0;width:0;left:22px;}.flatpickr-calendar.rightMost:before,.flatpickr-calendar.arrowRight:before,.flatpickr-calendar.rightMost:after,.flatpickr-calendar.arrowRight:after{left:auto;right:22px;}.flatpickr-calendar.arrowCenter:before,.flatpickr-calendar.arrowCenter:after{left:50%;right:50%;}.flatpickr-calendar:before{border-width:5px;margin:0 -5px;}.flatpickr-calendar:after{border-width:4px;margin:0 -4px;}.flatpickr-calendar.arrowTop:before,.flatpickr-calendar.arrowTop:after{bottom:100%;}.flatpickr-calendar.arrowTop:before{border-bottom-color:#e6e6e6;}.flatpickr-calendar.arrowTop:after{border-bottom-color:#fff;}.flatpickr-calendar.arrowBottom:before,.flatpickr-calendar.arrowBottom:after{top:100%;}.flatpickr-calendar.arrowBottom:before{border-top-color:#e6e6e6;}.flatpickr-calendar.arrowBottom:after{border-top-color:#fff;}.flatpickr-calendar:focus{outline:0;}.flatpickr-wrapper{position:relative;display:inline-block;}.flatpickr-months{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;}.flatpickr-months .flatpickr-month{background:transparent;color:rgba(0, 0, 0, 0.9);fill:rgba(0, 0, 0, 0.9);height:34px;line-height:1;text-align:center;position:relative;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;overflow:hidden;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;}.flatpickr-months .flatpickr-prev-month,.flatpickr-months .flatpickr-next-month{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;text-decoration:none;cursor:pointer;position:absolute;top:0;height:34px;padding:10px;z-index:3;color:rgba(0, 0, 0, 0.9);fill:rgba(0, 0, 0, 0.9);}.flatpickr-months .flatpickr-prev-month.flatpickr-disabled,.flatpickr-months .flatpickr-next-month.flatpickr-disabled{display:none;}.flatpickr-months .flatpickr-prev-month i,.flatpickr-months .flatpickr-next-month i{position:relative;}.flatpickr-months .flatpickr-prev-month.flatpickr-prev-month,.flatpickr-months .flatpickr-next-month.flatpickr-prev-month{left:0;}.flatpickr-months .flatpickr-prev-month.flatpickr-next-month,.flatpickr-months .flatpickr-next-month.flatpickr-next-month{right:0;}.flatpickr-months .flatpickr-prev-month:hover,.flatpickr-months .flatpickr-next-month:hover{color:#959ea9;}.flatpickr-months .flatpickr-prev-month:hover svg,.flatpickr-months .flatpickr-next-month:hover svg{fill:#f64747;}.flatpickr-months .flatpickr-prev-month svg,.flatpickr-months .flatpickr-next-month svg{width:14px;height:14px;}.flatpickr-months .flatpickr-prev-month svg path,.flatpickr-months .flatpickr-next-month svg path{-webkit-transition:fill 0.1s;transition:fill 0.1s;fill:inherit;}.numInputWrapper{position:relative;height:auto;}.numInputWrapper input,.numInputWrapper span{display:inline-block;}.numInputWrapper input{width:100%;}.numInputWrapper input::-ms-clear{display:none;}.numInputWrapper input::-webkit-outer-spin-button,.numInputWrapper input::-webkit-inner-spin-button{margin:0;-webkit-appearance:none;}.numInputWrapper span{position:absolute;right:0;width:14px;padding:0 4px 0 2px;height:50%;line-height:50%;opacity:0;cursor:pointer;border:1px solid rgba(57, 57, 57, 0.15);-webkit-box-sizing:border-box;box-sizing:border-box;}.numInputWrapper span:hover{background:rgba(0, 0, 0, 0.1);}.numInputWrapper span:active{background:rgba(0, 0, 0, 0.2);}.numInputWrapper span:after{display:block;content:"";position:absolute;}.numInputWrapper span.arrowUp{top:0;border-bottom:0;}.numInputWrapper span.arrowUp:after{border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:4px solid rgba(57, 57, 57, 0.6);top:26%;}.numInputWrapper span.arrowDown{top:50%;}.numInputWrapper span.arrowDown:after{border-left:4px solid transparent;border-right:4px solid transparent;border-top:4px solid rgba(57, 57, 57, 0.6);top:40%;}.numInputWrapper span svg{width:inherit;height:auto;}.numInputWrapper span svg path{fill:rgba(0, 0, 0, 0.5);}.numInputWrapper:hover{background:rgba(0, 0, 0, 0.05);}.numInputWrapper:hover span{opacity:1;}.flatpickr-current-month{font-size:135%;line-height:inherit;font-weight:300;color:inherit;position:absolute;width:75%;left:12.5%;padding:7.48px 0 0 0;line-height:1;height:34px;display:inline-block;text-align:center;-webkit-transform:translate3d(0px, 0px, 0px);transform:translate3d(0px, 0px, 0px);}.flatpickr-current-month span.cur-month{font-family:inherit;font-weight:700;color:inherit;display:inline-block;margin-left:0.5ch;padding:0;}.flatpickr-current-month span.cur-month:hover{background:rgba(0, 0, 0, 0.05);}.flatpickr-current-month .numInputWrapper{width:6ch;width:7ch\0;display:inline-block;}.flatpickr-current-month .numInputWrapper span.arrowUp:after{border-bottom-color:rgba(0, 0, 0, 0.9);}.flatpickr-current-month .numInputWrapper span.arrowDown:after{border-top-color:rgba(0, 0, 0, 0.9);}.flatpickr-current-month input.cur-year{background:transparent;-webkit-box-sizing:border-box;box-sizing:border-box;color:inherit;cursor:text;padding:0 0 0 0.5ch;margin:0;display:inline-block;font-size:inherit;font-family:inherit;font-weight:300;line-height:inherit;height:auto;border:0;border-radius:0;vertical-align:initial;-webkit-appearance:textfield;-moz-appearance:textfield;appearance:textfield;}.flatpickr-current-month input.cur-year:focus{outline:0;}.flatpickr-current-month input.cur-year[disabled],.flatpickr-current-month input.cur-year[disabled]:hover{font-size:100%;color:rgba(0, 0, 0, 0.5);background:transparent;pointer-events:none;}.flatpickr-current-month .flatpickr-monthDropdown-months{appearance:menulist;background:transparent;border:none;border-radius:0;box-sizing:border-box;color:inherit;cursor:pointer;font-size:inherit;font-family:inherit;font-weight:300;height:auto;line-height:inherit;margin:-1px 0 0 0;outline:none;padding:0 0 0 0.5ch;position:relative;vertical-align:initial;-webkit-box-sizing:border-box;-webkit-appearance:menulist;-moz-appearance:menulist;width:auto;}.flatpickr-current-month .flatpickr-monthDropdown-months:focus,.flatpickr-current-month .flatpickr-monthDropdown-months:active{outline:none;}.flatpickr-current-month .flatpickr-monthDropdown-months:hover{background:rgba(0, 0, 0, 0.05);}.flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month{background-color:transparent;outline:none;padding:0;}.flatpickr-weekdays{background:transparent;text-align:center;overflow:hidden;width:100%;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-align:center;-webkit-align-items:center;-ms-flex-align:center;align-items:center;height:28px;}.flatpickr-weekdays .flatpickr-weekdaycontainer{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;}span.flatpickr-weekday{cursor:default;font-size:90%;background:transparent;color:rgba(0, 0, 0, 0.54);line-height:1;margin:0;text-align:center;display:block;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;font-weight:bolder;}.dayContainer,.flatpickr-weeks{padding:1px 0 0 0;}.flatpickr-days{position:relative;overflow:hidden;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-align:start;-webkit-align-items:flex-start;-ms-flex-align:start;align-items:flex-start;width:307.875px;}.flatpickr-days:focus{outline:0;}.dayContainer{padding:0;outline:0;text-align:left;width:307.875px;min-width:307.875px;max-width:307.875px;-webkit-box-sizing:border-box;box-sizing:border-box;display:inline-block;display:-ms-flexbox;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-ms-flex-wrap:wrap;-ms-flex-pack:justify;-webkit-justify-content:space-around;justify-content:space-around;-webkit-transform:translate3d(0px, 0px, 0px);transform:translate3d(0px, 0px, 0px);opacity:1;}.dayContainer + .dayContainer{-webkit-box-shadow:-1px 0 0 #e6e6e6;box-shadow:-1px 0 0 #e6e6e6;}.flatpickr-day{background:none;border:1px solid transparent;border-radius:150px;-webkit-box-sizing:border-box;box-sizing:border-box;color:#393939;cursor:pointer;font-weight:400;width:14.2857143%;-webkit-flex-basis:14.2857143%;-ms-flex-preferred-size:14.2857143%;flex-basis:14.2857143%;max-width:39px;height:39px;line-height:39px;margin:0;display:inline-block;position:relative;-webkit-box-pack:center;-webkit-justify-content:center;-ms-flex-pack:center;justify-content:center;text-align:center;}.flatpickr-day.inRange,.flatpickr-day.prevMonthDay.inRange,.flatpickr-day.nextMonthDay.inRange,.flatpickr-day.today.inRange,.flatpickr-day.prevMonthDay.today.inRange,.flatpickr-day.nextMonthDay.today.inRange,.flatpickr-day:hover,.flatpickr-day.prevMonthDay:hover,.flatpickr-day.nextMonthDay:hover,.flatpickr-day:focus,.flatpickr-day.prevMonthDay:focus,.flatpickr-day.nextMonthDay:focus{cursor:pointer;outline:0;background:#e6e6e6;border-color:#e6e6e6;}.flatpickr-day.today{border-color:#959ea9;}.flatpickr-day.today:hover,.flatpickr-day.today:focus{border-color:#959ea9;background:#959ea9;color:#fff;}.flatpickr-day.selected,.flatpickr-day.startRange,.flatpickr-day.endRange,.flatpickr-day.selected.inRange,.flatpickr-day.startRange.inRange,.flatpickr-day.endRange.inRange,.flatpickr-day.selected:focus,.flatpickr-day.startRange:focus,.flatpickr-day.endRange:focus,.flatpickr-day.selected:hover,.flatpickr-day.startRange:hover,.flatpickr-day.endRange:hover,.flatpickr-day.selected.prevMonthDay,.flatpickr-day.startRange.prevMonthDay,.flatpickr-day.endRange.prevMonthDay,.flatpickr-day.selected.nextMonthDay,.flatpickr-day.startRange.nextMonthDay,.flatpickr-day.endRange.nextMonthDay{background:#569ff7;-webkit-box-shadow:none;box-shadow:none;color:#fff;border-color:#569ff7;}.flatpickr-day.selected.startRange,.flatpickr-day.startRange.startRange,.flatpickr-day.endRange.startRange{border-radius:50px 0 0 50px;}.flatpickr-day.selected.endRange,.flatpickr-day.startRange.endRange,.flatpickr-day.endRange.endRange{border-radius:0 50px 50px 0;}.flatpickr-day.selected.startRange + .endRange:not(:nth-child(7n+1)),.flatpickr-day.startRange.startRange + .endRange:not(:nth-child(7n+1)),.flatpickr-day.endRange.startRange + .endRange:not(:nth-child(7n+1)){-webkit-box-shadow:-10px 0 0 #569ff7;box-shadow:-10px 0 0 #569ff7;}.flatpickr-day.selected.startRange.endRange,.flatpickr-day.startRange.startRange.endRange,.flatpickr-day.endRange.startRange.endRange{border-radius:50px;}.flatpickr-day.inRange{border-radius:0;-webkit-box-shadow:-5px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;box-shadow:-5px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;}.flatpickr-day.flatpickr-disabled,.flatpickr-day.flatpickr-disabled:hover,.flatpickr-day.prevMonthDay,.flatpickr-day.nextMonthDay,.flatpickr-day.notAllowed,.flatpickr-day.notAllowed.prevMonthDay,.flatpickr-day.notAllowed.nextMonthDay{color:rgba(57, 57, 57, 0.3);background:transparent;border-color:transparent;cursor:default;}.flatpickr-day.flatpickr-disabled,.flatpickr-day.flatpickr-disabled:hover{cursor:not-allowed;color:rgba(57, 57, 57, 0.1);}.flatpickr-day.week.selected{border-radius:0;-webkit-box-shadow:-5px 0 0 #569ff7, 5px 0 0 #569ff7;box-shadow:-5px 0 0 #569ff7, 5px 0 0 #569ff7;}.flatpickr-day.hidden{visibility:hidden;}.rangeMode .flatpickr-day{margin-top:1px;}.flatpickr-weekwrapper{float:left;}.flatpickr-weekwrapper .flatpickr-weeks{padding:0 12px;-webkit-box-shadow:1px 0 0 #e6e6e6;box-shadow:1px 0 0 #e6e6e6;}.flatpickr-weekwrapper .flatpickr-weekday{float:none;width:100%;line-height:28px;}.flatpickr-weekwrapper span.flatpickr-day,.flatpickr-weekwrapper span.flatpickr-day:hover{display:block;width:100%;max-width:none;color:rgba(57, 57, 57, 0.3);background:transparent;cursor:default;border:none;}.flatpickr-innerContainer{display:block;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-sizing:border-box;box-sizing:border-box;overflow:hidden;}.flatpickr-rContainer{display:inline-block;padding:0;-webkit-box-sizing:border-box;box-sizing:border-box;}.flatpickr-time{text-align:center;outline:0;display:block;height:0;line-height:40px;max-height:40px;-webkit-box-sizing:border-box;box-sizing:border-box;overflow:hidden;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;}.flatpickr-time:after{content:"";display:table;clear:both;}.flatpickr-time .numInputWrapper{-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;width:40%;height:40px;float:left;}.flatpickr-time .numInputWrapper span.arrowUp:after{border-bottom-color:#393939;}.flatpickr-time .numInputWrapper span.arrowDown:after{border-top-color:#393939;}.flatpickr-time.hasSeconds .numInputWrapper{width:26%;}.flatpickr-time.time24hr .numInputWrapper{width:49%;}.flatpickr-time input{background:transparent;-webkit-box-shadow:none;box-shadow:none;border:0;border-radius:0;text-align:center;margin:0;padding:0;height:inherit;line-height:inherit;color:#393939;font-size:14px;position:relative;-webkit-box-sizing:border-box;box-sizing:border-box;-webkit-appearance:textfield;-moz-appearance:textfield;appearance:textfield;}.flatpickr-time input.flatpickr-hour{font-weight:bold;}.flatpickr-time input.flatpickr-minute,.flatpickr-time input.flatpickr-second{font-weight:400;}.flatpickr-time input:focus{outline:0;border:0;}.flatpickr-time .flatpickr-time-separator,.flatpickr-time .flatpickr-am-pm{height:inherit;float:left;line-height:inherit;color:#393939;font-weight:bold;width:2%;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;-webkit-align-self:center;-ms-flex-item-align:center;align-self:center;}.flatpickr-time .flatpickr-am-pm{outline:0;width:18%;cursor:pointer;text-align:center;font-weight:400;}.flatpickr-time input:hover,.flatpickr-time .flatpickr-am-pm:hover,.flatpickr-time input:focus,.flatpickr-time .flatpickr-am-pm:focus{background:#eee;}.flatpickr-input[readonly]{cursor:pointer;}@-webkit-keyframes fpFadeInDown{from{opacity:0;-webkit-transform:translate3d(0, -20px, 0);transform:translate3d(0, -20px, 0);}to{opacity:1;-webkit-transform:translate3d(0, 0, 0);transform:translate3d(0, 0, 0);}}@keyframes fpFadeInDown{from{opacity:0;-webkit-transform:translate3d(0, -20px, 0);transform:translate3d(0, -20px, 0);}to{opacity:1;-webkit-transform:translate3d(0, 0, 0);transform:translate3d(0, 0, 0);}}.flatpickr-calendar{background:transparent;opacity:0;display:none;text-align:center;visibility:hidden;padding:0;-webkit-animation:none;animation:none;direction:ltr;border:0;font-size:14px;line-height:24px;border-radius:5px;position:absolute;width:307.875px;-webkit-box-sizing:border-box;box-sizing:border-box;-ms-touch-action:manipulation;touch-action:manipulation;-webkit-box-shadow:0 3px 13px rgba(0, 0, 0, 0.08);box-shadow:0 3px 13px rgba(0, 0, 0, 0.08);}.flatpickr-calendar.open,.flatpickr-calendar.inline{opacity:1;max-height:640px;visibility:visible;}.flatpickr-calendar.open{display:inline-block;z-index:99999;}.flatpickr-calendar.animate.open{-webkit-animation:fpFadeInDown 300ms cubic-bezier(0.23, 1, 0.32, 1);animation:fpFadeInDown 300ms cubic-bezier(0.23, 1, 0.32, 1);}.flatpickr-calendar.inline{display:block;position:relative;top:2px;}.flatpickr-calendar.static{position:absolute;top:calc(100% + 2px);}.flatpickr-calendar.static.open{z-index:999;display:block;}.flatpickr-calendar.multiMonth .flatpickr-days .dayContainer:nth-child(n+1) .flatpickr-day.inRange:nth-child(7n+7){-webkit-box-shadow:none !important;box-shadow:none !important;}.flatpickr-calendar.multiMonth .flatpickr-days .dayContainer:nth-child(n+2) .flatpickr-day.inRange:nth-child(7n+1){-webkit-box-shadow:-2px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;box-shadow:-2px 0 0 #e6e6e6, 5px 0 0 #e6e6e6;}.flatpickr-calendar .hasWeeks .dayContainer,.flatpickr-calendar .hasTime .dayContainer{border-bottom:0;border-bottom-right-radius:0;border-bottom-left-radius:0;}.flatpickr-calendar .hasWeeks .dayContainer{border-left:0;}.flatpickr-calendar.hasTime .flatpickr-time{height:40px;border-top:1px solid #eceef1;}.flatpickr-calendar.hasTime .flatpickr-innerContainer{border-bottom:0;}.flatpickr-calendar.hasTime .flatpickr-time{border:1px solid #eceef1;}.flatpickr-calendar.noCalendar.hasTime .flatpickr-time{height:auto;}.flatpickr-calendar:before,.flatpickr-calendar:after{position:absolute;display:block;pointer-events:none;border:solid transparent;content:'';height:0;width:0;left:22px;}.flatpickr-calendar.rightMost:before,.flatpickr-calendar.arrowRight:before,.flatpickr-calendar.rightMost:after,.flatpickr-calendar.arrowRight:after{left:auto;right:22px;}.flatpickr-calendar.arrowCenter:before,.flatpickr-calendar.arrowCenter:after{left:50%;right:50%;}.flatpickr-calendar:before{border-width:5px;margin:0 -5px;}.flatpickr-calendar:after{border-width:4px;margin:0 -4px;}.flatpickr-calendar.arrowTop:before,.flatpickr-calendar.arrowTop:after{bottom:100%;}.flatpickr-calendar.arrowTop:before{border-bottom-color:#eceef1;}.flatpickr-calendar.arrowTop:after{border-bottom-color:#eceef1;}.flatpickr-calendar.arrowBottom:before,.flatpickr-calendar.arrowBottom:after{top:100%;}.flatpickr-calendar.arrowBottom:before{border-top-color:#eceef1;}.flatpickr-calendar.arrowBottom:after{border-top-color:#eceef1;}.flatpickr-calendar:focus{outline:0;}.flatpickr-wrapper{position:relative;display:inline-block;}.flatpickr-months{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;}.flatpickr-months .flatpickr-month{border-radius:5px 5px 0 0;background:#eceef1;color:#5a6171;fill:#5a6171;height:34px;line-height:1;text-align:center;position:relative;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;overflow:hidden;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;}.flatpickr-months .flatpickr-prev-month,.flatpickr-months .flatpickr-next-month{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;text-decoration:none;cursor:pointer;position:absolute;top:0;height:34px;padding:10px;z-index:3;color:#5a6171;fill:#5a6171;}.flatpickr-months .flatpickr-prev-month.flatpickr-disabled,.flatpickr-months .flatpickr-next-month.flatpickr-disabled{display:none;}.flatpickr-months .flatpickr-prev-month i,.flatpickr-months .flatpickr-next-month i{position:relative;}.flatpickr-months .flatpickr-prev-month.flatpickr-prev-month,.flatpickr-months .flatpickr-next-month.flatpickr-prev-month{left:0;}.flatpickr-months .flatpickr-prev-month.flatpickr-next-month,.flatpickr-months .flatpickr-next-month.flatpickr-next-month{right:0;}.flatpickr-months .flatpickr-prev-month:hover,.flatpickr-months .flatpickr-next-month:hover{color:#bbb;}.flatpickr-months .flatpickr-prev-month:hover svg,.flatpickr-months .flatpickr-next-month:hover svg{fill:#f64747;}.flatpickr-months .flatpickr-prev-month svg,.flatpickr-months .flatpickr-next-month svg{width:14px;height:14px;}.flatpickr-months .flatpickr-prev-month svg path,.flatpickr-months .flatpickr-next-month svg path{-webkit-transition:fill 0.1s;transition:fill 0.1s;fill:inherit;}.numInputWrapper{position:relative;height:auto;}.numInputWrapper input,.numInputWrapper span{display:inline-block;}.numInputWrapper input{width:100%;}.numInputWrapper input::-ms-clear{display:none;}.numInputWrapper input::-webkit-outer-spin-button,.numInputWrapper input::-webkit-inner-spin-button{margin:0;-webkit-appearance:none;}.numInputWrapper span{position:absolute;right:0;width:14px;padding:0 4px 0 2px;height:50%;line-height:50%;opacity:0;cursor:pointer;border:1px solid rgba(72, 72, 72, 0.15);-webkit-box-sizing:border-box;box-sizing:border-box;}.numInputWrapper span:hover{background:rgba(0, 0, 0, 0.1);}.numInputWrapper span:active{background:rgba(0, 0, 0, 0.2);}.numInputWrapper span:after{display:block;content:"";position:absolute;}.numInputWrapper span.arrowUp{top:0;border-bottom:0;}.numInputWrapper span.arrowUp:after{border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:4px solid rgba(72, 72, 72, 0.6);top:26%;}.numInputWrapper span.arrowDown{top:50%;}.numInputWrapper span.arrowDown:after{border-left:4px solid transparent;border-right:4px solid transparent;border-top:4px solid rgba(72, 72, 72, 0.6);top:40%;}.numInputWrapper span svg{width:inherit;height:auto;}.numInputWrapper span svg path{fill:rgba(90, 97, 113, 0.5);}.numInputWrapper:hover{background:rgba(0, 0, 0, 0.05);}.numInputWrapper:hover span{opacity:1;}.flatpickr-current-month{font-size:135%;line-height:inherit;font-weight:300;color:inherit;position:absolute;width:75%;left:12.5%;padding:7.48px 0 0 0;line-height:1;height:34px;display:inline-block;text-align:center;-webkit-transform:translate3d(0px, 0px, 0px);transform:translate3d(0px, 0px, 0px);}.flatpickr-current-month span.cur-month{font-family:inherit;font-weight:700;color:inherit;display:inline-block;margin-left:0.5ch;padding:0;}.flatpickr-current-month span.cur-month:hover{background:rgba(0, 0, 0, 0.05);}.flatpickr-current-month .numInputWrapper{width:6ch;width:7ch\0;display:inline-block;}.flatpickr-current-month .numInputWrapper span.arrowUp:after{border-bottom-color:#5a6171;}.flatpickr-current-month .numInputWrapper span.arrowDown:after{border-top-color:#5a6171;}.flatpickr-current-month input.cur-year{background:transparent;-webkit-box-sizing:border-box;box-sizing:border-box;color:inherit;cursor:text;padding:0 0 0 0.5ch;margin:0;display:inline-block;font-size:inherit;font-family:inherit;font-weight:300;line-height:inherit;height:auto;border:0;border-radius:0;vertical-align:initial;-webkit-appearance:textfield;-moz-appearance:textfield;appearance:textfield;}.flatpickr-current-month input.cur-year:focus{outline:0;}.flatpickr-current-month input.cur-year[disabled],.flatpickr-current-month input.cur-year[disabled]:hover{font-size:100%;color:rgba(90, 97, 113, 0.5);background:transparent;pointer-events:none;}.flatpickr-current-month .flatpickr-monthDropdown-months{appearance:menulist;background:#eceef1;border:none;border-radius:0;box-sizing:border-box;color:inherit;cursor:pointer;font-size:inherit;font-family:inherit;font-weight:300;height:auto;line-height:inherit;margin:-1px 0 0 0;outline:none;padding:0 0 0 0.5ch;position:relative;vertical-align:initial;-webkit-box-sizing:border-box;-webkit-appearance:menulist;-moz-appearance:menulist;width:auto;}.flatpickr-current-month .flatpickr-monthDropdown-months:focus,.flatpickr-current-month .flatpickr-monthDropdown-months:active{outline:none;}.flatpickr-current-month .flatpickr-monthDropdown-months:hover{background:rgba(0, 0, 0, 0.05);}.flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month{background-color:#eceef1;outline:none;padding:0;}.flatpickr-weekdays{background:#eceef1;text-align:center;overflow:hidden;width:100%;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-align:center;-webkit-align-items:center;-ms-flex-align:center;align-items:center;height:28px;}.flatpickr-weekdays .flatpickr-weekdaycontainer{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;}span.flatpickr-weekday{cursor:default;font-size:90%;background:#eceef1;color:#5a6171;line-height:1;margin:0;text-align:center;display:block;-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;font-weight:bolder;}.dayContainer,.flatpickr-weeks{padding:1px 0 0 0;}.flatpickr-days{position:relative;overflow:hidden;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-align:start;-webkit-align-items:flex-start;-ms-flex-align:start;align-items:flex-start;width:307.875px;border-left:1px solid #eceef1;border-right:1px solid #eceef1;}.flatpickr-days:focus{outline:0;}.dayContainer{padding:0;outline:0;text-align:left;width:307.875px;min-width:307.875px;max-width:307.875px;-webkit-box-sizing:border-box;box-sizing:border-box;display:inline-block;display:-ms-flexbox;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-ms-flex-wrap:wrap;-ms-flex-pack:justify;-webkit-justify-content:space-around;justify-content:space-around;-webkit-transform:translate3d(0px, 0px, 0px);transform:translate3d(0px, 0px, 0px);opacity:1;}.dayContainer + .dayContainer{-webkit-box-shadow:-1px 0 0 #eceef1;box-shadow:-1px 0 0 #eceef1;}.flatpickr-day{background:none;border:1px solid transparent;border-radius:150px;-webkit-box-sizing:border-box;box-sizing:border-box;color:#484848;cursor:pointer;font-weight:400;width:14.2857143%;-webkit-flex-basis:14.2857143%;-ms-flex-preferred-size:14.2857143%;flex-basis:14.2857143%;max-width:39px;height:39px;line-height:39px;margin:0;display:inline-block;position:relative;-webkit-box-pack:center;-webkit-justify-content:center;-ms-flex-pack:center;justify-content:center;text-align:center;}.flatpickr-day.inRange,.flatpickr-day.prevMonthDay.inRange,.flatpickr-day.nextMonthDay.inRange,.flatpickr-day.today.inRange,.flatpickr-day.prevMonthDay.today.inRange,.flatpickr-day.nextMonthDay.today.inRange,.flatpickr-day:hover,.flatpickr-day.prevMonthDay:hover,.flatpickr-day.nextMonthDay:hover,.flatpickr-day:focus,.flatpickr-day.prevMonthDay:focus,.flatpickr-day.nextMonthDay:focus{cursor:pointer;outline:0;background:#e2e2e2;border-color:#e2e2e2;}.flatpickr-day.today{border-color:#bbb;}.flatpickr-day.today:hover,.flatpickr-day.today:focus{border-color:#bbb;background:#bbb;color:#fff;}.flatpickr-day.selected,.flatpickr-day.startRange,.flatpickr-day.endRange,.flatpickr-day.selected.inRange,.flatpickr-day.startRange.inRange,.flatpickr-day.endRange.inRange,.flatpickr-day.selected:focus,.flatpickr-day.startRange:focus,.flatpickr-day.endRange:focus,.flatpickr-day.selected:hover,.flatpickr-day.startRange:hover,.flatpickr-day.endRange:hover,.flatpickr-day.selected.prevMonthDay,.flatpickr-day.startRange.prevMonthDay,.flatpickr-day.endRange.prevMonthDay,.flatpickr-day.selected.nextMonthDay,.flatpickr-day.startRange.nextMonthDay,.flatpickr-day.endRange.nextMonthDay{background:#ff5a5f;-webkit-box-shadow:none;box-shadow:none;color:#fff;border-color:#ff5a5f;}.flatpickr-day.selected.startRange,.flatpickr-day.startRange.startRange,.flatpickr-day.endRange.startRange{border-radius:50px 0 0 50px;}.flatpickr-day.selected.endRange,.flatpickr-day.startRange.endRange,.flatpickr-day.endRange.endRange{border-radius:0 50px 50px 0;}.flatpickr-day.selected.startRange + .endRange:not(:nth-child(7n+1)),.flatpickr-day.startRange.startRange + .endRange:not(:nth-child(7n+1)),.flatpickr-day.endRange.startRange + .endRange:not(:nth-child(7n+1)){-webkit-box-shadow:-10px 0 0 #ff5a5f;box-shadow:-10px 0 0 #ff5a5f;}.flatpickr-day.selected.startRange.endRange,.flatpickr-day.startRange.startRange.endRange,.flatpickr-day.endRange.startRange.endRange{border-radius:50px;}.flatpickr-day.inRange{border-radius:0;-webkit-box-shadow:-5px 0 0 #e2e2e2, 5px 0 0 #e2e2e2;box-shadow:-5px 0 0 #e2e2e2, 5px 0 0 #e2e2e2;}.flatpickr-day.flatpickr-disabled,.flatpickr-day.flatpickr-disabled:hover,.flatpickr-day.prevMonthDay,.flatpickr-day.nextMonthDay,.flatpickr-day.notAllowed,.flatpickr-day.notAllowed.prevMonthDay,.flatpickr-day.notAllowed.nextMonthDay{color:rgba(72, 72, 72, 0.3);background:transparent;border-color:transparent;cursor:default;}.flatpickr-day.flatpickr-disabled,.flatpickr-day.flatpickr-disabled:hover{cursor:not-allowed;color:rgba(72, 72, 72, 0.1);}.flatpickr-day.week.selected{border-radius:0;-webkit-box-shadow:-5px 0 0 #ff5a5f, 5px 0 0 #ff5a5f;box-shadow:-5px 0 0 #ff5a5f, 5px 0 0 #ff5a5f;}.flatpickr-day.hidden{visibility:hidden;}.rangeMode .flatpickr-day{margin-top:1px;}.flatpickr-weekwrapper{float:left;}.flatpickr-weekwrapper .flatpickr-weeks{padding:0 12px;border-left:1px solid #eceef1;}.flatpickr-weekwrapper .flatpickr-weekday{float:none;width:100%;line-height:28px;}.flatpickr-weekwrapper span.flatpickr-day,.flatpickr-weekwrapper span.flatpickr-day:hover{display:block;width:100%;max-width:none;color:rgba(72, 72, 72, 0.3);background:transparent;cursor:default;border:none;}.flatpickr-innerContainer{display:block;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-sizing:border-box;box-sizing:border-box;overflow:hidden;background:#fff;border-bottom:1px solid #eceef1;}.flatpickr-rContainer{display:inline-block;padding:0;-webkit-box-sizing:border-box;box-sizing:border-box;}.flatpickr-time{text-align:center;outline:0;display:block;height:0;line-height:40px;max-height:40px;-webkit-box-sizing:border-box;box-sizing:border-box;overflow:hidden;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;background:#fff;border-radius:0 0 5px 5px;}.flatpickr-time:after{content:"";display:table;clear:both;}.flatpickr-time .numInputWrapper{-webkit-box-flex:1;-webkit-flex:1;-ms-flex:1;flex:1;width:40%;height:40px;float:left;}.flatpickr-time .numInputWrapper span.arrowUp:after{border-bottom-color:#484848;}.flatpickr-time .numInputWrapper span.arrowDown:after{border-top-color:#484848;}.flatpickr-time.hasSeconds .numInputWrapper{width:26%;}.flatpickr-time.time24hr .numInputWrapper{width:49%;}.flatpickr-time input{background:transparent;-webkit-box-shadow:none;box-shadow:none;border:0;border-radius:0;text-align:center;margin:0;padding:0;height:inherit;line-height:inherit;color:#484848;font-size:14px;position:relative;-webkit-box-sizing:border-box;box-sizing:border-box;-webkit-appearance:textfield;-moz-appearance:textfield;appearance:textfield;}.flatpickr-time input.flatpickr-hour{font-weight:bold;}.flatpickr-time input.flatpickr-minute,.flatpickr-time input.flatpickr-second{font-weight:400;}.flatpickr-time input:focus{outline:0;border:0;}.flatpickr-time .flatpickr-time-separator,.flatpickr-time .flatpickr-am-pm{height:inherit;float:left;line-height:inherit;color:#484848;font-weight:bold;width:2%;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;-webkit-align-self:center;-ms-flex-item-align:center;align-self:center;}.flatpickr-time .flatpickr-am-pm{outline:0;width:18%;cursor:pointer;text-align:center;font-weight:400;}.flatpickr-time input:hover,.flatpickr-time .flatpickr-am-pm:hover,.flatpickr-time input:focus,.flatpickr-time .flatpickr-am-pm:focus{background:#eaeaea;}.flatpickr-input[readonly]{cursor:pointer;}@-webkit-keyframes fpFadeInDown{from{opacity:0;-webkit-transform:translate3d(0, -20px, 0);transform:translate3d(0, -20px, 0);}to{opacity:1;-webkit-transform:translate3d(0, 0, 0);transform:translate3d(0, 0, 0);}}@keyframes fpFadeInDown{from{opacity:0;-webkit-transform:translate3d(0, -20px, 0);transform:translate3d(0, -20px, 0);}to{opacity:1;-webkit-transform:translate3d(0, 0, 0);transform:translate3d(0, 0, 0);}}span.flatpickr-day.selected{font-weight:bold;}.dayContainer{width:308px;min-width:308px;max-width:308px;}`;
 },
-637: /* models/widgets/date_range_picker.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+734: /* models/widgets/date_range_picker.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const base_date_picker_1 = require(626) /* ./base_date_picker */;
-    const assert_1 = require(12) /* ../../core/util/assert */;
+    const base_date_picker_1 = require(723) /* ./base_date_picker */;
+    const assert_1 = require(13) /* ../../core/util/assert */;
     class DateRangePickerView extends base_date_picker_1.BaseDatePickerView {
         get flatpickr_options() {
-            return {
-                ...super.flatpickr_options,
-                mode: "range",
+            const options = super.flatpickr_options;
+            options.mode = "range";
+            options.onClose = (selected) => {
+                this._on_close(selected);
             };
+            return options;
+        }
+        _on_close(selected) {
+            switch (selected.length) {
+                case 0:
+                case 1: {
+                    // Incomplete selection, treat as no selection.
+                    this.model.value = null;
+                    break;
+                }
+                case 2:
+                    break;
+                default: {
+                    (0, assert_1.unreachable)("invalid length");
+                }
+            }
         }
         _on_change(selected) {
             switch (selected.length) {
@@ -4242,34 +4165,30 @@
                     break;
                 }
                 default: {
-                    (0, assert_1.assert)(false, "invalid length");
+                    (0, assert_1.unreachable)("invalid length");
                 }
             }
         }
     }
     exports.DateRangePickerView = DateRangePickerView;
-    DateRangePickerView.__name__ = "DateRangePickerView";
     class DateRangePicker extends base_date_picker_1.BaseDatePicker {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = DateRangePickerView;
+            this.define(({ Tuple, Nullable }) => ({
+                value: [Nullable(Tuple(base_date_picker_1.DateLike, base_date_picker_1.DateLike)), null],
+            }));
+        }
     }
     exports.DateRangePicker = DateRangePicker;
-    _a = DateRangePicker;
-    DateRangePicker.__name__ = "DateRangePicker";
-    (() => {
-        _a.prototype.default_view = DateRangePickerView;
-        _a.define(({ Tuple, Nullable }) => ({
-            value: [Nullable(Tuple(base_date_picker_1.DateLike, base_date_picker_1.DateLike)), null],
-        }));
-    })();
 },
-638: /* models/widgets/datetime_picker.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+735: /* models/widgets/datetime_picker.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const base_datetime_picker_1 = require(639) /* ./base_datetime_picker */;
-    const base_date_picker_1 = require(626) /* ./base_date_picker */;
-    const assert_1 = require(12) /* ../../core/util/assert */;
+    const base_datetime_picker_1 = require(736) /* ./base_datetime_picker */;
+    const base_date_picker_1 = require(723) /* ./base_date_picker */;
+    const assert_1 = require(13) /* ../../core/util/assert */;
     class DatetimePickerView extends base_datetime_picker_1.BaseDatetimePickerView {
         get flatpickr_options() {
             return {
@@ -4291,27 +4210,23 @@
         }
     }
     exports.DatetimePickerView = DatetimePickerView;
-    DatetimePickerView.__name__ = "DatetimePickerView";
     class DatetimePicker extends base_datetime_picker_1.BaseDatetimePicker {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = DatetimePickerView;
+            this.define(({ Nullable }) => ({
+                value: [Nullable(base_date_picker_1.DateLike), null],
+            }));
+        }
     }
     exports.DatetimePicker = DatetimePicker;
-    _a = DatetimePicker;
-    DatetimePicker.__name__ = "DatetimePicker";
-    (() => {
-        _a.prototype.default_view = DatetimePickerView;
-        _a.define(({ Nullable }) => ({
-            value: [Nullable(base_date_picker_1.DateLike), null],
-        }));
-    })();
 },
-639: /* models/widgets/base_datetime_picker.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+736: /* models/widgets/base_datetime_picker.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const base_date_picker_1 = require(626) /* ./base_date_picker */;
-    const enums_1 = require(20) /* ../../core/enums */;
+    const base_date_picker_1 = require(723) /* ./base_date_picker */;
+    const enums_1 = require(21) /* ../../core/enums */;
     class BaseDatetimePickerView extends base_date_picker_1.BaseDatePickerView {
         connect_signals() {
             super.connect_signals();
@@ -4352,40 +4267,57 @@
         }
     }
     exports.BaseDatetimePickerView = BaseDatetimePickerView;
-    BaseDatetimePickerView.__name__ = "BaseDatetimePickerView";
     class BaseDatetimePicker extends base_date_picker_1.BaseDatePicker {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(({ Bool, Positive, Int }) => ({
+                hour_increment: [Positive(Int), 1],
+                minute_increment: [Positive(Int), 1],
+                second_increment: [Positive(Int), 1],
+                seconds: [Bool, false],
+                clock: [enums_1.Clock, "24h"],
+            }));
+            this.override({
+                date_format: "Y-m-d H:i",
+            });
+        }
     }
     exports.BaseDatetimePicker = BaseDatetimePicker;
-    _a = BaseDatetimePicker;
-    BaseDatetimePicker.__name__ = "BaseDatetimePicker";
-    (() => {
-        _a.define(({ Bool, Positive, Int }) => ({
-            hour_increment: [Positive(Int), 1],
-            minute_increment: [Positive(Int), 1],
-            second_increment: [Positive(Int), 1],
-            seconds: [Bool, false],
-            clock: [enums_1.Clock, "24h"],
-        }));
-        _a.override({
-            date_format: "Y-m-d H:i",
-        });
-    })();
 },
-640: /* models/widgets/datetime_range_picker.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+737: /* models/widgets/datetime_range_picker.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const base_datetime_picker_1 = require(639) /* ./base_datetime_picker */;
-    const base_date_picker_1 = require(626) /* ./base_date_picker */;
-    const assert_1 = require(12) /* ../../core/util/assert */;
+    const base_datetime_picker_1 = require(736) /* ./base_datetime_picker */;
+    const base_date_picker_1 = require(723) /* ./base_date_picker */;
+    const assert_1 = require(13) /* ../../core/util/assert */;
     class DatetimeRangePickerView extends base_datetime_picker_1.BaseDatetimePickerView {
         get flatpickr_options() {
-            return {
-                ...super.flatpickr_options,
-                mode: "range",
+            const options = super.flatpickr_options;
+            options.mode = "range";
+            options.onClose = (selected) => {
+                this._on_close(selected);
             };
+            return options;
+        }
+        _on_close(selected) {
+            switch (selected.length) {
+                case 0:
+                    break;
+                case 1: {
+                    // Incomplete selection, treat as no selection.
+                    this.model.value = null;
+                    this.picker.clear(false, false);
+                    this.picker._input.focus();
+                    this.picker.close();
+                    break;
+                }
+                case 2:
+                    break;
+                default: {
+                    (0, assert_1.unreachable)("invalid length");
+                }
+            }
         }
         _on_change(selected) {
             switch (selected.length) {
@@ -4406,33 +4338,129 @@
                     break;
                 }
                 default: {
-                    (0, assert_1.assert)(false, "invalid length");
+                    (0, assert_1.unreachable)("invalid length");
                 }
             }
         }
     }
     exports.DatetimeRangePickerView = DatetimeRangePickerView;
-    DatetimeRangePickerView.__name__ = "DatetimeRangePickerView";
     class DatetimeRangePicker extends base_datetime_picker_1.BaseDatetimePicker {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = DatetimeRangePickerView;
+            this.define(({ Nullable, Tuple }) => ({
+                value: [Nullable(Tuple(base_date_picker_1.DateLike, base_date_picker_1.DateLike)), null],
+            }));
+        }
     }
     exports.DatetimeRangePicker = DatetimeRangePicker;
-    _a = DatetimeRangePicker;
-    DatetimeRangePicker.__name__ = "DatetimeRangePicker";
-    (() => {
-        _a.prototype.default_view = DatetimeRangePickerView;
-        _a.define(({ Nullable, Tuple }) => ({
-            value: [Nullable(Tuple(base_date_picker_1.DateLike, base_date_picker_1.DateLike)), null],
-        }));
-    })();
 },
-641: /* models/widgets/div.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+738: /* models/widgets/div.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const markup_1 = require(642) /* ./markup */;
+    const markup_1 = require(739) /* ./markup */;
+    /**
+     * Finds the target of a fragment link (`#name`) in `root`: an element whose `id`
+     * is `name`, or else an `<a>` element whose `name` is `name`, as browsers do.
+     */
+    function fragment_target(root, name) {
+        return root.getElementById(name) ?? root.querySelector(`a[name="${CSS.escape(name)}"]`);
+    }
+    /**
+     * Like `fragment_target()`, but also searches every open shadow root nested in `root`.
+     */
+    function deep_fragment_target(root, name) {
+        const target = fragment_target(root, name);
+        if (target != null) {
+            return target;
+        }
+        for (const el of root.querySelectorAll("*")) {
+            if (el.shadowRoot != null) {
+                const target = deep_fragment_target(el.shadowRoot, name);
+                if (target != null) {
+                    return target;
+                }
+            }
+        }
+        return null;
+    }
+    /**
+     * Whether following `anchor` navigates the current browsing context. Like browsers,
+     * this uses the `target` of the document's `<base>` if `anchor` has no `target`.
+     */
+    function navigates_self(anchor) {
+        const target = (() => {
+            if (anchor.hasAttribute("target")) {
+                return anchor.target;
+            }
+            const base = anchor.ownerDocument.querySelector("base[target]");
+            return base?.target ?? "";
+        })();
+        return target == "" || target == "_self";
+    }
+    function without_fragment(url) {
+        const result = new URL(url);
+        result.hash = "";
+        return result.href;
+    }
     class DivView extends markup_1.MarkupView {
+        connect_signals() {
+            super.connect_signals();
+            // The text is rendered in a shadow root, so the browser can't find the targets
+            // of fragment links (`<a href="#name">`) in it, nor in any other component.
+            this.shadow_el.addEventListener("click", (event) => {
+                if (event instanceof MouseEvent) {
+                    this._follow_fragment_link(event);
+                }
+            });
+        }
+        _follow_fragment_link(event) {
+            if (event.defaultPrevented || event.button != 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+                return;
+            }
+            const anchor = event.composedPath().find((el) => el instanceof HTMLAnchorElement);
+            if (anchor == null || anchor.hasAttribute("download") || !navigates_self(anchor)) {
+                return;
+            }
+            const href = anchor.getAttribute("href");
+            if (href == null || !href.startsWith("#") || href.length == 1) {
+                return;
+            }
+            // With `<base href>`, the link may point to another document.
+            const old_url = window.location.href;
+            const new_url = anchor.href;
+            if (without_fragment(new_url) != without_fragment(old_url)) {
+                return;
+            }
+            const name = (() => {
+                try {
+                    return decodeURIComponent(href.slice(1));
+                }
+                catch {
+                    return href.slice(1);
+                }
+            })();
+            // The browser finds targets that are in the document itself.
+            if (fragment_target(document, name) != null) {
+                return;
+            }
+            // Prefer a target in this component's own text.
+            const target = deep_fragment_target(this.shadow_el, name) ?? deep_fragment_target(document, name);
+            if (target != null) {
+                // The browser would scroll again after this (to the top of the page for `#top`), so
+                // follow the link ourselves: update the URL and history, and fire the same events.
+                event.preventDefault();
+                if (new_url != old_url) {
+                    window.history.pushState(null, "", new_url);
+                }
+                window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+                target.scrollIntoView();
+                if (new_url != old_url) {
+                    setTimeout(() => window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: old_url, newURL: new_url })));
+                }
+            }
+        }
         render() {
             super.render();
             if (this.model.render_as_text) {
@@ -4444,35 +4472,29 @@
         }
     }
     exports.DivView = DivView;
-    DivView.__name__ = "DivView";
     class Div extends markup_1.Markup {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = DivView;
+            this.define(({ Bool }) => ({
+                render_as_text: [Bool, false],
+            }));
+        }
     }
     exports.Div = Div;
-    _a = Div;
-    Div.__name__ = "Div";
-    (() => {
-        _a.prototype.default_view = DivView;
-        _a.define(({ Bool }) => ({
-            render_as_text: [Bool, false],
-        }));
-    })();
 },
-642: /* models/widgets/markup.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+739: /* models/widgets/markup.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const widget_1 = require(712) /* ./widget */;
-    const clearfix_css_1 = tslib_1.__importStar(require(643) /* ../../styles/clearfix.css */);
+    const dom_1 = require(61) /* ../../core/dom */;
+    const widget_1 = require(801) /* ./widget */;
+    const clearfix_css_1 = tslib_1.__importStar(require(740) /* ../../styles/clearfix.css */);
     class MarkupView extends widget_1.WidgetView {
-        constructor() {
-            super(...arguments);
-            this._auto_width = "fit-content";
-            this._auto_height = "auto";
-        }
+        markup_el;
+        _auto_width = "fit-content";
+        _auto_height = "auto";
         async lazy_initialize() {
             await super.lazy_initialize();
             if (this.provider.status == "not_started" || this.provider.status == "loading") {
@@ -4505,51 +4527,62 @@
         }
     }
     exports.MarkupView = MarkupView;
-    MarkupView.__name__ = "MarkupView";
     class Markup extends widget_1.Widget {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(({ Bool, Str }) => ({
+                text: [Str, ""],
+                disable_math: [Bool, false],
+            }));
+        }
     }
     exports.Markup = Markup;
-    _a = Markup;
-    Markup.__name__ = "Markup";
-    (() => {
-        _a.define(({ Bool, Str }) => ({
-            text: [Str, ""],
-            disable_math: [Bool, false],
-        }));
-    })();
 },
-643: /* styles/clearfix.css.js */ function _(require, module, exports, __esModule, __esExport) {
+740: /* styles/clearfix.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.clearfix = "bk-clearfix";
     exports.default = `.bk-clearfix:before,.bk-clearfix:after{content:"";display:table;}.bk-clearfix:after{clear:both;}`;
 },
-644: /* models/widgets/dropdown.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+741: /* models/widgets/dropdown.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const abstract_button_1 = require(605) /* ./abstract_button */;
-    const bokeh_events_1 = require(53) /* ../../core/bokeh_events */;
-    const dom_1 = require(63) /* ../../core/dom */;
+    const abstract_button_1 = require(702) /* ./abstract_button */;
+    const bokeh_events_1 = require(80) /* ../../core/bokeh_events */;
+    const dom_1 = require(61) /* ../../core/dom */;
     const types_1 = require(8) /* ../../core/util/types */;
-    const callbacks_1 = require(50) /* ../../core/util/callbacks */;
-    const buttons = tslib_1.__importStar(require(608) /* ../../styles/buttons.css */);
-    const dropdown_css_1 = tslib_1.__importStar(require(614) /* ../../styles/dropdown.css */), dropdown = dropdown_css_1;
-    const caret_css_1 = tslib_1.__importStar(require(645) /* ../../styles/caret.css */), carets = caret_css_1;
+    const callbacks_1 = require(51) /* ../../core/util/callbacks */;
+    const buttons = tslib_1.__importStar(require(77) /* ../../styles/buttons.css */);
+    const dropdown_css_1 = tslib_1.__importDefault(require(710) /* ../../styles/dropdown.css */);
+    const caret_css_1 = tslib_1.__importStar(require(742) /* ../../styles/caret.css */), carets = caret_css_1;
+    const menus_1 = require(380) /* ../ui/menus */;
+    const build_views_1 = require(69) /* ../../core/build_views */;
     class DropdownView extends abstract_button_1.AbstractButtonView {
-        constructor() {
-            super(...arguments);
-            this._open = false;
+        _open = false;
+        menu;
+        children_views() {
+            return [...super.children_views(), this.menu];
         }
         stylesheets() {
             return [...super.stylesheets(), dropdown_css_1.default, caret_css_1.default];
         }
+        async lazy_initialize() {
+            await super.lazy_initialize();
+            await this._build_menu();
+        }
         connect_signals() {
             super.connect_signals();
             const { menu } = this.model.properties;
-            this.on_change(menu, () => this.rebuild_menu());
+            this.on_change(menu, async () => {
+                const menu_open = this.menu.is_open;
+                this.menu.remove();
+                await this._build_menu();
+                this.rerender();
+                if (menu_open) {
+                    this._toggle_menu();
+                }
+            });
         }
         render() {
             super.render();
@@ -4563,36 +4596,17 @@
                 toggle.addEventListener("click", () => this._toggle_menu());
                 this.group_el.append(toggle);
             }
-            this.menu_el = (0, dom_1.div)({ class: [dropdown.menu, dropdown.below] });
-            this.shadow_el.append(this.menu_el);
-            this.rebuild_menu();
-            (0, dom_1.undisplay)(this.menu_el);
         }
-        _show_menu() {
-            if (!this._open) {
-                this._open = true;
-                (0, dom_1.display)(this.menu_el);
-                const listener = (event) => {
-                    if (!event.composedPath().includes(this.el)) {
-                        document.removeEventListener("click", listener);
-                        this._hide_menu();
-                    }
-                };
-                document.addEventListener("click", listener);
-            }
-        }
-        _hide_menu() {
-            if (this._open) {
-                this._open = false;
-                (0, dom_1.undisplay)(this.menu_el);
-            }
+        async _build_menu() {
+            const menu_with_items = this.to_menu();
+            this.menu = await (0, build_views_1.build_view)(menu_with_items, { parent: this });
         }
         _toggle_menu() {
-            if (this._open) {
-                this._hide_menu();
+            if (!this.menu.is_open) {
+                this.menu.show({ x: 0, y: this.button_el.offsetHeight });
             }
             else {
-                this._show_menu();
+                this.menu.hide();
             }
         }
         click() {
@@ -4600,13 +4614,13 @@
                 this._toggle_menu();
             }
             else {
-                this._hide_menu();
+                this.menu.hide();
                 this.model.trigger_event(new bokeh_events_1.ButtonClick());
                 super.click();
             }
         }
         _item_click(i) {
-            this._hide_menu();
+            this.menu.hide();
             const item = this.model.menu[i];
             if (item != null) {
                 const value_or_callback = (0, types_1.isString)(item) ? item : item[1];
@@ -4618,47 +4632,45 @@
                 }
             }
         }
-        rebuild_menu() {
-            (0, dom_1.empty)(this.menu_el);
+        to_menu() {
             const items = this.model.menu.map((item, i) => {
                 if (item == null) {
-                    return (0, dom_1.div)({ class: dropdown.divider });
+                    return new menus_1.DividerItem();
                 }
                 else {
                     const label = (0, types_1.isString)(item) ? item : item[0];
-                    const el = (0, dom_1.div)(label);
-                    el.addEventListener("click", () => this._item_click(i));
-                    return el;
+                    const menu_item = new menus_1.MenuItem({
+                        label,
+                        action: () => { this._item_click(i); },
+                    });
+                    return menu_item;
                 }
             });
-            this.menu_el.append(...items);
+            return new menus_1.Menu({ items });
         }
     }
     exports.DropdownView = DropdownView;
-    DropdownView.__name__ = "DropdownView";
     class Dropdown extends abstract_button_1.AbstractButton {
         constructor(attrs) {
             super(attrs);
+        }
+        static {
+            this.prototype.default_view = DropdownView;
+            this.define(({ Null, Bool, Str, List, Tuple, Or }) => ({
+                split: [Bool, false],
+                menu: [List(Or(Str, Tuple(Str, Or(Str /*TODO*/)), Null)), []],
+            }));
+            this.override({
+                label: "Dropdown",
+            });
         }
         get is_split() {
             return this.split;
         }
     }
     exports.Dropdown = Dropdown;
-    _a = Dropdown;
-    Dropdown.__name__ = "Dropdown";
-    (() => {
-        _a.prototype.default_view = DropdownView;
-        _a.define(({ Null, Bool, Str, List, Tuple, Or }) => ({
-            split: [Bool, false],
-            menu: [List(Or(Str, Tuple(Str, Or(Str /*TODO*/)), Null)), []],
-        }));
-        _a.override({
-            label: "Dropdown",
-        });
-    })();
 },
-645: /* styles/caret.css.js */ function _(require, module, exports, __esModule, __esExport) {
+742: /* styles/caret.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.caret = "bk-caret";
     exports.down = "bk-down";
@@ -4667,16 +4679,42 @@
     exports.right = "bk-right";
     exports.default = `:host{--caret-width:4px;}.bk-caret{display:inline-block;vertical-align:middle;width:0;height:0;margin:0 5px;}.bk-caret.bk-down{border-top:var(--caret-width) solid;}.bk-caret.bk-up{border-bottom:var(--caret-width) solid;}.bk-caret.bk-down,.bk-caret.bk-up{border-right:var(--caret-width) solid transparent;border-left:var(--caret-width) solid transparent;}.bk-caret.bk-left{border-right:var(--caret-width) solid;}.bk-caret.bk-right{border-left:var(--caret-width) solid;}.bk-caret.bk-left,.bk-caret.bk-right{border-top:var(--caret-width) solid transparent;border-bottom:var(--caret-width) solid transparent;}`;
 },
-646: /* models/widgets/file_input.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+743: /* models/widgets/file_input.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const input_widget_1 = require(612) /* ./input_widget */;
-    const dom_1 = require(63) /* ../../core/dom */;
+    var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+        var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+        if (typeof Reflect === "object" && typeof Reflect.decorate === "function")
+            r = Reflect.decorate(decorators, target, key, desc);
+        else
+            for (var i = decorators.length - 1; i >= 0; i--)
+                if (d = decorators[i])
+                    r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+        return c > 3 && r && Object.defineProperty(target, key, r), r;
+    };
+    const input_widget_1 = require(708) /* ./input_widget */;
+    const dom_1 = require(61) /* ../../core/dom */;
     const types_1 = require(8) /* ../../core/util/types */;
-    const p = tslib_1.__importStar(require(18) /* ../../core/properties */);
-    const inputs = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
-    const buttons_css_1 = tslib_1.__importDefault(require(608) /* ../../styles/buttons.css */);
+    const p = tslib_1.__importStar(require(20) /* ../../core/properties */);
+    const inputs = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
+    const buttons_css_1 = tslib_1.__importDefault(require(77) /* ../../styles/buttons.css */);
+    const bokeh_events_1 = require(80) /* ../../core/bokeh_events */;
+    const bokeh_events_2 = require(80) /* ../../core/bokeh_events */;
+    let FileInputChange = class FileInputChange extends bokeh_events_1.PropertyBundleEvent {
+        get value() {
+            return this.values.value;
+        }
+        get filename() {
+            return this.values.filename;
+        }
+        get mime_type() {
+            return this.values.mime_type;
+        }
+    };
+    exports.FileInputChange = FileInputChange;
+    exports.FileInputChange = FileInputChange = __decorate([
+        (0, bokeh_events_2.event)("file_input_change")
+    ], FileInputChange);
     class FileInputView extends input_widget_1.InputWidgetView {
         connect_signals() {
             super.connect_signals();
@@ -4686,6 +4724,7 @@
                     mime_type: "", // p.unset,
                     filename: "", // p.unset,
                 });
+                this.model.trigger_event(new FileInputChange({ value: "", filename: "", mime_type: "" }));
                 this.input_el.value = "";
             });
         }
@@ -4747,6 +4786,7 @@
                 }
             })();
             this.model.setv({ value, filename, mime_type });
+            this.model.trigger_event(new FileInputChange({ value, filename, mime_type }));
         }
         _read_file(file) {
             return new Promise((resolve, reject) => {
@@ -4765,47 +4805,39 @@
         }
     }
     exports.FileInputView = FileInputView;
-    FileInputView.__name__ = "FileInputView";
     class FileInput extends input_widget_1.InputWidget {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = FileInputView;
+            this.define(({ Bool, Str, List, Or }) => ({
+                value: [Or(Str, List(Str)), p.unset, { readonly: true }],
+                mime_type: [Or(Str, List(Str)), p.unset, { readonly: true }],
+                filename: [Or(Str, List(Str)), p.unset, { readonly: true }],
+                accept: [Or(Str, List(Str)), ""],
+                multiple: [Bool, false],
+                directory: [Bool, false],
+            }));
+        }
     }
     exports.FileInput = FileInput;
-    _a = FileInput;
-    FileInput.__name__ = "FileInput";
-    (() => {
-        _a.prototype.default_view = FileInputView;
-        _a.define(({ Bool, Str, List, Or }) => ({
-            value: [Or(Str, List(Str)), p.unset, { readonly: true }],
-            mime_type: [Or(Str, List(Str)), p.unset, { readonly: true }],
-            filename: [Or(Str, List(Str)), p.unset, { readonly: true }],
-            accept: [Or(Str, List(Str)), ""],
-            multiple: [Bool, false],
-            directory: [Bool, false],
-        }));
-    })();
 },
-647: /* models/widgets/help_button.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+744: /* models/widgets/help_button.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const abstract_button_1 = require(605) /* ./abstract_button */;
-    const tooltip_1 = require(423) /* ../ui/tooltip */;
-    const builtin_icon_1 = require(489) /* ../ui/icons/builtin_icon */;
-    const build_views_1 = require(56) /* ../../core/build_views */;
+    const abstract_button_1 = require(702) /* ./abstract_button */;
+    const tooltip_1 = require(516) /* ../ui/tooltip */;
+    const builtin_icon_1 = require(572) /* ../ui/icons/builtin_icon */;
+    const build_views_1 = require(69) /* ../../core/build_views */;
     class HelpButtonView extends abstract_button_1.AbstractButtonView {
-        *children() {
-            yield* super.children();
-            yield this.tooltip;
+        tooltip;
+        children_views() {
+            return [...super.children_views(), this.tooltip];
         }
         async lazy_initialize() {
             await super.lazy_initialize();
             const { tooltip } = this.model;
             this.tooltip = await (0, build_views_1.build_view)(tooltip, { parent: this });
-        }
-        remove() {
-            this.tooltip.remove();
-            super.remove();
         }
         render() {
             super.render();
@@ -4845,46 +4877,2946 @@
                     persistent = false;
                     toggle(false);
                 }
-            });
+            }, { signal: this.abort_signal });
             window.addEventListener("blur", () => {
                 persistent = false;
                 toggle(false);
-            });
+            }, { signal: this.abort_signal });
         }
     }
     exports.HelpButtonView = HelpButtonView;
-    HelpButtonView.__name__ = "HelpButtonView";
     class HelpButton extends abstract_button_1.AbstractButton {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = HelpButtonView;
+            this.define(({ Ref }) => ({
+                tooltip: [Ref(tooltip_1.Tooltip)],
+            }));
+            this.override({
+                label: "",
+                icon: () => new builtin_icon_1.BuiltinIcon({ icon_name: "help", size: 18 }),
+                button_type: "default",
+            });
+        }
     }
     exports.HelpButton = HelpButton;
-    _a = HelpButton;
-    HelpButton.__name__ = "HelpButton";
-    (() => {
-        _a.prototype.default_view = HelpButtonView;
-        _a.define(({ Ref }) => ({
-            tooltip: [Ref(tooltip_1.Tooltip)],
-        }));
-        _a.override({
-            label: "",
-            icon: () => new builtin_icon_1.BuiltinIcon({ icon_name: "help", size: 18 }),
-            button_type: "default",
-        });
-    })();
 },
-648: /* models/widgets/multi_choice.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+745: /* models/widgets/markdown.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const choices_js_1 = tslib_1.__importDefault(require(649) /* choices.js */);
-    const dom_1 = require(63) /* ../../core/dom */;
+    const widget_1 = require(801) /* ./widget */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const marked_1 = require(746) /* marked */;
+    const dompurify_1 = tslib_1.__importDefault(require(747) /* dompurify */);
+    class MarkdownView extends widget_1.WidgetView {
+        _markdown = new marked_1.Marked();
+        contents = (0, dom_1.div)({ style: { display: "contents" } });
+        connect_signals() {
+            super.connect_signals();
+            const { text, disable_math } = this.model.properties;
+            this.on_change([text, disable_math], () => this._render_markdown(this.model.text));
+        }
+        _render_markdown(text) {
+            const html = this._markdown.parse(text, { async: false });
+            const html_with_math = this.has_math_disabled ? html : this.process_tex(html);
+            this.contents.innerHTML = dompurify_1.default.sanitize(html_with_math);
+        }
+        render() {
+            super.render();
+            this.shadow_el.append(this.contents);
+            this._render_markdown(this.model.text);
+        }
+        get has_math_disabled() {
+            return this.model.disable_math || !this.contains_tex_string(this.model.text);
+        }
+    }
+    exports.MarkdownView = MarkdownView;
+    class Markdown extends widget_1.Widget {
+        constructor(attrs) {
+            super(attrs);
+        }
+        static {
+            this.prototype.default_view = MarkdownView;
+            this.define(({ Str, Bool }) => ({
+                text: [Str, ""],
+                disable_math: [Bool, false],
+            }));
+        }
+    }
+    exports.Markdown = Markdown;
+},
+746: /* marked/lib/marked.esm.js */ function _(require, module, exports, __esModule, __esExport) {
+    __esModule();
+    exports.getDefaults = L;
+    exports.marked = d;
+    /**
+     * DO NOT EDIT THIS FILE
+     * The code in this file is generated from files in ./src/
+     */
+    function L() { return { async: !1, breaks: !1, extensions: null, gfm: !0, hooks: null, pedantic: !1, renderer: null, silent: !1, tokenizer: null, walkTokens: null }; }
+    var T = L();
+    exports.defaults = T;
+    function Z(u) { exports.defaults = T = u; }
+    var C = { exec: () => null };
+    function k(u, e = "") { let t = typeof u == "string" ? u : u.source, n = { replace: (r, i) => { let s = typeof i == "string" ? i : i.source; return s = s.replace(m.caret, "$1"), t = t.replace(r, s), n; }, getRegex: () => new RegExp(t, e) }; return n; }
+    var me = (() => {
+        try {
+            return !!new RegExp("(?<=1)(?<!1)");
+        }
+        catch {
+            return !1;
+        }
+    })(), m = { codeRemoveIndent: /^(?: {1,4}| {0,3}\t)/gm, outputLinkReplace: /\\([\[\]])/g, indentCodeCompensation: /^(\s+)(?:```)/, beginningSpace: /^\s+/, endingHash: /#$/, startingSpaceChar: /^ /, endingSpaceChar: / $/, nonSpaceChar: /[^ ]/, newLineCharGlobal: /\n/g, tabCharGlobal: /\t/g, multipleSpaceGlobal: /\s+/g, blankLine: /^[ \t]*$/, doubleBlankLine: /\n[ \t]*\n[ \t]*$/, blockquoteStart: /^ {0,3}>/, blockquoteSetextReplace: /\n {0,3}((?:=+|-+) *)(?=\n|$)/g, blockquoteSetextReplace2: /^ {0,3}>[ \t]?/gm, listReplaceTabs: /^\t+/, listReplaceNesting: /^ {1,4}(?=( {4})*[^ ])/g, listIsTask: /^\[[ xX]\] +\S/, listReplaceTask: /^\[[ xX]\] +/, listTaskCheckbox: /\[[ xX]\]/, anyLine: /\n.*\n/, hrefBrackets: /^<(.*)>$/, tableDelimiter: /[:|]/, tableAlignChars: /^\||\| *$/g, tableRowBlankLine: /\n[ \t]*$/, tableAlignRight: /^ *-+: *$/, tableAlignCenter: /^ *:-+: *$/, tableAlignLeft: /^ *:-+ *$/, startATag: /^<a /i, endATag: /^<\/a>/i, startPreScriptTag: /^<(pre|code|kbd|script)(\s|>)/i, endPreScriptTag: /^<\/(pre|code|kbd|script)(\s|>)/i, startAngleBracket: /^</, endAngleBracket: />$/, pedanticHrefTitle: /^([^'"]*[^\s])\s+(['"])(.*)\2/, unicodeAlphaNumeric: /[\p{L}\p{N}]/u, escapeTest: /[&<>"']/, escapeReplace: /[&<>"']/g, escapeTestNoEncode: /[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/, escapeReplaceNoEncode: /[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/g, unescapeTest: /&(#(?:\d+)|(?:#x[0-9A-Fa-f]+)|(?:\w+));?/ig, caret: /(^|[^\[])\^/g, percentDecode: /%25/g, findPipe: /\|/g, splitPipe: / \|/, slashPipe: /\\\|/g, carriageReturn: /\r\n|\r/g, spaceLine: /^ +$/gm, notSpaceStart: /^\S*/, endingNewline: /\n$/, listItemRegex: u => new RegExp(`^( {0,3}${u})((?:[	 ][^\\n]*)?(?:\\n|$))`), nextBulletRegex: u => new RegExp(`^ {0,${Math.min(3, u - 1)}}(?:[*+-]|\\d{1,9}[.)])((?:[ 	][^\\n]*)?(?:\\n|$))`), hrRegex: u => new RegExp(`^ {0,${Math.min(3, u - 1)}}((?:- *){3,}|(?:_ *){3,}|(?:\\* *){3,})(?:\\n+|$)`), fencesBeginRegex: u => new RegExp(`^ {0,${Math.min(3, u - 1)}}(?:\`\`\`|~~~)`), headingBeginRegex: u => new RegExp(`^ {0,${Math.min(3, u - 1)}}#`), htmlBeginRegex: u => new RegExp(`^ {0,${Math.min(3, u - 1)}}<(?:[a-z].*>|!--)`, "i") }, xe = /^(?:[ \t]*(?:\n|$))+/, be = /^((?: {4}| {0,3}\t)[^\n]+(?:\n(?:[ \t]*(?:\n|$))*)?)+/, Re = /^ {0,3}(`{3,}(?=[^`\n]*(?:\n|$))|~{3,})([^\n]*)(?:\n|$)(?:|([\s\S]*?)(?:\n|$))(?: {0,3}\1[~`]* *(?=\n|$)|$)/, I = /^ {0,3}((?:-[\t ]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})(?:\n+|$)/, Te = /^ {0,3}(#{1,6})(?=\s|$)(.*)(?:\n+|$)/, N = /(?:[*+-]|\d{1,9}[.)])/, re = /^(?!bull |blockCode|fences|blockquote|heading|html|table)((?:.|\n(?!\s*?\n|bull |blockCode|fences|blockquote|heading|html|table))+?)\n {0,3}(=+|-+) *(?:\n+|$)/, se = k(re).replace(/bull/g, N).replace(/blockCode/g, /(?: {4}| {0,3}\t)/).replace(/fences/g, / {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g, / {0,3}>/).replace(/heading/g, / {0,3}#{1,6}/).replace(/html/g, / {0,3}<[^\n>]+>\n/).replace(/\|table/g, "").getRegex(), Oe = k(re).replace(/bull/g, N).replace(/blockCode/g, /(?: {4}| {0,3}\t)/).replace(/fences/g, / {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g, / {0,3}>/).replace(/heading/g, / {0,3}#{1,6}/).replace(/html/g, / {0,3}<[^\n>]+>\n/).replace(/table/g, / {0,3}\|?(?:[:\- ]*\|)+[\:\- ]*\n/).getRegex(), Q = /^([^\n]+(?:\n(?!hr|heading|lheading|blockquote|fences|list|html|table| +\n)[^\n]+)*)/, we = /^[^\n]+/, F = /(?!\s*\])(?:\\[\s\S]|[^\[\]\\])+/, ye = k(/^ {0,3}\[(label)\]: *(?:\n[ \t]*)?([^<\s][^\s]*|<.*?>)(?:(?: +(?:\n[ \t]*)?| *\n[ \t]*)(title))? *(?:\n+|$)/).replace("label", F).replace("title", /(?:"(?:\\"?|[^"\\])*"|'[^'\n]*(?:\n[^'\n]+)*\n?'|\([^()]*\))/).getRegex(), Pe = k(/^( {0,3}bull)([ \t][^\n]+?)?(?:\n|$)/).replace(/bull/g, N).getRegex(), v = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul", j = /<!--(?:-?>|[\s\S]*?(?:-->|$))/, Se = k("^ {0,3}(?:<(script|pre|style|textarea)[\\s>][\\s\\S]*?(?:</\\1>[^\\n]*\\n+|$)|comment[^\\n]*(\\n+|$)|<\\?[\\s\\S]*?(?:\\?>\\n*|$)|<![A-Z][\\s\\S]*?(?:>\\n*|$)|<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>\\n*|$)|</?(tag)(?: +|\\n|/?>)[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|<(?!script|pre|style|textarea)([a-z][\\w-]*)(?:attribute)*? */?>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|</(?!script|pre|style|textarea)[a-z][\\w-]*\\s*>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$))", "i").replace("comment", j).replace("tag", v).replace("attribute", / +[a-zA-Z:_][\w.:-]*(?: *= *"[^"\n]*"| *= *'[^'\n]*'| *= *[^\s"'=<>`]+)?/).getRegex(), ie = k(Q).replace("hr", I).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("|lheading", "").replace("|table", "").replace("blockquote", " {0,3}>").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)]) ").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", v).getRegex(), $e = k(/^( {0,3}> ?(paragraph|[^\n]*)(?:\n|$))+/).replace("paragraph", ie).getRegex(), U = { blockquote: $e, code: be, def: ye, fences: Re, heading: Te, hr: I, html: Se, lheading: se, list: Pe, newline: xe, paragraph: ie, table: C, text: we }, te = k("^ *([^\\n ].*)\\n {0,3}((?:\\| *)?:?-+:? *(?:\\| *:?-+:? *)*(?:\\| *)?)(?:\\n((?:(?! *\\n|hr|heading|blockquote|code|fences|list|html).*(?:\\n|$))*)\\n*|$)").replace("hr", I).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("blockquote", " {0,3}>").replace("code", "(?: {4}| {0,3}	)[^\\n]").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)]) ").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", v).getRegex(), _e = { ...U, lheading: Oe, table: te, paragraph: k(Q).replace("hr", I).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("|lheading", "").replace("table", te).replace("blockquote", " {0,3}>").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)]) ").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", v).getRegex() }, Le = { ...U, html: k(`^ *(?:comment *(?:\\n|\\s*$)|<(tag)[\\s\\S]+?</\\1> *(?:\\n{2,}|\\s*$)|<tag(?:"[^"]*"|'[^']*'|\\s[^'"/>\\s]*)*?/?> *(?:\\n{2,}|\\s*$))`).replace("comment", j).replace(/tag/g, "(?!(?:a|em|strong|small|s|cite|q|dfn|abbr|data|time|code|var|samp|kbd|sub|sup|i|b|u|mark|ruby|rt|rp|bdi|bdo|span|br|wbr|ins|del|img)\\b)\\w+(?!:|[^\\w\\s@]*@)\\b").getRegex(), def: /^ *\[([^\]]+)\]: *<?([^\s>]+)>?(?: +(["(][^\n]+[")]))? *(?:\n+|$)/, heading: /^(#{1,6})(.*)(?:\n+|$)/, fences: C, lheading: /^(.+?)\n {0,3}(=+|-+) *(?:\n+|$)/, paragraph: k(Q).replace("hr", I).replace("heading", ` *#{1,6} *[^
+]`).replace("lheading", se).replace("|table", "").replace("blockquote", " {0,3}>").replace("|fences", "").replace("|list", "").replace("|html", "").replace("|tag", "").getRegex() }, Me = /^\\([!"#$%&'()*+,\-./:;<=>?@\[\]\\^_`{|}~])/, ze = /^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/, oe = /^( {2,}|\\)\n(?!\s*$)/, Ae = /^(`+|[^`])(?:(?= {2,}\n)|[\s\S]*?(?:(?=[\\<!\[`*_]|\b_|$)|[^ ](?= {2,}\n)))/, D = /[\p{P}\p{S}]/u, K = /[\s\p{P}\p{S}]/u, ae = /[^\s\p{P}\p{S}]/u, Ce = k(/^((?![*_])punctSpace)/, "u").replace(/punctSpace/g, K).getRegex(), le = /(?!~)[\p{P}\p{S}]/u, Ie = /(?!~)[\s\p{P}\p{S}]/u, Ee = /(?:[^\s\p{P}\p{S}]|~)/u, Be = k(/link|precode-code|html/, "g").replace("link", /\[(?:[^\[\]`]|(?<a>`+)[^`]+\k<a>(?!`))*?\]\((?:\\[\s\S]|[^\\\(\)]|\((?:\\[\s\S]|[^\\\(\)])*\))*\)/).replace("precode-", me ? "(?<!`)()" : "(^^|[^`])").replace("code", /(?<b>`+)[^`]+\k<b>(?!`)/).replace("html", /<(?! )[^<>]*?>/).getRegex(), ue = /^(?:\*+(?:((?!\*)punct)|[^\s*]))|^_+(?:((?!_)punct)|([^\s_]))/, qe = k(ue, "u").replace(/punct/g, D).getRegex(), ve = k(ue, "u").replace(/punct/g, le).getRegex(), pe = "^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)punctSpace(\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|notPunctSpace(\\*+)(?=notPunctSpace)", De = k(pe, "gu").replace(/notPunctSpace/g, ae).replace(/punctSpace/g, K).replace(/punct/g, D).getRegex(), He = k(pe, "gu").replace(/notPunctSpace/g, Ee).replace(/punctSpace/g, Ie).replace(/punct/g, le).getRegex(), Ze = k("^[^_*]*?\\*\\*[^_*]*?_[^_*]*?(?=\\*\\*)|[^_]+(?=[^_])|(?!_)punct(_+)(?=[\\s]|$)|notPunctSpace(_+)(?!_)(?=punctSpace|$)|(?!_)punctSpace(_+)(?=notPunctSpace)|[\\s](_+)(?!_)(?=punct)|(?!_)punct(_+)(?!_)(?=punct)", "gu").replace(/notPunctSpace/g, ae).replace(/punctSpace/g, K).replace(/punct/g, D).getRegex(), Ge = k(/\\(punct)/, "gu").replace(/punct/g, D).getRegex(), Ne = k(/^<(scheme:[^\s\x00-\x1f<>]*|email)>/).replace("scheme", /[a-zA-Z][a-zA-Z0-9+.-]{1,31}/).replace("email", /[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+(@)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+(?![-_])/).getRegex(), Qe = k(j).replace("(?:-->|$)", "-->").getRegex(), Fe = k("^comment|^</[a-zA-Z][\\w:-]*\\s*>|^<[a-zA-Z][\\w-]*(?:attribute)*?\\s*/?>|^<\\?[\\s\\S]*?\\?>|^<![a-zA-Z]+\\s[\\s\\S]*?>|^<!\\[CDATA\\[[\\s\\S]*?\\]\\]>").replace("comment", Qe).replace("attribute", /\s+[a-zA-Z:_][\w.:-]*(?:\s*=\s*"[^"]*"|\s*=\s*'[^']*'|\s*=\s*[^\s"'=<>`]+)?/).getRegex(), q = /(?:\[(?:\\[\s\S]|[^\[\]\\])*\]|\\[\s\S]|`+[^`]*?`+(?!`)|[^\[\]\\`])*?/, je = k(/^!?\[(label)\]\(\s*(href)(?:(?:[ \t]*(?:\n[ \t]*)?)(title))?\s*\)/).replace("label", q).replace("href", /<(?:\\.|[^\n<>\\])+>|[^ \t\n\x00-\x1f]*/).replace("title", /"(?:\\"?|[^"\\])*"|'(?:\\'?|[^'\\])*'|\((?:\\\)?|[^)\\])*\)/).getRegex(), ce = k(/^!?\[(label)\]\[(ref)\]/).replace("label", q).replace("ref", F).getRegex(), he = k(/^!?\[(ref)\](?:\[\])?/).replace("ref", F).getRegex(), Ue = k("reflink|nolink(?!\\()", "g").replace("reflink", ce).replace("nolink", he).getRegex(), ne = /[hH][tT][tT][pP][sS]?|[fF][tT][pP]/, W = { _backpedal: C, anyPunctuation: Ge, autolink: Ne, blockSkip: Be, br: oe, code: ze, del: C, emStrongLDelim: qe, emStrongRDelimAst: De, emStrongRDelimUnd: Ze, escape: Me, link: je, nolink: he, punctuation: Ce, reflink: ce, reflinkSearch: Ue, tag: Fe, text: Ae, url: C }, Ke = { ...W, link: k(/^!?\[(label)\]\((.*?)\)/).replace("label", q).getRegex(), reflink: k(/^!?\[(label)\]\s*\[([^\]]*)\]/).replace("label", q).getRegex() }, G = { ...W, emStrongRDelimAst: He, emStrongLDelim: ve, url: k(/^((?:protocol):\/\/|www\.)(?:[a-zA-Z0-9\-]+\.?)+[^\s<]*|^email/).replace("protocol", ne).replace("email", /[A-Za-z0-9._+-]+(@)[a-zA-Z0-9-_]+(?:\.[a-zA-Z0-9-_]*[a-zA-Z0-9])+(?![-_])/).getRegex(), _backpedal: /(?:[^?!.,:;*_'"~()&]+|\([^)]*\)|&(?![a-zA-Z0-9]+;$)|[?!.,:;*_'"~)]+(?!$))+/, del: /^(~~?)(?=[^\s~])((?:\\[\s\S]|[^\\])*?(?:\\[\s\S]|[^\s~\\]))\1(?=[^~]|$)/, text: k(/^([`~]+|[^`~])(?:(?= {2,}\n)|(?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)|[\s\S]*?(?:(?=[\\<!\[`*~_]|\b_|protocol:\/\/|www\.|$)|[^ ](?= {2,}\n)|[^a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-](?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)))/).replace("protocol", ne).getRegex() }, We = { ...G, br: k(oe).replace("{2,}", "*").getRegex(), text: k(G.text).replace("\\b_", "\\b_| {2,}\\n").replace(/\{2,\}/g, "*").getRegex() }, E = { normal: U, gfm: _e, pedantic: Le }, M = { normal: W, gfm: G, breaks: We, pedantic: Ke };
+    var Xe = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }, ke = u => Xe[u];
+    function w(u, e) {
+        if (e) {
+            if (m.escapeTest.test(u))
+                return u.replace(m.escapeReplace, ke);
+        }
+        else if (m.escapeTestNoEncode.test(u))
+            return u.replace(m.escapeReplaceNoEncode, ke);
+        return u;
+    }
+    function X(u) {
+        try {
+            u = encodeURI(u).replace(m.percentDecode, "%");
+        }
+        catch {
+            return null;
+        }
+        return u;
+    }
+    function J(u, e) {
+        let t = u.replace(m.findPipe, (i, s, a) => {
+            let o = !1, l = s;
+            for (; --l >= 0 && a[l] === "\\";)
+                o = !o;
+            return o ? "|" : " |";
+        }), n = t.split(m.splitPipe), r = 0;
+        if (n[0].trim() || n.shift(), n.length > 0 && !n.at(-1)?.trim() && n.pop(), e)
+            if (n.length > e)
+                n.splice(e);
+            else
+                for (; n.length < e;)
+                    n.push("");
+        for (; r < n.length; r++)
+            n[r] = n[r].trim().replace(m.slashPipe, "|");
+        return n;
+    }
+    function z(u, e, t) {
+        let n = u.length;
+        if (n === 0)
+            return "";
+        let r = 0;
+        for (; r < n;) {
+            let i = u.charAt(n - r - 1);
+            if (i === e && !t)
+                r++;
+            else if (i !== e && t)
+                r++;
+            else
+                break;
+        }
+        return u.slice(0, n - r);
+    }
+    function de(u, e) {
+        if (u.indexOf(e[1]) === -1)
+            return -1;
+        let t = 0;
+        for (let n = 0; n < u.length; n++)
+            if (u[n] === "\\")
+                n++;
+            else if (u[n] === e[0])
+                t++;
+            else if (u[n] === e[1] && (t--, t < 0))
+                return n;
+        return t > 0 ? -2 : -1;
+    }
+    function ge(u, e, t, n, r) { let i = e.href, s = e.title || null, a = u[1].replace(r.other.outputLinkReplace, "$1"); n.state.inLink = !0; let o = { type: u[0].charAt(0) === "!" ? "image" : "link", raw: t, href: i, title: s, text: a, tokens: n.inlineTokens(a) }; return n.state.inLink = !1, o; }
+    function Je(u, e, t) {
+        let n = u.match(t.other.indentCodeCompensation);
+        if (n === null)
+            return e;
+        let r = n[1];
+        return e.split(`
+`).map(i => {
+            let s = i.match(t.other.beginningSpace);
+            if (s === null)
+                return i;
+            let [a] = s;
+            return a.length >= r.length ? i.slice(r.length) : i;
+        }).join(`
+`);
+    }
+    var y = class {
+        options;
+        rules;
+        lexer;
+        constructor(e) { this.options = e || T; }
+        space(e) {
+            let t = this.rules.block.newline.exec(e);
+            if (t && t[0].length > 0)
+                return { type: "space", raw: t[0] };
+        }
+        code(e) {
+            let t = this.rules.block.code.exec(e);
+            if (t) {
+                let n = t[0].replace(this.rules.other.codeRemoveIndent, "");
+                return { type: "code", raw: t[0], codeBlockStyle: "indented", text: this.options.pedantic ? n : z(n, `
+`) };
+            }
+        }
+        fences(e) {
+            let t = this.rules.block.fences.exec(e);
+            if (t) {
+                let n = t[0], r = Je(n, t[3] || "", this.rules);
+                return { type: "code", raw: n, lang: t[2] ? t[2].trim().replace(this.rules.inline.anyPunctuation, "$1") : t[2], text: r };
+            }
+        }
+        heading(e) {
+            let t = this.rules.block.heading.exec(e);
+            if (t) {
+                let n = t[2].trim();
+                if (this.rules.other.endingHash.test(n)) {
+                    let r = z(n, "#");
+                    (this.options.pedantic || !r || this.rules.other.endingSpaceChar.test(r)) && (n = r.trim());
+                }
+                return { type: "heading", raw: t[0], depth: t[1].length, text: n, tokens: this.lexer.inline(n) };
+            }
+        }
+        hr(e) {
+            let t = this.rules.block.hr.exec(e);
+            if (t)
+                return { type: "hr", raw: z(t[0], `
+`) };
+        }
+        blockquote(e) {
+            let t = this.rules.block.blockquote.exec(e);
+            if (t) {
+                let n = z(t[0], `
+`).split(`
+`), r = "", i = "", s = [];
+                for (; n.length > 0;) {
+                    let a = !1, o = [], l;
+                    for (l = 0; l < n.length; l++)
+                        if (this.rules.other.blockquoteStart.test(n[l]))
+                            o.push(n[l]), a = !0;
+                        else if (!a)
+                            o.push(n[l]);
+                        else
+                            break;
+                    n = n.slice(l);
+                    let p = o.join(`
+`), c = p.replace(this.rules.other.blockquoteSetextReplace, `
+    $1`).replace(this.rules.other.blockquoteSetextReplace2, "");
+                    r = r ? `${r}
+${p}` : p, i = i ? `${i}
+${c}` : c;
+                    let g = this.lexer.state.top;
+                    if (this.lexer.state.top = !0, this.lexer.blockTokens(c, s, !0), this.lexer.state.top = g, n.length === 0)
+                        break;
+                    let h = s.at(-1);
+                    if (h?.type === "code")
+                        break;
+                    if (h?.type === "blockquote") {
+                        let R = h, f = R.raw + `
+` + n.join(`
+`), O = this.blockquote(f);
+                        s[s.length - 1] = O, r = r.substring(0, r.length - R.raw.length) + O.raw, i = i.substring(0, i.length - R.text.length) + O.text;
+                        break;
+                    }
+                    else if (h?.type === "list") {
+                        let R = h, f = R.raw + `
+` + n.join(`
+`), O = this.list(f);
+                        s[s.length - 1] = O, r = r.substring(0, r.length - h.raw.length) + O.raw, i = i.substring(0, i.length - R.raw.length) + O.raw, n = f.substring(s.at(-1).raw.length).split(`
+`);
+                        continue;
+                    }
+                }
+                return { type: "blockquote", raw: r, tokens: s, text: i };
+            }
+        }
+        list(e) {
+            let t = this.rules.block.list.exec(e);
+            if (t) {
+                let n = t[1].trim(), r = n.length > 1, i = { type: "list", raw: "", ordered: r, start: r ? +n.slice(0, -1) : "", loose: !1, items: [] };
+                n = r ? `\\d{1,9}\\${n.slice(-1)}` : `\\${n}`, this.options.pedantic && (n = r ? n : "[*+-]");
+                let s = this.rules.other.listItemRegex(n), a = !1;
+                for (; e;) {
+                    let l = !1, p = "", c = "";
+                    if (!(t = s.exec(e)) || this.rules.block.hr.test(e))
+                        break;
+                    p = t[0], e = e.substring(p.length);
+                    let g = t[2].split(`
+`, 1)[0].replace(this.rules.other.listReplaceTabs, O => " ".repeat(3 * O.length)), h = e.split(`
+`, 1)[0], R = !g.trim(), f = 0;
+                    if (this.options.pedantic ? (f = 2, c = g.trimStart()) : R ? f = t[1].length + 1 : (f = t[2].search(this.rules.other.nonSpaceChar), f = f > 4 ? 1 : f, c = g.slice(f), f += t[1].length), R && this.rules.other.blankLine.test(h) && (p += h + `
+`, e = e.substring(h.length + 1), l = !0), !l) {
+                        let O = this.rules.other.nextBulletRegex(f), V = this.rules.other.hrRegex(f), Y = this.rules.other.fencesBeginRegex(f), ee = this.rules.other.headingBeginRegex(f), fe = this.rules.other.htmlBeginRegex(f);
+                        for (; e;) {
+                            let H = e.split(`
+`, 1)[0], A;
+                            if (h = H, this.options.pedantic ? (h = h.replace(this.rules.other.listReplaceNesting, "  "), A = h) : A = h.replace(this.rules.other.tabCharGlobal, "    "), Y.test(h) || ee.test(h) || fe.test(h) || O.test(h) || V.test(h))
+                                break;
+                            if (A.search(this.rules.other.nonSpaceChar) >= f || !h.trim())
+                                c += `
+` + A.slice(f);
+                            else {
+                                if (R || g.replace(this.rules.other.tabCharGlobal, "    ").search(this.rules.other.nonSpaceChar) >= 4 || Y.test(g) || ee.test(g) || V.test(g))
+                                    break;
+                                c += `
+` + h;
+                            }
+                            !R && !h.trim() && (R = !0), p += H + `
+`, e = e.substring(H.length + 1), g = A.slice(f);
+                        }
+                    }
+                    i.loose || (a ? i.loose = !0 : this.rules.other.doubleBlankLine.test(p) && (a = !0)), i.items.push({ type: "list_item", raw: p, task: !!this.options.gfm && this.rules.other.listIsTask.test(c), loose: !1, text: c, tokens: [] }), i.raw += p;
+                }
+                let o = i.items.at(-1);
+                if (o)
+                    o.raw = o.raw.trimEnd(), o.text = o.text.trimEnd();
+                else
+                    return;
+                i.raw = i.raw.trimEnd();
+                for (let l of i.items) {
+                    if (this.lexer.state.top = !1, l.tokens = this.lexer.blockTokens(l.text, []), l.task) {
+                        if (l.text = l.text.replace(this.rules.other.listReplaceTask, ""), l.tokens[0]?.type === "text" || l.tokens[0]?.type === "paragraph") {
+                            l.tokens[0].raw = l.tokens[0].raw.replace(this.rules.other.listReplaceTask, ""), l.tokens[0].text = l.tokens[0].text.replace(this.rules.other.listReplaceTask, "");
+                            for (let c = this.lexer.inlineQueue.length - 1; c >= 0; c--)
+                                if (this.rules.other.listIsTask.test(this.lexer.inlineQueue[c].src)) {
+                                    this.lexer.inlineQueue[c].src = this.lexer.inlineQueue[c].src.replace(this.rules.other.listReplaceTask, "");
+                                    break;
+                                }
+                        }
+                        let p = this.rules.other.listTaskCheckbox.exec(l.raw);
+                        if (p) {
+                            let c = { type: "checkbox", raw: p[0] + " ", checked: p[0] !== "[ ]" };
+                            l.checked = c.checked, i.loose ? l.tokens[0] && ["paragraph", "text"].includes(l.tokens[0].type) && "tokens" in l.tokens[0] && l.tokens[0].tokens ? (l.tokens[0].raw = c.raw + l.tokens[0].raw, l.tokens[0].text = c.raw + l.tokens[0].text, l.tokens[0].tokens.unshift(c)) : l.tokens.unshift({ type: "paragraph", raw: c.raw, text: c.raw, tokens: [c] }) : l.tokens.unshift(c);
+                        }
+                    }
+                    if (!i.loose) {
+                        let p = l.tokens.filter(g => g.type === "space"), c = p.length > 0 && p.some(g => this.rules.other.anyLine.test(g.raw));
+                        i.loose = c;
+                    }
+                }
+                if (i.loose)
+                    for (let l of i.items) {
+                        l.loose = !0;
+                        for (let p of l.tokens)
+                            p.type === "text" && (p.type = "paragraph");
+                    }
+                return i;
+            }
+        }
+        html(e) {
+            let t = this.rules.block.html.exec(e);
+            if (t)
+                return { type: "html", block: !0, raw: t[0], pre: t[1] === "pre" || t[1] === "script" || t[1] === "style", text: t[0] };
+        }
+        def(e) {
+            let t = this.rules.block.def.exec(e);
+            if (t) {
+                let n = t[1].toLowerCase().replace(this.rules.other.multipleSpaceGlobal, " "), r = t[2] ? t[2].replace(this.rules.other.hrefBrackets, "$1").replace(this.rules.inline.anyPunctuation, "$1") : "", i = t[3] ? t[3].substring(1, t[3].length - 1).replace(this.rules.inline.anyPunctuation, "$1") : t[3];
+                return { type: "def", tag: n, raw: t[0], href: r, title: i };
+            }
+        }
+        table(e) {
+            let t = this.rules.block.table.exec(e);
+            if (!t || !this.rules.other.tableDelimiter.test(t[2]))
+                return;
+            let n = J(t[1]), r = t[2].replace(this.rules.other.tableAlignChars, "").split("|"), i = t[3]?.trim() ? t[3].replace(this.rules.other.tableRowBlankLine, "").split(`
+`) : [], s = { type: "table", raw: t[0], header: [], align: [], rows: [] };
+            if (n.length === r.length) {
+                for (let a of r)
+                    this.rules.other.tableAlignRight.test(a) ? s.align.push("right") : this.rules.other.tableAlignCenter.test(a) ? s.align.push("center") : this.rules.other.tableAlignLeft.test(a) ? s.align.push("left") : s.align.push(null);
+                for (let a = 0; a < n.length; a++)
+                    s.header.push({ text: n[a], tokens: this.lexer.inline(n[a]), header: !0, align: s.align[a] });
+                for (let a of i)
+                    s.rows.push(J(a, s.header.length).map((o, l) => ({ text: o, tokens: this.lexer.inline(o), header: !1, align: s.align[l] })));
+                return s;
+            }
+        }
+        lheading(e) {
+            let t = this.rules.block.lheading.exec(e);
+            if (t)
+                return { type: "heading", raw: t[0], depth: t[2].charAt(0) === "=" ? 1 : 2, text: t[1], tokens: this.lexer.inline(t[1]) };
+        }
+        paragraph(e) {
+            let t = this.rules.block.paragraph.exec(e);
+            if (t) {
+                let n = t[1].charAt(t[1].length - 1) === `
+` ? t[1].slice(0, -1) : t[1];
+                return { type: "paragraph", raw: t[0], text: n, tokens: this.lexer.inline(n) };
+            }
+        }
+        text(e) {
+            let t = this.rules.block.text.exec(e);
+            if (t)
+                return { type: "text", raw: t[0], text: t[0], tokens: this.lexer.inline(t[0]) };
+        }
+        escape(e) {
+            let t = this.rules.inline.escape.exec(e);
+            if (t)
+                return { type: "escape", raw: t[0], text: t[1] };
+        }
+        tag(e) {
+            let t = this.rules.inline.tag.exec(e);
+            if (t)
+                return !this.lexer.state.inLink && this.rules.other.startATag.test(t[0]) ? this.lexer.state.inLink = !0 : this.lexer.state.inLink && this.rules.other.endATag.test(t[0]) && (this.lexer.state.inLink = !1), !this.lexer.state.inRawBlock && this.rules.other.startPreScriptTag.test(t[0]) ? this.lexer.state.inRawBlock = !0 : this.lexer.state.inRawBlock && this.rules.other.endPreScriptTag.test(t[0]) && (this.lexer.state.inRawBlock = !1), { type: "html", raw: t[0], inLink: this.lexer.state.inLink, inRawBlock: this.lexer.state.inRawBlock, block: !1, text: t[0] };
+        }
+        link(e) {
+            let t = this.rules.inline.link.exec(e);
+            if (t) {
+                let n = t[2].trim();
+                if (!this.options.pedantic && this.rules.other.startAngleBracket.test(n)) {
+                    if (!this.rules.other.endAngleBracket.test(n))
+                        return;
+                    let s = z(n.slice(0, -1), "\\");
+                    if ((n.length - s.length) % 2 === 0)
+                        return;
+                }
+                else {
+                    let s = de(t[2], "()");
+                    if (s === -2)
+                        return;
+                    if (s > -1) {
+                        let o = (t[0].indexOf("!") === 0 ? 5 : 4) + t[1].length + s;
+                        t[2] = t[2].substring(0, s), t[0] = t[0].substring(0, o).trim(), t[3] = "";
+                    }
+                }
+                let r = t[2], i = "";
+                if (this.options.pedantic) {
+                    let s = this.rules.other.pedanticHrefTitle.exec(r);
+                    s && (r = s[1], i = s[3]);
+                }
+                else
+                    i = t[3] ? t[3].slice(1, -1) : "";
+                return r = r.trim(), this.rules.other.startAngleBracket.test(r) && (this.options.pedantic && !this.rules.other.endAngleBracket.test(n) ? r = r.slice(1) : r = r.slice(1, -1)), ge(t, { href: r && r.replace(this.rules.inline.anyPunctuation, "$1"), title: i && i.replace(this.rules.inline.anyPunctuation, "$1") }, t[0], this.lexer, this.rules);
+            }
+        }
+        reflink(e, t) {
+            let n;
+            if ((n = this.rules.inline.reflink.exec(e)) || (n = this.rules.inline.nolink.exec(e))) {
+                let r = (n[2] || n[1]).replace(this.rules.other.multipleSpaceGlobal, " "), i = t[r.toLowerCase()];
+                if (!i) {
+                    let s = n[0].charAt(0);
+                    return { type: "text", raw: s, text: s };
+                }
+                return ge(n, i, n[0], this.lexer, this.rules);
+            }
+        }
+        emStrong(e, t, n = "") {
+            let r = this.rules.inline.emStrongLDelim.exec(e);
+            if (!r || r[3] && n.match(this.rules.other.unicodeAlphaNumeric))
+                return;
+            if (!(r[1] || r[2] || "") || !n || this.rules.inline.punctuation.exec(n)) {
+                let s = [...r[0]].length - 1, a, o, l = s, p = 0, c = r[0][0] === "*" ? this.rules.inline.emStrongRDelimAst : this.rules.inline.emStrongRDelimUnd;
+                for (c.lastIndex = 0, t = t.slice(-1 * e.length + s); (r = c.exec(t)) != null;) {
+                    if (a = r[1] || r[2] || r[3] || r[4] || r[5] || r[6], !a)
+                        continue;
+                    if (o = [...a].length, r[3] || r[4]) {
+                        l += o;
+                        continue;
+                    }
+                    else if ((r[5] || r[6]) && s % 3 && !((s + o) % 3)) {
+                        p += o;
+                        continue;
+                    }
+                    if (l -= o, l > 0)
+                        continue;
+                    o = Math.min(o, o + l + p);
+                    let g = [...r[0]][0].length, h = e.slice(0, s + r.index + g + o);
+                    if (Math.min(s, o) % 2) {
+                        let f = h.slice(1, -1);
+                        return { type: "em", raw: h, text: f, tokens: this.lexer.inlineTokens(f) };
+                    }
+                    let R = h.slice(2, -2);
+                    return { type: "strong", raw: h, text: R, tokens: this.lexer.inlineTokens(R) };
+                }
+            }
+        }
+        codespan(e) {
+            let t = this.rules.inline.code.exec(e);
+            if (t) {
+                let n = t[2].replace(this.rules.other.newLineCharGlobal, " "), r = this.rules.other.nonSpaceChar.test(n), i = this.rules.other.startingSpaceChar.test(n) && this.rules.other.endingSpaceChar.test(n);
+                return r && i && (n = n.substring(1, n.length - 1)), { type: "codespan", raw: t[0], text: n };
+            }
+        }
+        br(e) {
+            let t = this.rules.inline.br.exec(e);
+            if (t)
+                return { type: "br", raw: t[0] };
+        }
+        del(e) {
+            let t = this.rules.inline.del.exec(e);
+            if (t)
+                return { type: "del", raw: t[0], text: t[2], tokens: this.lexer.inlineTokens(t[2]) };
+        }
+        autolink(e) {
+            let t = this.rules.inline.autolink.exec(e);
+            if (t) {
+                let n, r;
+                return t[2] === "@" ? (n = t[1], r = "mailto:" + n) : (n = t[1], r = n), { type: "link", raw: t[0], text: n, href: r, tokens: [{ type: "text", raw: n, text: n }] };
+            }
+        }
+        url(e) {
+            let t;
+            if (t = this.rules.inline.url.exec(e)) {
+                let n, r;
+                if (t[2] === "@")
+                    n = t[0], r = "mailto:" + n;
+                else {
+                    let i;
+                    do
+                        i = t[0], t[0] = this.rules.inline._backpedal.exec(t[0])?.[0] ?? "";
+                    while (i !== t[0]);
+                    n = t[0], t[1] === "www." ? r = "http://" + t[0] : r = t[0];
+                }
+                return { type: "link", raw: t[0], text: n, href: r, tokens: [{ type: "text", raw: n, text: n }] };
+            }
+        }
+        inlineText(e) {
+            let t = this.rules.inline.text.exec(e);
+            if (t) {
+                let n = this.lexer.state.inRawBlock;
+                return { type: "text", raw: t[0], text: t[0], escaped: n };
+            }
+        }
+    };
+    exports.Tokenizer = y;
+    var x = class u {
+        tokens;
+        options;
+        state;
+        inlineQueue;
+        tokenizer;
+        constructor(e) { this.tokens = [], this.tokens.links = Object.create(null), this.options = e || T, this.options.tokenizer = this.options.tokenizer || new y, this.tokenizer = this.options.tokenizer, this.tokenizer.options = this.options, this.tokenizer.lexer = this, this.inlineQueue = [], this.state = { inLink: !1, inRawBlock: !1, top: !0 }; let t = { other: m, block: E.normal, inline: M.normal }; this.options.pedantic ? (t.block = E.pedantic, t.inline = M.pedantic) : this.options.gfm && (t.block = E.gfm, this.options.breaks ? t.inline = M.breaks : t.inline = M.gfm), this.tokenizer.rules = t; }
+        static get rules() { return { block: E, inline: M }; }
+        static lex(e, t) { return new u(t).lex(e); }
+        static lexInline(e, t) { return new u(t).inlineTokens(e); }
+        lex(e) {
+            e = e.replace(m.carriageReturn, `
+`), this.blockTokens(e, this.tokens);
+            for (let t = 0; t < this.inlineQueue.length; t++) {
+                let n = this.inlineQueue[t];
+                this.inlineTokens(n.src, n.tokens);
+            }
+            return this.inlineQueue = [], this.tokens;
+        }
+        blockTokens(e, t = [], n = !1) {
+            for (this.options.pedantic && (e = e.replace(m.tabCharGlobal, "    ").replace(m.spaceLine, "")); e;) {
+                let r;
+                if (this.options.extensions?.block?.some(s => (r = s.call({ lexer: this }, e, t)) ? (e = e.substring(r.raw.length), t.push(r), !0) : !1))
+                    continue;
+                if (r = this.tokenizer.space(e)) {
+                    e = e.substring(r.raw.length);
+                    let s = t.at(-1);
+                    r.raw.length === 1 && s !== void 0 ? s.raw += `
+` : t.push(r);
+                    continue;
+                }
+                if (r = this.tokenizer.code(e)) {
+                    e = e.substring(r.raw.length);
+                    let s = t.at(-1);
+                    s?.type === "paragraph" || s?.type === "text" ? (s.raw += (s.raw.endsWith(`
+`) ? "" : `
+`) + r.raw, s.text += `
+` + r.text, this.inlineQueue.at(-1).src = s.text) : t.push(r);
+                    continue;
+                }
+                if (r = this.tokenizer.fences(e)) {
+                    e = e.substring(r.raw.length), t.push(r);
+                    continue;
+                }
+                if (r = this.tokenizer.heading(e)) {
+                    e = e.substring(r.raw.length), t.push(r);
+                    continue;
+                }
+                if (r = this.tokenizer.hr(e)) {
+                    e = e.substring(r.raw.length), t.push(r);
+                    continue;
+                }
+                if (r = this.tokenizer.blockquote(e)) {
+                    e = e.substring(r.raw.length), t.push(r);
+                    continue;
+                }
+                if (r = this.tokenizer.list(e)) {
+                    e = e.substring(r.raw.length), t.push(r);
+                    continue;
+                }
+                if (r = this.tokenizer.html(e)) {
+                    e = e.substring(r.raw.length), t.push(r);
+                    continue;
+                }
+                if (r = this.tokenizer.def(e)) {
+                    e = e.substring(r.raw.length);
+                    let s = t.at(-1);
+                    s?.type === "paragraph" || s?.type === "text" ? (s.raw += (s.raw.endsWith(`
+`) ? "" : `
+`) + r.raw, s.text += `
+` + r.raw, this.inlineQueue.at(-1).src = s.text) : this.tokens.links[r.tag] || (this.tokens.links[r.tag] = { href: r.href, title: r.title }, t.push(r));
+                    continue;
+                }
+                if (r = this.tokenizer.table(e)) {
+                    e = e.substring(r.raw.length), t.push(r);
+                    continue;
+                }
+                if (r = this.tokenizer.lheading(e)) {
+                    e = e.substring(r.raw.length), t.push(r);
+                    continue;
+                }
+                let i = e;
+                if (this.options.extensions?.startBlock) {
+                    let s = 1 / 0, a = e.slice(1), o;
+                    this.options.extensions.startBlock.forEach(l => { o = l.call({ lexer: this }, a), typeof o == "number" && o >= 0 && (s = Math.min(s, o)); }), s < 1 / 0 && s >= 0 && (i = e.substring(0, s + 1));
+                }
+                if (this.state.top && (r = this.tokenizer.paragraph(i))) {
+                    let s = t.at(-1);
+                    n && s?.type === "paragraph" ? (s.raw += (s.raw.endsWith(`
+`) ? "" : `
+`) + r.raw, s.text += `
+` + r.text, this.inlineQueue.pop(), this.inlineQueue.at(-1).src = s.text) : t.push(r), n = i.length !== e.length, e = e.substring(r.raw.length);
+                    continue;
+                }
+                if (r = this.tokenizer.text(e)) {
+                    e = e.substring(r.raw.length);
+                    let s = t.at(-1);
+                    s?.type === "text" ? (s.raw += (s.raw.endsWith(`
+`) ? "" : `
+`) + r.raw, s.text += `
+` + r.text, this.inlineQueue.pop(), this.inlineQueue.at(-1).src = s.text) : t.push(r);
+                    continue;
+                }
+                if (e) {
+                    let s = "Infinite loop on byte: " + e.charCodeAt(0);
+                    if (this.options.silent) {
+                        console.error(s);
+                        break;
+                    }
+                    else
+                        throw new Error(s);
+                }
+            }
+            return this.state.top = !0, t;
+        }
+        inline(e, t = []) { return this.inlineQueue.push({ src: e, tokens: t }), t; }
+        inlineTokens(e, t = []) {
+            let n = e, r = null;
+            if (this.tokens.links) {
+                let o = Object.keys(this.tokens.links);
+                if (o.length > 0)
+                    for (; (r = this.tokenizer.rules.inline.reflinkSearch.exec(n)) != null;)
+                        o.includes(r[0].slice(r[0].lastIndexOf("[") + 1, -1)) && (n = n.slice(0, r.index) + "[" + "a".repeat(r[0].length - 2) + "]" + n.slice(this.tokenizer.rules.inline.reflinkSearch.lastIndex));
+            }
+            for (; (r = this.tokenizer.rules.inline.anyPunctuation.exec(n)) != null;)
+                n = n.slice(0, r.index) + "++" + n.slice(this.tokenizer.rules.inline.anyPunctuation.lastIndex);
+            let i;
+            for (; (r = this.tokenizer.rules.inline.blockSkip.exec(n)) != null;)
+                i = r[2] ? r[2].length : 0, n = n.slice(0, r.index + i) + "[" + "a".repeat(r[0].length - i - 2) + "]" + n.slice(this.tokenizer.rules.inline.blockSkip.lastIndex);
+            n = this.options.hooks?.emStrongMask?.call({ lexer: this }, n) ?? n;
+            let s = !1, a = "";
+            for (; e;) {
+                s || (a = ""), s = !1;
+                let o;
+                if (this.options.extensions?.inline?.some(p => (o = p.call({ lexer: this }, e, t)) ? (e = e.substring(o.raw.length), t.push(o), !0) : !1))
+                    continue;
+                if (o = this.tokenizer.escape(e)) {
+                    e = e.substring(o.raw.length), t.push(o);
+                    continue;
+                }
+                if (o = this.tokenizer.tag(e)) {
+                    e = e.substring(o.raw.length), t.push(o);
+                    continue;
+                }
+                if (o = this.tokenizer.link(e)) {
+                    e = e.substring(o.raw.length), t.push(o);
+                    continue;
+                }
+                if (o = this.tokenizer.reflink(e, this.tokens.links)) {
+                    e = e.substring(o.raw.length);
+                    let p = t.at(-1);
+                    o.type === "text" && p?.type === "text" ? (p.raw += o.raw, p.text += o.text) : t.push(o);
+                    continue;
+                }
+                if (o = this.tokenizer.emStrong(e, n, a)) {
+                    e = e.substring(o.raw.length), t.push(o);
+                    continue;
+                }
+                if (o = this.tokenizer.codespan(e)) {
+                    e = e.substring(o.raw.length), t.push(o);
+                    continue;
+                }
+                if (o = this.tokenizer.br(e)) {
+                    e = e.substring(o.raw.length), t.push(o);
+                    continue;
+                }
+                if (o = this.tokenizer.del(e)) {
+                    e = e.substring(o.raw.length), t.push(o);
+                    continue;
+                }
+                if (o = this.tokenizer.autolink(e)) {
+                    e = e.substring(o.raw.length), t.push(o);
+                    continue;
+                }
+                if (!this.state.inLink && (o = this.tokenizer.url(e))) {
+                    e = e.substring(o.raw.length), t.push(o);
+                    continue;
+                }
+                let l = e;
+                if (this.options.extensions?.startInline) {
+                    let p = 1 / 0, c = e.slice(1), g;
+                    this.options.extensions.startInline.forEach(h => { g = h.call({ lexer: this }, c), typeof g == "number" && g >= 0 && (p = Math.min(p, g)); }), p < 1 / 0 && p >= 0 && (l = e.substring(0, p + 1));
+                }
+                if (o = this.tokenizer.inlineText(l)) {
+                    e = e.substring(o.raw.length), o.raw.slice(-1) !== "_" && (a = o.raw.slice(-1)), s = !0;
+                    let p = t.at(-1);
+                    p?.type === "text" ? (p.raw += o.raw, p.text += o.text) : t.push(o);
+                    continue;
+                }
+                if (e) {
+                    let p = "Infinite loop on byte: " + e.charCodeAt(0);
+                    if (this.options.silent) {
+                        console.error(p);
+                        break;
+                    }
+                    else
+                        throw new Error(p);
+                }
+            }
+            return t;
+        }
+    };
+    exports.Lexer = x;
+    var P = class {
+        options;
+        parser;
+        constructor(e) { this.options = e || T; }
+        space(e) { return ""; }
+        code({ text: e, lang: t, escaped: n }) {
+            let r = (t || "").match(m.notSpaceStart)?.[0], i = e.replace(m.endingNewline, "") + `
+`;
+            return r ? '<pre><code class="language-' + w(r) + '">' + (n ? i : w(i, !0)) + `</code></pre>
+` : "<pre><code>" + (n ? i : w(i, !0)) + `</code></pre>
+`;
+        }
+        blockquote({ tokens: e }) {
+            return `<blockquote>
+${this.parser.parse(e)}</blockquote>
+`;
+        }
+        html({ text: e }) { return e; }
+        def(e) { return ""; }
+        heading({ tokens: e, depth: t }) {
+            return `<h${t}>${this.parser.parseInline(e)}</h${t}>
+`;
+        }
+        hr(e) {
+            return `<hr>
+`;
+        }
+        list(e) {
+            let t = e.ordered, n = e.start, r = "";
+            for (let a = 0; a < e.items.length; a++) {
+                let o = e.items[a];
+                r += this.listitem(o);
+            }
+            let i = t ? "ol" : "ul", s = t && n !== 1 ? ' start="' + n + '"' : "";
+            return "<" + i + s + `>
+` + r + "</" + i + `>
+`;
+        }
+        listitem(e) {
+            return `<li>${this.parser.parse(e.tokens)}</li>
+`;
+        }
+        checkbox({ checked: e }) { return "<input " + (e ? 'checked="" ' : "") + 'disabled="" type="checkbox"> '; }
+        paragraph({ tokens: e }) {
+            return `<p>${this.parser.parseInline(e)}</p>
+`;
+        }
+        table(e) {
+            let t = "", n = "";
+            for (let i = 0; i < e.header.length; i++)
+                n += this.tablecell(e.header[i]);
+            t += this.tablerow({ text: n });
+            let r = "";
+            for (let i = 0; i < e.rows.length; i++) {
+                let s = e.rows[i];
+                n = "";
+                for (let a = 0; a < s.length; a++)
+                    n += this.tablecell(s[a]);
+                r += this.tablerow({ text: n });
+            }
+            return r && (r = `<tbody>${r}</tbody>`), `<table>
+<thead>
+` + t + `</thead>
+` + r + `</table>
+`;
+        }
+        tablerow({ text: e }) {
+            return `<tr>
+${e}</tr>
+`;
+        }
+        tablecell(e) {
+            let t = this.parser.parseInline(e.tokens), n = e.header ? "th" : "td";
+            return (e.align ? `<${n} align="${e.align}">` : `<${n}>`) + t + `</${n}>
+`;
+        }
+        strong({ tokens: e }) { return `<strong>${this.parser.parseInline(e)}</strong>`; }
+        em({ tokens: e }) { return `<em>${this.parser.parseInline(e)}</em>`; }
+        codespan({ text: e }) { return `<code>${w(e, !0)}</code>`; }
+        br(e) { return "<br>"; }
+        del({ tokens: e }) { return `<del>${this.parser.parseInline(e)}</del>`; }
+        link({ href: e, title: t, tokens: n }) {
+            let r = this.parser.parseInline(n), i = X(e);
+            if (i === null)
+                return r;
+            e = i;
+            let s = '<a href="' + e + '"';
+            return t && (s += ' title="' + w(t) + '"'), s += ">" + r + "</a>", s;
+        }
+        image({ href: e, title: t, text: n, tokens: r }) {
+            r && (n = this.parser.parseInline(r, this.parser.textRenderer));
+            let i = X(e);
+            if (i === null)
+                return w(n);
+            e = i;
+            let s = `<img src="${e}" alt="${n}"`;
+            return t && (s += ` title="${w(t)}"`), s += ">", s;
+        }
+        text(e) { return "tokens" in e && e.tokens ? this.parser.parseInline(e.tokens) : "escaped" in e && e.escaped ? e.text : w(e.text); }
+    };
+    exports.Renderer = P;
+    var $ = class {
+        strong({ text: e }) { return e; }
+        em({ text: e }) { return e; }
+        codespan({ text: e }) { return e; }
+        del({ text: e }) { return e; }
+        html({ text: e }) { return e; }
+        text({ text: e }) { return e; }
+        link({ text: e }) { return "" + e; }
+        image({ text: e }) { return "" + e; }
+        br() { return ""; }
+        checkbox({ raw: e }) { return e; }
+    };
+    exports.TextRenderer = $;
+    var b = class u {
+        options;
+        renderer;
+        textRenderer;
+        constructor(e) { this.options = e || T, this.options.renderer = this.options.renderer || new P, this.renderer = this.options.renderer, this.renderer.options = this.options, this.renderer.parser = this, this.textRenderer = new $; }
+        static parse(e, t) { return new u(t).parse(e); }
+        static parseInline(e, t) { return new u(t).parseInline(e); }
+        parse(e) {
+            let t = "";
+            for (let n = 0; n < e.length; n++) {
+                let r = e[n];
+                if (this.options.extensions?.renderers?.[r.type]) {
+                    let s = r, a = this.options.extensions.renderers[s.type].call({ parser: this }, s);
+                    if (a !== !1 || !["space", "hr", "heading", "code", "table", "blockquote", "list", "html", "def", "paragraph", "text"].includes(s.type)) {
+                        t += a || "";
+                        continue;
+                    }
+                }
+                let i = r;
+                switch (i.type) {
+                    case "space": {
+                        t += this.renderer.space(i);
+                        break;
+                    }
+                    case "hr": {
+                        t += this.renderer.hr(i);
+                        break;
+                    }
+                    case "heading": {
+                        t += this.renderer.heading(i);
+                        break;
+                    }
+                    case "code": {
+                        t += this.renderer.code(i);
+                        break;
+                    }
+                    case "table": {
+                        t += this.renderer.table(i);
+                        break;
+                    }
+                    case "blockquote": {
+                        t += this.renderer.blockquote(i);
+                        break;
+                    }
+                    case "list": {
+                        t += this.renderer.list(i);
+                        break;
+                    }
+                    case "checkbox": {
+                        t += this.renderer.checkbox(i);
+                        break;
+                    }
+                    case "html": {
+                        t += this.renderer.html(i);
+                        break;
+                    }
+                    case "def": {
+                        t += this.renderer.def(i);
+                        break;
+                    }
+                    case "paragraph": {
+                        t += this.renderer.paragraph(i);
+                        break;
+                    }
+                    case "text": {
+                        t += this.renderer.text(i);
+                        break;
+                    }
+                    default: {
+                        let s = 'Token with "' + i.type + '" type was not found.';
+                        if (this.options.silent)
+                            return console.error(s), "";
+                        throw new Error(s);
+                    }
+                }
+            }
+            return t;
+        }
+        parseInline(e, t = this.renderer) {
+            let n = "";
+            for (let r = 0; r < e.length; r++) {
+                let i = e[r];
+                if (this.options.extensions?.renderers?.[i.type]) {
+                    let a = this.options.extensions.renderers[i.type].call({ parser: this }, i);
+                    if (a !== !1 || !["escape", "html", "link", "image", "strong", "em", "codespan", "br", "del", "text"].includes(i.type)) {
+                        n += a || "";
+                        continue;
+                    }
+                }
+                let s = i;
+                switch (s.type) {
+                    case "escape": {
+                        n += t.text(s);
+                        break;
+                    }
+                    case "html": {
+                        n += t.html(s);
+                        break;
+                    }
+                    case "link": {
+                        n += t.link(s);
+                        break;
+                    }
+                    case "image": {
+                        n += t.image(s);
+                        break;
+                    }
+                    case "checkbox": {
+                        n += t.checkbox(s);
+                        break;
+                    }
+                    case "strong": {
+                        n += t.strong(s);
+                        break;
+                    }
+                    case "em": {
+                        n += t.em(s);
+                        break;
+                    }
+                    case "codespan": {
+                        n += t.codespan(s);
+                        break;
+                    }
+                    case "br": {
+                        n += t.br(s);
+                        break;
+                    }
+                    case "del": {
+                        n += t.del(s);
+                        break;
+                    }
+                    case "text": {
+                        n += t.text(s);
+                        break;
+                    }
+                    default: {
+                        let a = 'Token with "' + s.type + '" type was not found.';
+                        if (this.options.silent)
+                            return console.error(a), "";
+                        throw new Error(a);
+                    }
+                }
+            }
+            return n;
+        }
+    };
+    exports.Parser = b;
+    var S = class {
+        options;
+        block;
+        constructor(e) { this.options = e || T; }
+        static passThroughHooks = new Set(["preprocess", "postprocess", "processAllTokens", "emStrongMask"]);
+        static passThroughHooksRespectAsync = new Set(["preprocess", "postprocess", "processAllTokens"]);
+        preprocess(e) { return e; }
+        postprocess(e) { return e; }
+        processAllTokens(e) { return e; }
+        emStrongMask(e) { return e; }
+        provideLexer() { return this.block ? x.lex : x.lexInline; }
+        provideParser() { return this.block ? b.parse : b.parseInline; }
+    };
+    exports.Hooks = S;
+    var B = class {
+        defaults = L();
+        options = this.setOptions;
+        parse = this.parseMarkdown(!0);
+        parseInline = this.parseMarkdown(!1);
+        Parser = b;
+        Renderer = P;
+        TextRenderer = $;
+        Lexer = x;
+        Tokenizer = y;
+        Hooks = S;
+        constructor(...e) { this.use(...e); }
+        walkTokens(e, t) {
+            let n = [];
+            for (let r of e)
+                switch (n = n.concat(t.call(this, r)), r.type) {
+                    case "table": {
+                        let i = r;
+                        for (let s of i.header)
+                            n = n.concat(this.walkTokens(s.tokens, t));
+                        for (let s of i.rows)
+                            for (let a of s)
+                                n = n.concat(this.walkTokens(a.tokens, t));
+                        break;
+                    }
+                    case "list": {
+                        let i = r;
+                        n = n.concat(this.walkTokens(i.items, t));
+                        break;
+                    }
+                    default: {
+                        let i = r;
+                        this.defaults.extensions?.childTokens?.[i.type] ? this.defaults.extensions.childTokens[i.type].forEach(s => { let a = i[s].flat(1 / 0); n = n.concat(this.walkTokens(a, t)); }) : i.tokens && (n = n.concat(this.walkTokens(i.tokens, t)));
+                    }
+                }
+            return n;
+        }
+        use(...e) {
+            let t = this.defaults.extensions || { renderers: {}, childTokens: {} };
+            return e.forEach(n => {
+                let r = { ...n };
+                if (r.async = this.defaults.async || r.async || !1, n.extensions && (n.extensions.forEach(i => {
+                    if (!i.name)
+                        throw new Error("extension name required");
+                    if ("renderer" in i) {
+                        let s = t.renderers[i.name];
+                        s ? t.renderers[i.name] = function (...a) { let o = i.renderer.apply(this, a); return o === !1 && (o = s.apply(this, a)), o; } : t.renderers[i.name] = i.renderer;
+                    }
+                    if ("tokenizer" in i) {
+                        if (!i.level || i.level !== "block" && i.level !== "inline")
+                            throw new Error("extension level must be 'block' or 'inline'");
+                        let s = t[i.level];
+                        s ? s.unshift(i.tokenizer) : t[i.level] = [i.tokenizer], i.start && (i.level === "block" ? t.startBlock ? t.startBlock.push(i.start) : t.startBlock = [i.start] : i.level === "inline" && (t.startInline ? t.startInline.push(i.start) : t.startInline = [i.start]));
+                    }
+                    "childTokens" in i && i.childTokens && (t.childTokens[i.name] = i.childTokens);
+                }), r.extensions = t), n.renderer) {
+                    let i = this.defaults.renderer || new P(this.defaults);
+                    for (let s in n.renderer) {
+                        if (!(s in i))
+                            throw new Error(`renderer '${s}' does not exist`);
+                        if (["options", "parser"].includes(s))
+                            continue;
+                        let a = s, o = n.renderer[a], l = i[a];
+                        i[a] = (...p) => { let c = o.apply(i, p); return c === !1 && (c = l.apply(i, p)), c || ""; };
+                    }
+                    r.renderer = i;
+                }
+                if (n.tokenizer) {
+                    let i = this.defaults.tokenizer || new y(this.defaults);
+                    for (let s in n.tokenizer) {
+                        if (!(s in i))
+                            throw new Error(`tokenizer '${s}' does not exist`);
+                        if (["options", "rules", "lexer"].includes(s))
+                            continue;
+                        let a = s, o = n.tokenizer[a], l = i[a];
+                        i[a] = (...p) => { let c = o.apply(i, p); return c === !1 && (c = l.apply(i, p)), c; };
+                    }
+                    r.tokenizer = i;
+                }
+                if (n.hooks) {
+                    let i = this.defaults.hooks || new S;
+                    for (let s in n.hooks) {
+                        if (!(s in i))
+                            throw new Error(`hook '${s}' does not exist`);
+                        if (["options", "block"].includes(s))
+                            continue;
+                        let a = s, o = n.hooks[a], l = i[a];
+                        S.passThroughHooks.has(s) ? i[a] = p => {
+                            if (this.defaults.async && S.passThroughHooksRespectAsync.has(s))
+                                return (async () => { let g = await o.call(i, p); return l.call(i, g); })();
+                            let c = o.call(i, p);
+                            return l.call(i, c);
+                        } : i[a] = (...p) => {
+                            if (this.defaults.async)
+                                return (async () => { let g = await o.apply(i, p); return g === !1 && (g = await l.apply(i, p)), g; })();
+                            let c = o.apply(i, p);
+                            return c === !1 && (c = l.apply(i, p)), c;
+                        };
+                    }
+                    r.hooks = i;
+                }
+                if (n.walkTokens) {
+                    let i = this.defaults.walkTokens, s = n.walkTokens;
+                    r.walkTokens = function (a) { let o = []; return o.push(s.call(this, a)), i && (o = o.concat(i.call(this, a))), o; };
+                }
+                this.defaults = { ...this.defaults, ...r };
+            }), this;
+        }
+        setOptions(e) { return this.defaults = { ...this.defaults, ...e }, this; }
+        lexer(e, t) { return x.lex(e, t ?? this.defaults); }
+        parser(e, t) { return b.parse(e, t ?? this.defaults); }
+        parseMarkdown(e) {
+            return (n, r) => {
+                let i = { ...r }, s = { ...this.defaults, ...i }, a = this.onError(!!s.silent, !!s.async);
+                if (this.defaults.async === !0 && i.async === !1)
+                    return a(new Error("marked(): The async option was set to true by an extension. Remove async: false from the parse options object to return a Promise."));
+                if (typeof n > "u" || n === null)
+                    return a(new Error("marked(): input parameter is undefined or null"));
+                if (typeof n != "string")
+                    return a(new Error("marked(): input parameter is of type " + Object.prototype.toString.call(n) + ", string expected"));
+                if (s.hooks && (s.hooks.options = s, s.hooks.block = e), s.async)
+                    return (async () => { let o = s.hooks ? await s.hooks.preprocess(n) : n, p = await (s.hooks ? await s.hooks.provideLexer() : e ? x.lex : x.lexInline)(o, s), c = s.hooks ? await s.hooks.processAllTokens(p) : p; s.walkTokens && await Promise.all(this.walkTokens(c, s.walkTokens)); let h = await (s.hooks ? await s.hooks.provideParser() : e ? b.parse : b.parseInline)(c, s); return s.hooks ? await s.hooks.postprocess(h) : h; })().catch(a);
+                try {
+                    s.hooks && (n = s.hooks.preprocess(n));
+                    let l = (s.hooks ? s.hooks.provideLexer() : e ? x.lex : x.lexInline)(n, s);
+                    s.hooks && (l = s.hooks.processAllTokens(l)), s.walkTokens && this.walkTokens(l, s.walkTokens);
+                    let c = (s.hooks ? s.hooks.provideParser() : e ? b.parse : b.parseInline)(l, s);
+                    return s.hooks && (c = s.hooks.postprocess(c)), c;
+                }
+                catch (o) {
+                    return a(o);
+                }
+            };
+        }
+        onError(e, t) {
+            return n => {
+                if (n.message += `
+Please report this to https://github.com/markedjs/marked.`, e) {
+                    let r = "<p>An error occurred:</p><pre>" + w(n.message + "", !0) + "</pre>";
+                    return t ? Promise.resolve(r) : r;
+                }
+                if (t)
+                    return Promise.reject(n);
+                throw n;
+            };
+        }
+    };
+    exports.Marked = B;
+    var _ = new B;
+    function d(u, e) { return _.parse(u, e); }
+    d.options = d.setOptions = function (u) { return _.setOptions(u), d.defaults = _.defaults, Z(d.defaults), d; };
+    d.getDefaults = L;
+    d.defaults = T;
+    d.use = function (...u) { return _.use(...u), d.defaults = _.defaults, Z(d.defaults), d; };
+    d.walkTokens = function (u, e) { return _.walkTokens(u, e); };
+    d.parseInline = _.parseInline;
+    d.Parser = b;
+    d.parser = b.parse;
+    d.Renderer = P;
+    d.TextRenderer = $;
+    d.Lexer = x;
+    d.lexer = x.lex;
+    d.Tokenizer = y;
+    d.Hooks = S;
+    d.parse = d;
+    var Dt = d.options, Ht = d.setOptions, Zt = d.use, Gt = d.walkTokens, Nt = d.parseInline, Qt = d, Ft = b.parse, jt = x.lex;
+    exports.options = Dt;
+    exports.setOptions = Ht;
+    exports.use = Zt;
+    exports.walkTokens = Gt;
+    exports.parseInline = Nt;
+    exports.parse = Qt;
+    exports.parser = Ft;
+    exports.lexer = jt;
+},
+747: /* dompurify/dist/purify.es.mjs */ function _(require, module, exports, __esModule, __esExport) {
+    __esModule();
+    function _arrayLikeToArray(r, a) {
+        (null == a || a > r.length) && (a = r.length);
+        for (var e = 0, n = Array(a); e < a; e++)
+            n[e] = r[e];
+        return n;
+    }
+    function _arrayWithHoles(r) {
+        if (Array.isArray(r))
+            return r;
+    }
+    function _iterableToArrayLimit(r, l) {
+        var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
+        if (null != t) {
+            var e, n, i, u, a = [], f = true, o = false;
+            try {
+                if (i = (t = t.call(r)).next, 0 === l)
+                    ;
+                else
+                    for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0)
+                        ;
+            }
+            catch (r) {
+                o = true, n = r;
+            }
+            finally {
+                try {
+                    if (!f && null != t.return && (u = t.return(), Object(u) !== u))
+                        return;
+                }
+                finally {
+                    if (o)
+                        throw n;
+                }
+            }
+            return a;
+        }
+    }
+    function _nonIterableRest() {
+        throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+    }
+    function _slicedToArray(r, e) {
+        return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest();
+    }
+    function _unsupportedIterableToArray(r, a) {
+        if (r) {
+            if ("string" == typeof r)
+                return _arrayLikeToArray(r, a);
+            var t = {}.toString.call(r).slice(8, -1);
+            return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0;
+        }
+    }
+    const entries = Object.entries, setPrototypeOf = Object.setPrototypeOf, isFrozen = Object.isFrozen, getPrototypeOf = Object.getPrototypeOf, getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
+    let freeze = Object.freeze, seal = Object.seal, create = Object.create; // eslint-disable-line import/no-mutable-exports
+    let _ref = typeof Reflect !== 'undefined' && Reflect, apply = _ref.apply, construct = _ref.construct;
+    if (!freeze) {
+        freeze = function freeze(x) {
+            return x;
+        };
+    }
+    if (!seal) {
+        seal = function seal(x) {
+            return x;
+        };
+    }
+    if (!apply) {
+        apply = function apply(func, thisArg) {
+            for (var _len = arguments.length, args = new Array(_len > 2 ? _len - 2 : 0), _key = 2; _key < _len; _key++) {
+                args[_key - 2] = arguments[_key];
+            }
+            return func.apply(thisArg, args);
+        };
+    }
+    if (!construct) {
+        construct = function construct(Func) {
+            for (var _len2 = arguments.length, args = new Array(_len2 > 1 ? _len2 - 1 : 0), _key2 = 1; _key2 < _len2; _key2++) {
+                args[_key2 - 1] = arguments[_key2];
+            }
+            return new Func(...args);
+        };
+    }
+    const arrayForEach = unapply(Array.prototype.forEach);
+    const arrayLastIndexOf = unapply(Array.prototype.lastIndexOf);
+    const arrayPop = unapply(Array.prototype.pop);
+    const arrayPush = unapply(Array.prototype.push);
+    const arraySplice = unapply(Array.prototype.splice);
+    const arrayIsArray = Array.isArray;
+    const stringToLowerCase = unapply(String.prototype.toLowerCase);
+    const stringToString = unapply(String.prototype.toString);
+    const stringMatch = unapply(String.prototype.match);
+    const stringReplace = unapply(String.prototype.replace);
+    const stringIndexOf = unapply(String.prototype.indexOf);
+    const stringTrim = unapply(String.prototype.trim);
+    const numberToString = unapply(Number.prototype.toString);
+    const booleanToString = unapply(Boolean.prototype.toString);
+    const bigintToString = typeof BigInt === 'undefined' ? null : unapply(BigInt.prototype.toString);
+    const symbolToString = typeof Symbol === 'undefined' ? null : unapply(Symbol.prototype.toString);
+    const objectHasOwnProperty = unapply(Object.prototype.hasOwnProperty);
+    const objectToString = unapply(Object.prototype.toString);
+    const regExpTest = unapply(RegExp.prototype.test);
+    const typeErrorCreate = unconstruct(TypeError);
+    /**
+     * Creates a new function that calls the given function with a specified thisArg and arguments.
+     *
+     * @param func - The function to be wrapped and called.
+     * @returns A new function that calls the given function with a specified thisArg and arguments.
+     */
+    function unapply(func) {
+        return function (thisArg) {
+            if (thisArg instanceof RegExp) {
+                thisArg.lastIndex = 0;
+            }
+            for (var _len3 = arguments.length, args = new Array(_len3 > 1 ? _len3 - 1 : 0), _key3 = 1; _key3 < _len3; _key3++) {
+                args[_key3 - 1] = arguments[_key3];
+            }
+            return apply(func, thisArg, args);
+        };
+    }
+    /**
+     * Creates a new function that constructs an instance of the given constructor function with the provided arguments.
+     *
+     * @param func - The constructor function to be wrapped and called.
+     * @returns A new function that constructs an instance of the given constructor function with the provided arguments.
+     */
+    function unconstruct(Func) {
+        return function () {
+            for (var _len4 = arguments.length, args = new Array(_len4), _key4 = 0; _key4 < _len4; _key4++) {
+                args[_key4] = arguments[_key4];
+            }
+            return construct(Func, args);
+        };
+    }
+    /**
+     * Add properties to a lookup table
+     *
+     * @param set - The set to which elements will be added.
+     * @param array - The array containing elements to be added to the set.
+     * @param transformCaseFunc - An optional function to transform the case of each element before adding to the set.
+     * @returns The modified set with added elements.
+     */
+    function addToSet(set, array) {
+        let transformCaseFunc = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : stringToLowerCase;
+        if (setPrototypeOf) {
+            // Make 'in' and truthy checks like Boolean(set.constructor)
+            // independent of any properties defined on Object.prototype.
+            // Prevent prototype setters from intercepting set as a this value.
+            setPrototypeOf(set, null);
+        }
+        if (!arrayIsArray(array)) {
+            return set;
+        }
+        let l = array.length;
+        while (l--) {
+            let element = array[l];
+            if (typeof element === 'string') {
+                const lcElement = transformCaseFunc(element);
+                if (lcElement !== element) {
+                    // Config presets (e.g. tags.js, attrs.js) are immutable.
+                    if (!isFrozen(array)) {
+                        array[l] = lcElement;
+                    }
+                    element = lcElement;
+                }
+            }
+            set[element] = true;
+        }
+        return set;
+    }
+    /**
+     * Clean up an array to harden against CSPP
+     *
+     * @param array - The array to be cleaned.
+     * @returns The cleaned version of the array
+     */
+    function cleanArray(array) {
+        for (let index = 0; index < array.length; index++) {
+            const isPropertyExist = objectHasOwnProperty(array, index);
+            if (!isPropertyExist) {
+                array[index] = null;
+            }
+        }
+        return array;
+    }
+    /**
+     * Shallow clone an object
+     *
+     * @param object - The object to be cloned.
+     * @returns A new object that copies the original.
+     */
+    function clone(object) {
+        const newObject = create(null);
+        for (const _ref2 of entries(object)) {
+            var _ref3 = _slicedToArray(_ref2, 2);
+            const property = _ref3[0];
+            const value = _ref3[1];
+            const isPropertyExist = objectHasOwnProperty(object, property);
+            if (isPropertyExist) {
+                if (arrayIsArray(value)) {
+                    newObject[property] = cleanArray(value);
+                }
+                else if (value && typeof value === 'object' && value.constructor === Object) {
+                    newObject[property] = clone(value);
+                }
+                else {
+                    newObject[property] = value;
+                }
+            }
+        }
+        return newObject;
+    }
+    /**
+     * Convert non-node values into strings without depending on direct property access.
+     *
+     * @param value - The value to stringify.
+     * @returns A string representation of the provided value.
+     */
+    function stringifyValue(value) {
+        switch (typeof value) {
+            case 'string':
+                {
+                    return value;
+                }
+            case 'number':
+                {
+                    return numberToString(value);
+                }
+            case 'boolean':
+                {
+                    return booleanToString(value);
+                }
+            case 'bigint':
+                {
+                    return bigintToString ? bigintToString(value) : '0';
+                }
+            case 'symbol':
+                {
+                    return symbolToString ? symbolToString(value) : 'Symbol()';
+                }
+            case 'undefined':
+                {
+                    return objectToString(value);
+                }
+            case 'function':
+            case 'object':
+                {
+                    if (value === null) {
+                        return objectToString(value);
+                    }
+                    const valueAsRecord = value;
+                    const valueToString = lookupGetter(valueAsRecord, 'toString');
+                    if (typeof valueToString === 'function') {
+                        const stringified = valueToString(valueAsRecord);
+                        return typeof stringified === 'string' ? stringified : objectToString(stringified);
+                    }
+                    return objectToString(value);
+                }
+            default:
+                {
+                    return objectToString(value);
+                }
+        }
+    }
+    /**
+     * This method automatically checks if the prop is function or getter and behaves accordingly.
+     *
+     * @param object - The object to look up the getter function in its prototype chain.
+     * @param prop - The property name for which to find the getter function.
+     * @returns The getter function found in the prototype chain or a fallback function.
+     */
+    function lookupGetter(object, prop) {
+        while (object !== null) {
+            const desc = getOwnPropertyDescriptor(object, prop);
+            if (desc) {
+                if (desc.get) {
+                    return unapply(desc.get);
+                }
+                if (typeof desc.value === 'function') {
+                    return unapply(desc.value);
+                }
+            }
+            object = getPrototypeOf(object);
+        }
+        function fallbackValue() {
+            return null;
+        }
+        return fallbackValue;
+    }
+    function isRegex(value) {
+        try {
+            regExpTest(value, '');
+            return true;
+        }
+        catch (_unused) {
+            return false;
+        }
+    }
+    const html$1 = freeze(['a', 'abbr', 'acronym', 'address', 'area', 'article', 'aside', 'audio', 'b', 'bdi', 'bdo', 'big', 'blink', 'blockquote', 'body', 'br', 'button', 'canvas', 'caption', 'center', 'cite', 'code', 'col', 'colgroup', 'content', 'data', 'datalist', 'dd', 'decorator', 'del', 'details', 'dfn', 'dialog', 'dir', 'div', 'dl', 'dt', 'element', 'em', 'fieldset', 'figcaption', 'figure', 'font', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'header', 'hgroup', 'hr', 'html', 'i', 'img', 'input', 'ins', 'kbd', 'label', 'legend', 'li', 'main', 'map', 'mark', 'marquee', 'menu', 'menuitem', 'meter', 'nav', 'nobr', 'ol', 'optgroup', 'option', 'output', 'p', 'picture', 'pre', 'progress', 'q', 'rp', 'rt', 'ruby', 's', 'samp', 'search', 'section', 'select', 'shadow', 'slot', 'small', 'source', 'spacer', 'span', 'strike', 'strong', 'style', 'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'template', 'textarea', 'tfoot', 'th', 'thead', 'time', 'tr', 'track', 'tt', 'u', 'ul', 'var', 'video', 'wbr']);
+    const svg$1 = freeze(['svg', 'a', 'altglyph', 'altglyphdef', 'altglyphitem', 'animatecolor', 'animatemotion', 'animatetransform', 'circle', 'clippath', 'defs', 'desc', 'ellipse', 'enterkeyhint', 'exportparts', 'filter', 'font', 'g', 'glyph', 'glyphref', 'hkern', 'image', 'inputmode', 'line', 'lineargradient', 'marker', 'mask', 'metadata', 'mpath', 'part', 'path', 'pattern', 'polygon', 'polyline', 'radialgradient', 'rect', 'stop', 'style', 'switch', 'symbol', 'text', 'textpath', 'title', 'tref', 'tspan', 'view', 'vkern']);
+    const svgFilters = freeze(['feBlend', 'feColorMatrix', 'feComponentTransfer', 'feComposite', 'feConvolveMatrix', 'feDiffuseLighting', 'feDisplacementMap', 'feDistantLight', 'feDropShadow', 'feFlood', 'feFuncA', 'feFuncB', 'feFuncG', 'feFuncR', 'feGaussianBlur', 'feImage', 'feMerge', 'feMergeNode', 'feMorphology', 'feOffset', 'fePointLight', 'feSpecularLighting', 'feSpotLight', 'feTile', 'feTurbulence']);
+    // List of SVG elements that are disallowed by default.
+    // We still need to know them so that we can do namespace
+    // checks properly in case one wants to add them to
+    // allow-list.
+    const svgDisallowed = freeze(['animate', 'color-profile', 'cursor', 'discard', 'font-face', 'font-face-format', 'font-face-name', 'font-face-src', 'font-face-uri', 'foreignobject', 'hatch', 'hatchpath', 'mesh', 'meshgradient', 'meshpatch', 'meshrow', 'missing-glyph', 'script', 'set', 'solidcolor', 'unknown', 'use']);
+    const mathMl$1 = freeze(['math', 'menclose', 'merror', 'mfenced', 'mfrac', 'mglyph', 'mi', 'mlabeledtr', 'mmultiscripts', 'mn', 'mo', 'mover', 'mpadded', 'mphantom', 'mroot', 'mrow', 'ms', 'mspace', 'msqrt', 'mstyle', 'msub', 'msup', 'msubsup', 'mtable', 'mtd', 'mtext', 'mtr', 'munder', 'munderover', 'mprescripts']);
+    // Similarly to SVG, we want to know all MathML elements,
+    // even those that we disallow by default.
+    const mathMlDisallowed = freeze(['maction', 'maligngroup', 'malignmark', 'mlongdiv', 'mscarries', 'mscarry', 'msgroup', 'mstack', 'msline', 'msrow', 'semantics', 'annotation', 'annotation-xml', 'mprescripts', 'none']);
+    const text = freeze(['#text']);
+    const html = freeze(['accept', 'action', 'align', 'alt', 'autocapitalize', 'autocomplete', 'autopictureinpicture', 'autoplay', 'background', 'bgcolor', 'border', 'capture', 'cellpadding', 'cellspacing', 'checked', 'cite', 'class', 'clear', 'color', 'cols', 'colspan', 'command', 'commandfor', 'controls', 'controlslist', 'coords', 'crossorigin', 'datetime', 'decoding', 'default', 'dir', 'disabled', 'disablepictureinpicture', 'disableremoteplayback', 'download', 'draggable', 'enctype', 'enterkeyhint', 'exportparts', 'face', 'for', 'headers', 'height', 'hidden', 'high', 'href', 'hreflang', 'id', 'inert', 'inputmode', 'integrity', 'ismap', 'kind', 'label', 'lang', 'list', 'loading', 'loop', 'low', 'max', 'maxlength', 'media', 'method', 'min', 'minlength', 'multiple', 'muted', 'name', 'nonce', 'noshade', 'novalidate', 'nowrap', 'open', 'optimum', 'part', 'pattern', 'placeholder', 'playsinline', 'popover', 'popovertarget', 'popovertargetaction', 'poster', 'preload', 'pubdate', 'radiogroup', 'readonly', 'rel', 'required', 'rev', 'reversed', 'role', 'rows', 'rowspan', 'spellcheck', 'scope', 'selected', 'shape', 'size', 'sizes', 'slot', 'span', 'srclang', 'start', 'src', 'srcset', 'step', 'style', 'summary', 'tabindex', 'title', 'translate', 'type', 'usemap', 'valign', 'value', 'width', 'wrap', 'xmlns']);
+    const svg = freeze(['accent-height', 'accumulate', 'additive', 'alignment-baseline', 'amplitude', 'ascent', 'attributename', 'attributetype', 'azimuth', 'basefrequency', 'baseline-shift', 'begin', 'bias', 'by', 'class', 'clip', 'clippathunits', 'clip-path', 'clip-rule', 'color', 'color-interpolation', 'color-interpolation-filters', 'color-profile', 'color-rendering', 'cx', 'cy', 'd', 'dx', 'dy', 'diffuseconstant', 'direction', 'display', 'divisor', 'dur', 'edgemode', 'elevation', 'end', 'exponent', 'fill', 'fill-opacity', 'fill-rule', 'filter', 'filterunits', 'flood-color', 'flood-opacity', 'font-family', 'font-size', 'font-size-adjust', 'font-stretch', 'font-style', 'font-variant', 'font-weight', 'fx', 'fy', 'g1', 'g2', 'glyph-name', 'glyphref', 'gradientunits', 'gradienttransform', 'height', 'href', 'id', 'image-rendering', 'in', 'in2', 'intercept', 'k', 'k1', 'k2', 'k3', 'k4', 'kerning', 'keypoints', 'keysplines', 'keytimes', 'lang', 'lengthadjust', 'letter-spacing', 'kernelmatrix', 'kernelunitlength', 'lighting-color', 'local', 'marker-end', 'marker-mid', 'marker-start', 'markerheight', 'markerunits', 'markerwidth', 'maskcontentunits', 'maskunits', 'max', 'mask', 'mask-type', 'media', 'method', 'mode', 'min', 'name', 'numoctaves', 'offset', 'operator', 'opacity', 'order', 'orient', 'orientation', 'origin', 'overflow', 'paint-order', 'path', 'pathlength', 'patterncontentunits', 'patterntransform', 'patternunits', 'points', 'preservealpha', 'preserveaspectratio', 'primitiveunits', 'r', 'rx', 'ry', 'radius', 'refx', 'refy', 'repeatcount', 'repeatdur', 'restart', 'result', 'rotate', 'scale', 'seed', 'shape-rendering', 'slope', 'specularconstant', 'specularexponent', 'spreadmethod', 'startoffset', 'stddeviation', 'stitchtiles', 'stop-color', 'stop-opacity', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-opacity', 'stroke', 'stroke-width', 'style', 'surfacescale', 'systemlanguage', 'tabindex', 'tablevalues', 'targetx', 'targety', 'transform', 'transform-origin', 'text-anchor', 'text-decoration', 'text-rendering', 'textlength', 'type', 'u1', 'u2', 'unicode', 'values', 'viewbox', 'visibility', 'version', 'vert-adv-y', 'vert-origin-x', 'vert-origin-y', 'width', 'word-spacing', 'wrap', 'writing-mode', 'xchannelselector', 'ychannelselector', 'x', 'x1', 'x2', 'xmlns', 'y', 'y1', 'y2', 'z', 'zoomandpan']);
+    const mathMl = freeze(['accent', 'accentunder', 'align', 'bevelled', 'close', 'columnalign', 'columnlines', 'columnspacing', 'columnspan', 'denomalign', 'depth', 'dir', 'display', 'displaystyle', 'encoding', 'fence', 'frame', 'height', 'href', 'id', 'largeop', 'length', 'linethickness', 'lquote', 'lspace', 'mathbackground', 'mathcolor', 'mathsize', 'mathvariant', 'maxsize', 'minsize', 'movablelimits', 'notation', 'numalign', 'open', 'rowalign', 'rowlines', 'rowspacing', 'rowspan', 'rspace', 'rquote', 'scriptlevel', 'scriptminsize', 'scriptsizemultiplier', 'selection', 'separator', 'separators', 'stretchy', 'subscriptshift', 'supscriptshift', 'symmetric', 'voffset', 'width', 'xmlns']);
+    const xml = freeze(['xlink:href', 'xml:id', 'xlink:title', 'xml:space', 'xmlns:xlink']);
+    const MUSTACHE_EXPR = seal(/{{[\w\W]*|^[\w\W]*}}/g);
+    const ERB_EXPR = seal(/<%[\w\W]*|^[\w\W]*%>/g);
+    const TMPLIT_EXPR = seal(/\${[\w\W]*/g);
+    const DATA_ATTR = seal(/^data-[\-\w.\u00B7-\uFFFF]+$/); // eslint-disable-line no-useless-escape
+    const ARIA_ATTR = seal(/^aria-[\-\w]+$/); // eslint-disable-line no-useless-escape
+    const IS_ALLOWED_URI = seal(/^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i // eslint-disable-line no-useless-escape
+    );
+    const IS_SCRIPT_OR_DATA = seal(/^(?:\w+script|data):/i);
+    const ATTR_WHITESPACE = seal(/[\u0000-\u0020\u00A0\u1680\u180E\u2000-\u2029\u205F\u3000]/g // eslint-disable-line no-control-regex
+    );
+    const DOCTYPE_NAME = seal(/^html$/i);
+    const CUSTOM_ELEMENT = seal(/^[a-z][.\w]*(-[.\w]+)+$/i);
+    /* eslint-disable @typescript-eslint/indent */
+    // https://developer.mozilla.org/en-US/docs/Web/API/Node/nodeType
+    const NODE_TYPE = {
+        element: 1,
+        attribute: 2,
+        text: 3,
+        cdataSection: 4,
+        entityReference: 5,
+        // Deprecated
+        entityNode: 6,
+        // Deprecated
+        progressingInstruction: 7,
+        comment: 8,
+        document: 9,
+        documentType: 10,
+        documentFragment: 11,
+        notation: 12 // Deprecated
+    };
+    const getGlobal = function getGlobal() {
+        return typeof window === 'undefined' ? null : window;
+    };
+    /**
+     * Creates a no-op policy for internal use only.
+     * Don't export this function outside this module!
+     * @param trustedTypes The policy factory.
+     * @param purifyHostElement The Script element used to load DOMPurify (to determine policy name suffix).
+     * @return The policy created (or null, if Trusted Types
+     * are not supported or creating the policy failed).
+     */
+    const _createTrustedTypesPolicy = function _createTrustedTypesPolicy(trustedTypes, purifyHostElement) {
+        if (typeof trustedTypes !== 'object' || typeof trustedTypes.createPolicy !== 'function') {
+            return null;
+        }
+        // Allow the callers to control the unique policy name
+        // by adding a data-tt-policy-suffix to the script element with the DOMPurify.
+        // Policy creation with duplicate names throws in Trusted Types.
+        let suffix = null;
+        const ATTR_NAME = 'data-tt-policy-suffix';
+        if (purifyHostElement && purifyHostElement.hasAttribute(ATTR_NAME)) {
+            suffix = purifyHostElement.getAttribute(ATTR_NAME);
+        }
+        const policyName = 'dompurify' + (suffix ? '#' + suffix : '');
+        try {
+            return trustedTypes.createPolicy(policyName, {
+                createHTML(html) {
+                    return html;
+                },
+                createScriptURL(scriptUrl) {
+                    return scriptUrl;
+                }
+            });
+        }
+        catch (_) {
+            // Policy creation failed (most likely another DOMPurify script has
+            // already run). Skip creating the policy, as this will only cause errors
+            // if TT are enforced.
+            console.warn('TrustedTypes policy ' + policyName + ' could not be created.');
+            return null;
+        }
+    };
+    const _createHooksMap = function _createHooksMap() {
+        return {
+            afterSanitizeAttributes: [],
+            afterSanitizeElements: [],
+            afterSanitizeShadowDOM: [],
+            beforeSanitizeAttributes: [],
+            beforeSanitizeElements: [],
+            beforeSanitizeShadowDOM: [],
+            uponSanitizeAttribute: [],
+            uponSanitizeElement: [],
+            uponSanitizeShadowNode: []
+        };
+    };
+    function createDOMPurify() {
+        let window = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : getGlobal();
+        const DOMPurify = root => createDOMPurify(root);
+        DOMPurify.version = '3.4.7';
+        DOMPurify.removed = [];
+        if (!window || !window.document || window.document.nodeType !== NODE_TYPE.document || !window.Element) {
+            // Not running in a browser, provide a factory function
+            // so that you can pass your own Window
+            DOMPurify.isSupported = false;
+            return DOMPurify;
+        }
+        let document = window.document;
+        const originalDocument = document;
+        const currentScript = originalDocument.currentScript;
+        window.DocumentFragment;
+        const HTMLTemplateElement = window.HTMLTemplateElement, Node = window.Node, Element = window.Element, NodeFilter = window.NodeFilter, _window$NamedNodeMap = window.NamedNodeMap;
+        _window$NamedNodeMap === void 0 ? window.NamedNodeMap || window.MozNamedAttrMap : _window$NamedNodeMap;
+        window.HTMLFormElement;
+        const DOMParser = window.DOMParser, trustedTypes = window.trustedTypes;
+        const ElementPrototype = Element.prototype;
+        const cloneNode = lookupGetter(ElementPrototype, 'cloneNode');
+        const remove = lookupGetter(ElementPrototype, 'remove');
+        const getNextSibling = lookupGetter(ElementPrototype, 'nextSibling');
+        const getChildNodes = lookupGetter(ElementPrototype, 'childNodes');
+        const getParentNode = lookupGetter(ElementPrototype, 'parentNode');
+        const getShadowRoot = lookupGetter(ElementPrototype, 'shadowRoot');
+        const getAttributes = lookupGetter(ElementPrototype, 'attributes');
+        const getNodeType = Node && Node.prototype ? lookupGetter(Node.prototype, 'nodeType') : null;
+        const getNodeName = Node && Node.prototype ? lookupGetter(Node.prototype, 'nodeName') : null;
+        // As per issue #47, the web-components registry is inherited by a
+        // new document created via createHTMLDocument. As per the spec
+        // (http://w3c.github.io/webcomponents/spec/custom/#creating-and-passing-registries)
+        // a new empty registry is used when creating a template contents owner
+        // document, so we use that as our parent document to ensure nothing
+        // is inherited.
+        if (typeof HTMLTemplateElement === 'function') {
+            const template = document.createElement('template');
+            if (template.content && template.content.ownerDocument) {
+                document = template.content.ownerDocument;
+            }
+        }
+        let trustedTypesPolicy;
+        let emptyHTML = '';
+        const _document = document, implementation = _document.implementation, createNodeIterator = _document.createNodeIterator, createDocumentFragment = _document.createDocumentFragment, getElementsByTagName = _document.getElementsByTagName;
+        const importNode = originalDocument.importNode;
+        let hooks = _createHooksMap();
+        /**
+         * Expose whether this browser supports running the full DOMPurify.
+         */
+        DOMPurify.isSupported = typeof entries === 'function' && typeof getParentNode === 'function' && implementation && implementation.createHTMLDocument !== undefined;
+        const MUSTACHE_EXPR$1 = MUSTACHE_EXPR, ERB_EXPR$1 = ERB_EXPR, TMPLIT_EXPR$1 = TMPLIT_EXPR, DATA_ATTR$1 = DATA_ATTR, ARIA_ATTR$1 = ARIA_ATTR, IS_SCRIPT_OR_DATA$1 = IS_SCRIPT_OR_DATA, ATTR_WHITESPACE$1 = ATTR_WHITESPACE, CUSTOM_ELEMENT$1 = CUSTOM_ELEMENT;
+        let IS_ALLOWED_URI$1 = IS_ALLOWED_URI;
+        /**
+         * We consider the elements and attributes below to be safe. Ideally
+         * don't add any new ones but feel free to remove unwanted ones.
+         */
+        /* allowed element names */
+        let ALLOWED_TAGS = null;
+        const DEFAULT_ALLOWED_TAGS = addToSet({}, [...html$1, ...svg$1, ...svgFilters, ...mathMl$1, ...text]);
+        /* Allowed attribute names */
+        let ALLOWED_ATTR = null;
+        const DEFAULT_ALLOWED_ATTR = addToSet({}, [...html, ...svg, ...mathMl, ...xml]);
+        /*
+         * Configure how DOMPurify should handle custom elements and their attributes as well as customized built-in elements.
+         * @property {RegExp|Function|null} tagNameCheck one of [null, regexPattern, predicate]. Default: `null` (disallow any custom elements)
+         * @property {RegExp|Function|null} attributeNameCheck one of [null, regexPattern, predicate]. Default: `null` (disallow any attributes not on the allow list)
+         * @property {boolean} allowCustomizedBuiltInElements allow custom elements derived from built-ins if they pass CUSTOM_ELEMENT_HANDLING.tagNameCheck. Default: `false`.
+         */
+        let CUSTOM_ELEMENT_HANDLING = Object.seal(create(null, {
+            tagNameCheck: {
+                writable: true,
+                configurable: false,
+                enumerable: true,
+                value: null
+            },
+            attributeNameCheck: {
+                writable: true,
+                configurable: false,
+                enumerable: true,
+                value: null
+            },
+            allowCustomizedBuiltInElements: {
+                writable: true,
+                configurable: false,
+                enumerable: true,
+                value: false
+            }
+        }));
+        /* Explicitly forbidden tags (overrides ALLOWED_TAGS/ADD_TAGS) */
+        let FORBID_TAGS = null;
+        /* Explicitly forbidden attributes (overrides ALLOWED_ATTR/ADD_ATTR) */
+        let FORBID_ATTR = null;
+        /* Config object to store ADD_TAGS/ADD_ATTR functions (when used as functions) */
+        const EXTRA_ELEMENT_HANDLING = Object.seal(create(null, {
+            tagCheck: {
+                writable: true,
+                configurable: false,
+                enumerable: true,
+                value: null
+            },
+            attributeCheck: {
+                writable: true,
+                configurable: false,
+                enumerable: true,
+                value: null
+            }
+        }));
+        /* Decide if ARIA attributes are okay */
+        let ALLOW_ARIA_ATTR = true;
+        /* Decide if custom data attributes are okay */
+        let ALLOW_DATA_ATTR = true;
+        /* Decide if unknown protocols are okay */
+        let ALLOW_UNKNOWN_PROTOCOLS = false;
+        /* Decide if self-closing tags in attributes are allowed.
+         * Usually removed due to a mXSS issue in jQuery 3.0 */
+        let ALLOW_SELF_CLOSE_IN_ATTR = true;
+        /* Output should be safe for common template engines.
+         * This means, DOMPurify removes data attributes, mustaches and ERB
+         */
+        let SAFE_FOR_TEMPLATES = false;
+        /* Output should be safe even for XML used within HTML and alike.
+         * This means, DOMPurify removes comments when containing risky content.
+         */
+        let SAFE_FOR_XML = true;
+        /* Decide if document with <html>... should be returned */
+        let WHOLE_DOCUMENT = false;
+        /* Track whether config is already set on this instance of DOMPurify. */
+        let SET_CONFIG = false;
+        /* Decide if all elements (e.g. style, script) must be children of
+         * document.body. By default, browsers might move them to document.head */
+        let FORCE_BODY = false;
+        /* Decide if a DOM `HTMLBodyElement` should be returned, instead of a html
+         * string (or a TrustedHTML object if Trusted Types are supported).
+         * If `WHOLE_DOCUMENT` is enabled a `HTMLHtmlElement` will be returned instead
+         */
+        let RETURN_DOM = false;
+        /* Decide if a DOM `DocumentFragment` should be returned, instead of a html
+         * string  (or a TrustedHTML object if Trusted Types are supported) */
+        let RETURN_DOM_FRAGMENT = false;
+        /* Try to return a Trusted Type object instead of a string, return a string in
+         * case Trusted Types are not supported  */
+        let RETURN_TRUSTED_TYPE = false;
+        /* Output should be free from DOM clobbering attacks?
+         * This sanitizes markups named with colliding, clobberable built-in DOM APIs.
+         */
+        let SANITIZE_DOM = true;
+        /* Achieve full DOM Clobbering protection by isolating the namespace of named
+         * properties and JS variables, mitigating attacks that abuse the HTML/DOM spec rules.
+         *
+         * HTML/DOM spec rules that enable DOM Clobbering:
+         *   - Named Access on Window (§7.3.3)
+         *   - DOM Tree Accessors (§3.1.5)
+         *   - Form Element Parent-Child Relations (§4.10.3)
+         *   - Iframe srcdoc / Nested WindowProxies (§4.8.5)
+         *   - HTMLCollection (§4.2.10.2)
+         *
+         * Namespace isolation is implemented by prefixing `id` and `name` attributes
+         * with a constant string, i.e., `user-content-`
+         */
+        let SANITIZE_NAMED_PROPS = false;
+        const SANITIZE_NAMED_PROPS_PREFIX = 'user-content-';
+        /* Keep element content when removing element? */
+        let KEEP_CONTENT = true;
+        /* If a `Node` is passed to sanitize(), then performs sanitization in-place instead
+         * of importing it into a new Document and returning a sanitized copy */
+        let IN_PLACE = false;
+        /* Allow usage of profiles like html, svg and mathMl */
+        let USE_PROFILES = {};
+        /* Tags to ignore content of when KEEP_CONTENT is true */
+        let FORBID_CONTENTS = null;
+        const DEFAULT_FORBID_CONTENTS = addToSet({}, ['annotation-xml', 'audio', 'colgroup', 'desc', 'foreignobject', 'head', 'iframe', 'math', 'mi', 'mn', 'mo', 'ms', 'mtext', 'noembed', 'noframes', 'noscript', 'plaintext', 'script', 'style', 'svg', 'template', 'thead', 'title', 'video', 'xmp']);
+        /* Tags that are safe for data: URIs */
+        let DATA_URI_TAGS = null;
+        const DEFAULT_DATA_URI_TAGS = addToSet({}, ['audio', 'video', 'img', 'source', 'image', 'track']);
+        /* Attributes safe for values like "javascript:" */
+        let URI_SAFE_ATTRIBUTES = null;
+        const DEFAULT_URI_SAFE_ATTRIBUTES = addToSet({}, ['alt', 'class', 'for', 'id', 'label', 'name', 'pattern', 'placeholder', 'role', 'summary', 'title', 'value', 'style', 'xmlns']);
+        const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML';
+        const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+        const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+        /* Document namespace */
+        let NAMESPACE = HTML_NAMESPACE;
+        let IS_EMPTY_INPUT = false;
+        /* Allowed XHTML+XML namespaces */
+        let ALLOWED_NAMESPACES = null;
+        const DEFAULT_ALLOWED_NAMESPACES = addToSet({}, [MATHML_NAMESPACE, SVG_NAMESPACE, HTML_NAMESPACE], stringToString);
+        let MATHML_TEXT_INTEGRATION_POINTS = addToSet({}, ['mi', 'mo', 'mn', 'ms', 'mtext']);
+        let HTML_INTEGRATION_POINTS = addToSet({}, ['annotation-xml']);
+        // Certain elements are allowed in both SVG and HTML
+        // namespace. We need to specify them explicitly
+        // so that they don't get erroneously deleted from
+        // HTML namespace.
+        const COMMON_SVG_AND_HTML_ELEMENTS = addToSet({}, ['title', 'style', 'font', 'a', 'script']);
+        /* Parsing of strict XHTML documents */
+        let PARSER_MEDIA_TYPE = null;
+        const SUPPORTED_PARSER_MEDIA_TYPES = ['application/xhtml+xml', 'text/html'];
+        const DEFAULT_PARSER_MEDIA_TYPE = 'text/html';
+        let transformCaseFunc = null;
+        /* Keep a reference to config to pass to hooks */
+        let CONFIG = null;
+        /* Ideally, do not touch anything below this line */
+        /* ______________________________________________ */
+        const formElement = document.createElement('form');
+        const isRegexOrFunction = function isRegexOrFunction(testValue) {
+            return testValue instanceof RegExp || testValue instanceof Function;
+        };
+        /**
+         * _parseConfig
+         *
+         * @param cfg optional config literal
+         */
+        // eslint-disable-next-line complexity
+        const _parseConfig = function _parseConfig() {
+            let cfg = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+            if (CONFIG && CONFIG === cfg) {
+                return;
+            }
+            /* Shield configuration object from tampering */
+            if (!cfg || typeof cfg !== 'object') {
+                cfg = {};
+            }
+            /* Shield configuration object from prototype pollution */
+            cfg = clone(cfg);
+            PARSER_MEDIA_TYPE =
+                // eslint-disable-next-line unicorn/prefer-includes
+                SUPPORTED_PARSER_MEDIA_TYPES.indexOf(cfg.PARSER_MEDIA_TYPE) === -1 ? DEFAULT_PARSER_MEDIA_TYPE : cfg.PARSER_MEDIA_TYPE;
+            // HTML tags and attributes are not case-sensitive, converting to lowercase. Keeping XHTML as is.
+            transformCaseFunc = PARSER_MEDIA_TYPE === 'application/xhtml+xml' ? stringToString : stringToLowerCase;
+            /* Set configuration parameters */
+            ALLOWED_TAGS = objectHasOwnProperty(cfg, 'ALLOWED_TAGS') && arrayIsArray(cfg.ALLOWED_TAGS) ? addToSet({}, cfg.ALLOWED_TAGS, transformCaseFunc) : DEFAULT_ALLOWED_TAGS;
+            ALLOWED_ATTR = objectHasOwnProperty(cfg, 'ALLOWED_ATTR') && arrayIsArray(cfg.ALLOWED_ATTR) ? addToSet({}, cfg.ALLOWED_ATTR, transformCaseFunc) : DEFAULT_ALLOWED_ATTR;
+            ALLOWED_NAMESPACES = objectHasOwnProperty(cfg, 'ALLOWED_NAMESPACES') && arrayIsArray(cfg.ALLOWED_NAMESPACES) ? addToSet({}, cfg.ALLOWED_NAMESPACES, stringToString) : DEFAULT_ALLOWED_NAMESPACES;
+            URI_SAFE_ATTRIBUTES = objectHasOwnProperty(cfg, 'ADD_URI_SAFE_ATTR') && arrayIsArray(cfg.ADD_URI_SAFE_ATTR) ? addToSet(clone(DEFAULT_URI_SAFE_ATTRIBUTES), cfg.ADD_URI_SAFE_ATTR, transformCaseFunc) : DEFAULT_URI_SAFE_ATTRIBUTES;
+            DATA_URI_TAGS = objectHasOwnProperty(cfg, 'ADD_DATA_URI_TAGS') && arrayIsArray(cfg.ADD_DATA_URI_TAGS) ? addToSet(clone(DEFAULT_DATA_URI_TAGS), cfg.ADD_DATA_URI_TAGS, transformCaseFunc) : DEFAULT_DATA_URI_TAGS;
+            FORBID_CONTENTS = objectHasOwnProperty(cfg, 'FORBID_CONTENTS') && arrayIsArray(cfg.FORBID_CONTENTS) ? addToSet({}, cfg.FORBID_CONTENTS, transformCaseFunc) : DEFAULT_FORBID_CONTENTS;
+            FORBID_TAGS = objectHasOwnProperty(cfg, 'FORBID_TAGS') && arrayIsArray(cfg.FORBID_TAGS) ? addToSet({}, cfg.FORBID_TAGS, transformCaseFunc) : clone({});
+            FORBID_ATTR = objectHasOwnProperty(cfg, 'FORBID_ATTR') && arrayIsArray(cfg.FORBID_ATTR) ? addToSet({}, cfg.FORBID_ATTR, transformCaseFunc) : clone({});
+            USE_PROFILES = objectHasOwnProperty(cfg, 'USE_PROFILES') ? cfg.USE_PROFILES && typeof cfg.USE_PROFILES === 'object' ? clone(cfg.USE_PROFILES) : cfg.USE_PROFILES : false;
+            ALLOW_ARIA_ATTR = cfg.ALLOW_ARIA_ATTR !== false; // Default true
+            ALLOW_DATA_ATTR = cfg.ALLOW_DATA_ATTR !== false; // Default true
+            ALLOW_UNKNOWN_PROTOCOLS = cfg.ALLOW_UNKNOWN_PROTOCOLS || false; // Default false
+            ALLOW_SELF_CLOSE_IN_ATTR = cfg.ALLOW_SELF_CLOSE_IN_ATTR !== false; // Default true
+            SAFE_FOR_TEMPLATES = cfg.SAFE_FOR_TEMPLATES || false; // Default false
+            SAFE_FOR_XML = cfg.SAFE_FOR_XML !== false; // Default true
+            WHOLE_DOCUMENT = cfg.WHOLE_DOCUMENT || false; // Default false
+            RETURN_DOM = cfg.RETURN_DOM || false; // Default false
+            RETURN_DOM_FRAGMENT = cfg.RETURN_DOM_FRAGMENT || false; // Default false
+            RETURN_TRUSTED_TYPE = cfg.RETURN_TRUSTED_TYPE || false; // Default false
+            FORCE_BODY = cfg.FORCE_BODY || false; // Default false
+            SANITIZE_DOM = cfg.SANITIZE_DOM !== false; // Default true
+            SANITIZE_NAMED_PROPS = cfg.SANITIZE_NAMED_PROPS || false; // Default false
+            KEEP_CONTENT = cfg.KEEP_CONTENT !== false; // Default true
+            IN_PLACE = cfg.IN_PLACE || false; // Default false
+            IS_ALLOWED_URI$1 = isRegex(cfg.ALLOWED_URI_REGEXP) ? cfg.ALLOWED_URI_REGEXP : IS_ALLOWED_URI; // Default regexp
+            NAMESPACE = typeof cfg.NAMESPACE === 'string' ? cfg.NAMESPACE : HTML_NAMESPACE; // Default HTML namespace
+            MATHML_TEXT_INTEGRATION_POINTS = objectHasOwnProperty(cfg, 'MATHML_TEXT_INTEGRATION_POINTS') && cfg.MATHML_TEXT_INTEGRATION_POINTS && typeof cfg.MATHML_TEXT_INTEGRATION_POINTS === 'object' ? clone(cfg.MATHML_TEXT_INTEGRATION_POINTS) : addToSet({}, ['mi', 'mo', 'mn', 'ms', 'mtext']); // Default built-in map
+            HTML_INTEGRATION_POINTS = objectHasOwnProperty(cfg, 'HTML_INTEGRATION_POINTS') && cfg.HTML_INTEGRATION_POINTS && typeof cfg.HTML_INTEGRATION_POINTS === 'object' ? clone(cfg.HTML_INTEGRATION_POINTS) : addToSet({}, ['annotation-xml']); // Default built-in map
+            const customElementHandling = objectHasOwnProperty(cfg, 'CUSTOM_ELEMENT_HANDLING') && cfg.CUSTOM_ELEMENT_HANDLING && typeof cfg.CUSTOM_ELEMENT_HANDLING === 'object' ? clone(cfg.CUSTOM_ELEMENT_HANDLING) : create(null);
+            CUSTOM_ELEMENT_HANDLING = create(null);
+            if (objectHasOwnProperty(customElementHandling, 'tagNameCheck') && isRegexOrFunction(customElementHandling.tagNameCheck)) {
+                CUSTOM_ELEMENT_HANDLING.tagNameCheck = customElementHandling.tagNameCheck; // Default undefined
+            }
+            if (objectHasOwnProperty(customElementHandling, 'attributeNameCheck') && isRegexOrFunction(customElementHandling.attributeNameCheck)) {
+                CUSTOM_ELEMENT_HANDLING.attributeNameCheck = customElementHandling.attributeNameCheck; // Default undefined
+            }
+            if (objectHasOwnProperty(customElementHandling, 'allowCustomizedBuiltInElements') && typeof customElementHandling.allowCustomizedBuiltInElements === 'boolean') {
+                CUSTOM_ELEMENT_HANDLING.allowCustomizedBuiltInElements = customElementHandling.allowCustomizedBuiltInElements; // Default undefined
+            }
+            if (SAFE_FOR_TEMPLATES) {
+                ALLOW_DATA_ATTR = false;
+            }
+            if (RETURN_DOM_FRAGMENT) {
+                RETURN_DOM = true;
+            }
+            /* Parse profile info */
+            if (USE_PROFILES) {
+                ALLOWED_TAGS = addToSet({}, text);
+                ALLOWED_ATTR = create(null);
+                if (USE_PROFILES.html === true) {
+                    addToSet(ALLOWED_TAGS, html$1);
+                    addToSet(ALLOWED_ATTR, html);
+                }
+                if (USE_PROFILES.svg === true) {
+                    addToSet(ALLOWED_TAGS, svg$1);
+                    addToSet(ALLOWED_ATTR, svg);
+                    addToSet(ALLOWED_ATTR, xml);
+                }
+                if (USE_PROFILES.svgFilters === true) {
+                    addToSet(ALLOWED_TAGS, svgFilters);
+                    addToSet(ALLOWED_ATTR, svg);
+                    addToSet(ALLOWED_ATTR, xml);
+                }
+                if (USE_PROFILES.mathMl === true) {
+                    addToSet(ALLOWED_TAGS, mathMl$1);
+                    addToSet(ALLOWED_ATTR, mathMl);
+                    addToSet(ALLOWED_ATTR, xml);
+                }
+            }
+            /* Always reset function-based ADD_TAGS / ADD_ATTR checks to prevent
+             * leaking across calls when switching from function to array config */
+            EXTRA_ELEMENT_HANDLING.tagCheck = null;
+            EXTRA_ELEMENT_HANDLING.attributeCheck = null;
+            /* Merge configuration parameters */
+            if (objectHasOwnProperty(cfg, 'ADD_TAGS')) {
+                if (typeof cfg.ADD_TAGS === 'function') {
+                    EXTRA_ELEMENT_HANDLING.tagCheck = cfg.ADD_TAGS;
+                }
+                else if (arrayIsArray(cfg.ADD_TAGS)) {
+                    if (ALLOWED_TAGS === DEFAULT_ALLOWED_TAGS) {
+                        ALLOWED_TAGS = clone(ALLOWED_TAGS);
+                    }
+                    addToSet(ALLOWED_TAGS, cfg.ADD_TAGS, transformCaseFunc);
+                }
+            }
+            if (objectHasOwnProperty(cfg, 'ADD_ATTR')) {
+                if (typeof cfg.ADD_ATTR === 'function') {
+                    EXTRA_ELEMENT_HANDLING.attributeCheck = cfg.ADD_ATTR;
+                }
+                else if (arrayIsArray(cfg.ADD_ATTR)) {
+                    if (ALLOWED_ATTR === DEFAULT_ALLOWED_ATTR) {
+                        ALLOWED_ATTR = clone(ALLOWED_ATTR);
+                    }
+                    addToSet(ALLOWED_ATTR, cfg.ADD_ATTR, transformCaseFunc);
+                }
+            }
+            if (objectHasOwnProperty(cfg, 'ADD_URI_SAFE_ATTR') && arrayIsArray(cfg.ADD_URI_SAFE_ATTR)) {
+                addToSet(URI_SAFE_ATTRIBUTES, cfg.ADD_URI_SAFE_ATTR, transformCaseFunc);
+            }
+            if (objectHasOwnProperty(cfg, 'FORBID_CONTENTS') && arrayIsArray(cfg.FORBID_CONTENTS)) {
+                if (FORBID_CONTENTS === DEFAULT_FORBID_CONTENTS) {
+                    FORBID_CONTENTS = clone(FORBID_CONTENTS);
+                }
+                addToSet(FORBID_CONTENTS, cfg.FORBID_CONTENTS, transformCaseFunc);
+            }
+            if (objectHasOwnProperty(cfg, 'ADD_FORBID_CONTENTS') && arrayIsArray(cfg.ADD_FORBID_CONTENTS)) {
+                if (FORBID_CONTENTS === DEFAULT_FORBID_CONTENTS) {
+                    FORBID_CONTENTS = clone(FORBID_CONTENTS);
+                }
+                addToSet(FORBID_CONTENTS, cfg.ADD_FORBID_CONTENTS, transformCaseFunc);
+            }
+            /* Add #text in case KEEP_CONTENT is set to true */
+            if (KEEP_CONTENT) {
+                ALLOWED_TAGS['#text'] = true;
+            }
+            /* Add html, head and body to ALLOWED_TAGS in case WHOLE_DOCUMENT is true */
+            if (WHOLE_DOCUMENT) {
+                addToSet(ALLOWED_TAGS, ['html', 'head', 'body']);
+            }
+            /* Add tbody to ALLOWED_TAGS in case tables are permitted, see #286, #365 */
+            if (ALLOWED_TAGS.table) {
+                addToSet(ALLOWED_TAGS, ['tbody']);
+                delete FORBID_TAGS.tbody;
+            }
+            if (cfg.TRUSTED_TYPES_POLICY) {
+                if (typeof cfg.TRUSTED_TYPES_POLICY.createHTML !== 'function') {
+                    throw typeErrorCreate('TRUSTED_TYPES_POLICY configuration option must provide a "createHTML" hook.');
+                }
+                if (typeof cfg.TRUSTED_TYPES_POLICY.createScriptURL !== 'function') {
+                    throw typeErrorCreate('TRUSTED_TYPES_POLICY configuration option must provide a "createScriptURL" hook.');
+                }
+                // Overwrite existing TrustedTypes policy.
+                trustedTypesPolicy = cfg.TRUSTED_TYPES_POLICY;
+                // Sign local variables required by `sanitize`.
+                emptyHTML = trustedTypesPolicy.createHTML('');
+            }
+            else {
+                // Uninitialized policy, attempt to initialize the internal dompurify policy.
+                if (trustedTypesPolicy === undefined) {
+                    trustedTypesPolicy = _createTrustedTypesPolicy(trustedTypes, currentScript);
+                }
+                // If creating the internal policy succeeded sign internal variables.
+                if (trustedTypesPolicy !== null && typeof emptyHTML === 'string') {
+                    emptyHTML = trustedTypesPolicy.createHTML('');
+                }
+            }
+            /*
+             * Mirror the clone-before-mutate pattern already applied above for
+             * cfg.ADD_TAGS / cfg.ADD_ATTR: if any uponSanitize* hook is
+             * registered AND the set still points at the default constant,
+             * clone it. The hook then mutates the clone (in-call widening
+             * still works exactly as documented) and the next default-cfg
+             * call rebinds to the untouched original via the reassignment at
+             * the top of this function.
+             */
+            if ((hooks.uponSanitizeElement.length > 0 || hooks.uponSanitizeAttribute.length > 0) && ALLOWED_TAGS === DEFAULT_ALLOWED_TAGS) {
+                ALLOWED_TAGS = clone(ALLOWED_TAGS);
+            }
+            if (hooks.uponSanitizeAttribute.length > 0 && ALLOWED_ATTR === DEFAULT_ALLOWED_ATTR) {
+                ALLOWED_ATTR = clone(ALLOWED_ATTR);
+            }
+            // Prevent further manipulation of configuration.
+            // Not available in IE8, Safari 5, etc.
+            if (freeze) {
+                freeze(cfg);
+            }
+            CONFIG = cfg;
+        };
+        /* Keep track of all possible SVG and MathML tags
+         * so that we can perform the namespace checks
+         * correctly. */
+        const ALL_SVG_TAGS = addToSet({}, [...svg$1, ...svgFilters, ...svgDisallowed]);
+        const ALL_MATHML_TAGS = addToSet({}, [...mathMl$1, ...mathMlDisallowed]);
+        /**
+         * @param element a DOM element whose namespace is being checked
+         * @returns Return false if the element has a
+         *  namespace that a spec-compliant parser would never
+         *  return. Return true otherwise.
+         */
+        const _checkValidNamespace = function _checkValidNamespace(element) {
+            let parent = getParentNode(element);
+            // In JSDOM, if we're inside shadow DOM, then parentNode
+            // can be null. We just simulate parent in this case.
+            if (!parent || !parent.tagName) {
+                parent = {
+                    namespaceURI: NAMESPACE,
+                    tagName: 'template'
+                };
+            }
+            const tagName = stringToLowerCase(element.tagName);
+            const parentTagName = stringToLowerCase(parent.tagName);
+            if (!ALLOWED_NAMESPACES[element.namespaceURI]) {
+                return false;
+            }
+            if (element.namespaceURI === SVG_NAMESPACE) {
+                // The only way to switch from HTML namespace to SVG
+                // is via <svg>. If it happens via any other tag, then
+                // it should be killed.
+                if (parent.namespaceURI === HTML_NAMESPACE) {
+                    return tagName === 'svg';
+                }
+                // The only way to switch from MathML to SVG is via`
+                // svg if parent is either <annotation-xml> or MathML
+                // text integration points.
+                if (parent.namespaceURI === MATHML_NAMESPACE) {
+                    return tagName === 'svg' && (parentTagName === 'annotation-xml' || MATHML_TEXT_INTEGRATION_POINTS[parentTagName]);
+                }
+                // We only allow elements that are defined in SVG
+                // spec. All others are disallowed in SVG namespace.
+                return Boolean(ALL_SVG_TAGS[tagName]);
+            }
+            if (element.namespaceURI === MATHML_NAMESPACE) {
+                // The only way to switch from HTML namespace to MathML
+                // is via <math>. If it happens via any other tag, then
+                // it should be killed.
+                if (parent.namespaceURI === HTML_NAMESPACE) {
+                    return tagName === 'math';
+                }
+                // The only way to switch from SVG to MathML is via
+                // <math> and HTML integration points
+                if (parent.namespaceURI === SVG_NAMESPACE) {
+                    return tagName === 'math' && HTML_INTEGRATION_POINTS[parentTagName];
+                }
+                // We only allow elements that are defined in MathML
+                // spec. All others are disallowed in MathML namespace.
+                return Boolean(ALL_MATHML_TAGS[tagName]);
+            }
+            if (element.namespaceURI === HTML_NAMESPACE) {
+                // The only way to switch from SVG to HTML is via
+                // HTML integration points, and from MathML to HTML
+                // is via MathML text integration points
+                if (parent.namespaceURI === SVG_NAMESPACE && !HTML_INTEGRATION_POINTS[parentTagName]) {
+                    return false;
+                }
+                if (parent.namespaceURI === MATHML_NAMESPACE && !MATHML_TEXT_INTEGRATION_POINTS[parentTagName]) {
+                    return false;
+                }
+                // We disallow tags that are specific for MathML
+                // or SVG and should never appear in HTML namespace
+                return !ALL_MATHML_TAGS[tagName] && (COMMON_SVG_AND_HTML_ELEMENTS[tagName] || !ALL_SVG_TAGS[tagName]);
+            }
+            // For XHTML and XML documents that support custom namespaces
+            if (PARSER_MEDIA_TYPE === 'application/xhtml+xml' && ALLOWED_NAMESPACES[element.namespaceURI]) {
+                return true;
+            }
+            // The code should never reach this place (this means
+            // that the element somehow got namespace that is not
+            // HTML, SVG, MathML or allowed via ALLOWED_NAMESPACES).
+            // Return false just in case.
+            return false;
+        };
+        /**
+         * _forceRemove
+         *
+         * @param node a DOM node
+         */
+        const _forceRemove = function _forceRemove(node) {
+            arrayPush(DOMPurify.removed, {
+                element: node
+            });
+            try {
+                // eslint-disable-next-line unicorn/prefer-dom-node-remove
+                getParentNode(node).removeChild(node);
+            }
+            catch (_) {
+                remove(node);
+            }
+        };
+        /**
+         * _removeAttribute
+         *
+         * @param name an Attribute name
+         * @param element a DOM node
+         */
+        const _removeAttribute = function _removeAttribute(name, element) {
+            try {
+                arrayPush(DOMPurify.removed, {
+                    attribute: element.getAttributeNode(name),
+                    from: element
+                });
+            }
+            catch (_) {
+                arrayPush(DOMPurify.removed, {
+                    attribute: null,
+                    from: element
+                });
+            }
+            element.removeAttribute(name);
+            // We void attribute values for unremovable "is" attributes
+            if (name === 'is') {
+                if (RETURN_DOM || RETURN_DOM_FRAGMENT) {
+                    try {
+                        _forceRemove(element);
+                    }
+                    catch (_) { }
+                }
+                else {
+                    try {
+                        element.setAttribute(name, '');
+                    }
+                    catch (_) { }
+                }
+            }
+        };
+        /**
+         * _initDocument
+         *
+         * @param dirty - a string of dirty markup
+         * @return a DOM, filled with the dirty markup
+         */
+        const _initDocument = function _initDocument(dirty) {
+            /* Create a HTML document */
+            let doc = null;
+            let leadingWhitespace = null;
+            if (FORCE_BODY) {
+                dirty = '<remove></remove>' + dirty;
+            }
+            else {
+                /* If FORCE_BODY isn't used, leading whitespace needs to be preserved manually */
+                const matches = stringMatch(dirty, /^[\r\n\t ]+/);
+                leadingWhitespace = matches && matches[0];
+            }
+            if (PARSER_MEDIA_TYPE === 'application/xhtml+xml' && NAMESPACE === HTML_NAMESPACE) {
+                // Root of XHTML doc must contain xmlns declaration (see https://www.w3.org/TR/xhtml1/normative.html#strict)
+                dirty = '<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body>' + dirty + '</body></html>';
+            }
+            const dirtyPayload = trustedTypesPolicy ? trustedTypesPolicy.createHTML(dirty) : dirty;
+            /*
+             * Use the DOMParser API by default, fallback later if needs be
+             * DOMParser not work for svg when has multiple root element.
+             */
+            if (NAMESPACE === HTML_NAMESPACE) {
+                try {
+                    doc = new DOMParser().parseFromString(dirtyPayload, PARSER_MEDIA_TYPE);
+                }
+                catch (_) { }
+            }
+            /* Use createHTMLDocument in case DOMParser is not available */
+            if (!doc || !doc.documentElement) {
+                doc = implementation.createDocument(NAMESPACE, 'template', null);
+                try {
+                    doc.documentElement.innerHTML = IS_EMPTY_INPUT ? emptyHTML : dirtyPayload;
+                }
+                catch (_) {
+                    // Syntax error if dirtyPayload is invalid xml
+                }
+            }
+            const body = doc.body || doc.documentElement;
+            if (dirty && leadingWhitespace) {
+                body.insertBefore(document.createTextNode(leadingWhitespace), body.childNodes[0] || null);
+            }
+            /* Work on whole document or just its body */
+            if (NAMESPACE === HTML_NAMESPACE) {
+                return getElementsByTagName.call(doc, WHOLE_DOCUMENT ? 'html' : 'body')[0];
+            }
+            return WHOLE_DOCUMENT ? doc.documentElement : body;
+        };
+        /**
+         * Creates a NodeIterator object that you can use to traverse filtered lists of nodes or elements in a document.
+         *
+         * @param root The root element or node to start traversing on.
+         * @return The created NodeIterator
+         */
+        const _createNodeIterator = function _createNodeIterator(root) {
+            return createNodeIterator.call(root.ownerDocument || root, root, 
+            // eslint-disable-next-line no-bitwise
+            NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_PROCESSING_INSTRUCTION | NodeFilter.SHOW_CDATA_SECTION, null);
+        };
+        /**
+         * Strip template-engine expressions ({{...}}, ${...}, <%...%>) from the
+         * character data of an element subtree. Used as the final safety net for
+         * SAFE_FOR_TEMPLATES on every DOM-returning code path so that expressions
+         * which only form after text-node normalization (e.g. fragments split across
+         * stripped elements) cannot survive into a template-evaluating framework.
+         *
+         * Walks text/comment/CDATA/processing-instruction nodes and mutates `.data`
+         * in place rather than round-tripping through innerHTML. This preserves
+         * descendant node references (important for IN_PLACE callers), avoids a
+         * serialize/reparse cycle, and reads literal character data — which means
+         * `<%...%>` in text content matches the ERB regex against its real bytes
+         * instead of the HTML-entity-escaped form innerHTML would produce.
+         *
+         * Attribute values are not visited here; SAFE_FOR_TEMPLATES handling for
+         * attributes is performed during the per-node `_sanitizeAttributes` pass.
+         *
+         * @param node The root element whose character data should be scrubbed.
+         */
+        const _scrubTemplateExpressions = function _scrubTemplateExpressions(node) {
+            node.normalize();
+            const walker = createNodeIterator.call(node.ownerDocument || node, node, 
+            // eslint-disable-next-line no-bitwise
+            NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT | NodeFilter.SHOW_CDATA_SECTION | NodeFilter.SHOW_PROCESSING_INSTRUCTION, null);
+            let currentNode = walker.nextNode();
+            while (currentNode) {
+                let data = currentNode.data;
+                arrayForEach([MUSTACHE_EXPR$1, ERB_EXPR$1, TMPLIT_EXPR$1], expr => {
+                    data = stringReplace(data, expr, ' ');
+                });
+                currentNode.data = data;
+                currentNode = walker.nextNode();
+            }
+        };
+        /**
+         * _isClobbered
+         *
+         * Detect DOM-clobbering on HTMLFormElement nodes. Form is the only HTML
+         * interface with [LegacyOverrideBuiltIns]; a descendant element with a
+         * `name` attribute matching a prototype property shadows that property
+         * on direct reads. We use this check at the IN_PLACE entry-point and
+         * during attribute sanitization to refuse clobbered forms.
+         *
+         * @param element element to check for clobbering attacks
+         * @return true if clobbered, false if safe
+         */
+        const _isClobbered = function _isClobbered(element) {
+            // Realm-independent tag-name probe. If we can't determine the tag
+            // name at all, we can't reason about clobbering — return false
+            // (the caller's other defences still apply).
+            const realTagName = getNodeName ? getNodeName(element) : null;
+            if (typeof realTagName !== 'string') {
+                return false;
+            }
+            if (transformCaseFunc(realTagName) !== 'form') {
+                return false;
+            }
+            return typeof element.nodeName !== 'string' || typeof element.textContent !== 'string' || typeof element.removeChild !== 'function' ||
+                // Realm-safe NamedNodeMap detection: equality against the cached
+                // prototype getter. Clobbered .attributes (e.g. <input name="attributes">)
+                // makes the direct read diverge from the cached read; a clean form
+                // (same-realm OR foreign-realm) has both reads pointing at the same
+                // canonical NamedNodeMap.
+                element.attributes !== getAttributes(element) || typeof element.removeAttribute !== 'function' || typeof element.setAttribute !== 'function' || typeof element.namespaceURI !== 'string' || typeof element.insertBefore !== 'function' || typeof element.hasChildNodes !== 'function' ||
+                // NodeType clobbering probe. Cached Node.prototype.nodeType getter
+                // returns the integer 1 for any Element regardless of realm; direct
+                // read on a clobbered form (e.g. <input name="nodeType">) returns
+                // the named child element. Cheap addition — nodeType is read from
+                // an internal slot, no serialization cost — and removes a residual
+                // clobbering surface used by several mXSS / PI / comment branches
+                // in _sanitizeElements that compare currentNode.nodeType directly.
+                element.nodeType !== getNodeType(element) ||
+                // HTMLFormElement has [LegacyOverrideBuiltIns]: a descendant named
+                // "childNodes" shadows the prototype getter. Direct reads of
+                // form.childNodes from a clobbered form return the named child
+                // instead of the real NodeList, so any walk that reads it directly
+                // skips the form's real children. Compare the direct read to the
+                // cached Node.prototype getter — when the form's named-property
+                // getter intercepts the read, the two values differ and we flag
+                // the form. This catches every clobbering child type (input,
+                // select, etc.) regardless of whether the named child happens to
+                // carry a numeric .length, which a typeof-based probe would miss
+                // (e.g. HTMLSelectElement.length is a defined unsigned-long).
+                element.childNodes !== getChildNodes(element);
+        };
+        /**
+         * Checks whether the given value is a DocumentFragment from any realm.
+         *
+         * The realm-independent replacement reads `nodeType` through the cached
+         * Node.prototype getter and compares to the DOCUMENT_FRAGMENT_NODE
+         * constant (11). nodeType is a numeric value resolved from the node's
+         * internal slot, identical across realms for the same kind of node.
+         *
+         * @param value object to check
+         * @return true if value is a DocumentFragment-shaped node from any realm
+         */
+        const _isDocumentFragment = function _isDocumentFragment(value) {
+            if (!getNodeType || typeof value !== 'object' || value === null) {
+                return false;
+            }
+            try {
+                return getNodeType(value) === NODE_TYPE.documentFragment;
+            }
+            catch (_) {
+                return false;
+            }
+        };
+        /**
+         * Checks whether the given object is a DOM node, including nodes that
+         * originate from a different window/realm (e.g. an iframe's
+         * contentDocument). The previous `value instanceof Node` check was
+         * realm-bound: nodes from a different window failed it, causing
+         * sanitize() to silently stringify them and reset IN_PLACE to false,
+         * returning the original node unsanitized. See GHSA-4w3q-35jp-p934.
+         *
+         * @param value object to check whether it's a DOM node
+         * @return true if value is a DOM node from any realm
+         */
+        const _isNode = function _isNode(value) {
+            if (!getNodeType || typeof value !== 'object' || value === null) {
+                return false;
+            }
+            try {
+                return typeof getNodeType(value) === 'number';
+            }
+            catch (_) {
+                return false;
+            }
+        };
+        function _executeHooks(hooks, currentNode, data) {
+            arrayForEach(hooks, hook => {
+                hook.call(DOMPurify, currentNode, data, CONFIG);
+            });
+        }
+        /**
+         * _sanitizeElements
+         *
+         * @protect nodeName
+         * @protect textContent
+         * @protect removeChild
+         * @param currentNode to check for permission to exist
+         * @return true if node was killed, false if left alive
+         */
+        const _sanitizeElements = function _sanitizeElements(currentNode) {
+            let content = null;
+            /* Execute a hook if present */
+            _executeHooks(hooks.beforeSanitizeElements, currentNode, null);
+            /* Check if element is clobbered or can clobber */
+            if (_isClobbered(currentNode)) {
+                _forceRemove(currentNode);
+                return true;
+            }
+            /* Now let's check the element's type and name */
+            const tagName = transformCaseFunc(currentNode.nodeName);
+            /* Execute a hook if present */
+            _executeHooks(hooks.uponSanitizeElement, currentNode, {
+                tagName,
+                allowedTags: ALLOWED_TAGS
+            });
+            /* Detect mXSS attempts abusing namespace confusion */
+            if (SAFE_FOR_XML && currentNode.hasChildNodes() && !_isNode(currentNode.firstElementChild) && regExpTest(/<[/\w!]/g, currentNode.innerHTML) && regExpTest(/<[/\w!]/g, currentNode.textContent)) {
+                _forceRemove(currentNode);
+                return true;
+            }
+            /* Remove risky CSS construction leading to mXSS */
+            if (SAFE_FOR_XML && currentNode.namespaceURI === HTML_NAMESPACE && tagName === 'style' && _isNode(currentNode.firstElementChild)) {
+                _forceRemove(currentNode);
+                return true;
+            }
+            /* Remove any occurrence of processing instructions */
+            if (currentNode.nodeType === NODE_TYPE.progressingInstruction) {
+                _forceRemove(currentNode);
+                return true;
+            }
+            /* Remove any kind of possibly harmful comments */
+            if (SAFE_FOR_XML && currentNode.nodeType === NODE_TYPE.comment && regExpTest(/<[/\w]/g, currentNode.data)) {
+                _forceRemove(currentNode);
+                return true;
+            }
+            /* Remove element if anything forbids its presence */
+            if (FORBID_TAGS[tagName] || !(EXTRA_ELEMENT_HANDLING.tagCheck instanceof Function && EXTRA_ELEMENT_HANDLING.tagCheck(tagName)) && !ALLOWED_TAGS[tagName]) {
+                /* Check if we have a custom element to handle */
+                if (!FORBID_TAGS[tagName] && _isBasicCustomElement(tagName)) {
+                    if (CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof RegExp && regExpTest(CUSTOM_ELEMENT_HANDLING.tagNameCheck, tagName)) {
+                        return false;
+                    }
+                    if (CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof Function && CUSTOM_ELEMENT_HANDLING.tagNameCheck(tagName)) {
+                        return false;
+                    }
+                }
+                /* Keep content except for bad-listed elements.
+                   Use the cached prototype getters exclusively — the previous code
+                   had `|| currentNode.parentNode` / `|| currentNode.childNodes`
+                   fallbacks, but the cached getters always return the canonical
+                   value (or null for a real parent-less node), so the fallback
+                   path was dead in safe cases and a clobbering surface in unsafe
+                   ones. Falsy cached results stay falsy; the `if (childNodes &&
+                   parentNode)` check already gates correctly. */
+                if (KEEP_CONTENT && !FORBID_CONTENTS[tagName]) {
+                    const parentNode = getParentNode(currentNode);
+                    const childNodes = getChildNodes(currentNode);
+                    if (childNodes && parentNode) {
+                        const childCount = childNodes.length;
+                        for (let i = childCount - 1; i >= 0; --i) {
+                            const childClone = cloneNode(childNodes[i], true);
+                            parentNode.insertBefore(childClone, getNextSibling(currentNode));
+                        }
+                    }
+                }
+                _forceRemove(currentNode);
+                return true;
+            }
+            /* Check whether element has a valid namespace.
+               Realm-safe check (GHSA-hpcv-96wg-7vj8): use the cached Node.prototype
+               nodeType getter rather than `instanceof Element`, which is realm-
+               bound and short-circuits to false for any node minted in a different
+               realm — letting a foreign-realm element with a forbidden namespace
+               slip past the namespace check entirely. */
+            const nt = getNodeType ? getNodeType(currentNode) : currentNode.nodeType;
+            if (nt === NODE_TYPE.element && !_checkValidNamespace(currentNode)) {
+                _forceRemove(currentNode);
+                return true;
+            }
+            /* Make sure that older browsers don't get fallback-tag mXSS */
+            if ((tagName === 'noscript' || tagName === 'noembed' || tagName === 'noframes') && regExpTest(/<\/no(script|embed|frames)/i, currentNode.innerHTML)) {
+                _forceRemove(currentNode);
+                return true;
+            }
+            /* Sanitize element content to be template-safe */
+            if (SAFE_FOR_TEMPLATES && currentNode.nodeType === NODE_TYPE.text) {
+                /* Get the element's text content */
+                content = currentNode.textContent;
+                arrayForEach([MUSTACHE_EXPR$1, ERB_EXPR$1, TMPLIT_EXPR$1], expr => {
+                    content = stringReplace(content, expr, ' ');
+                });
+                if (currentNode.textContent !== content) {
+                    arrayPush(DOMPurify.removed, {
+                        element: currentNode.cloneNode()
+                    });
+                    currentNode.textContent = content;
+                }
+            }
+            /* Execute a hook if present */
+            _executeHooks(hooks.afterSanitizeElements, currentNode, null);
+            return false;
+        };
+        /**
+         * _isValidAttribute
+         *
+         * @param lcTag Lowercase tag name of containing element.
+         * @param lcName Lowercase attribute name.
+         * @param value Attribute value.
+         * @return Returns true if `value` is valid, otherwise false.
+         */
+        // eslint-disable-next-line complexity
+        const _isValidAttribute = function _isValidAttribute(lcTag, lcName, value) {
+            /* FORBID_ATTR must always win, even if ADD_ATTR predicate would allow it */
+            if (FORBID_ATTR[lcName]) {
+                return false;
+            }
+            /* Make sure attribute cannot clobber */
+            if (SANITIZE_DOM && (lcName === 'id' || lcName === 'name') && (value in document || value in formElement)) {
+                return false;
+            }
+            const nameIsPermitted = ALLOWED_ATTR[lcName] || EXTRA_ELEMENT_HANDLING.attributeCheck instanceof Function && EXTRA_ELEMENT_HANDLING.attributeCheck(lcName, lcTag);
+            /* Allow valid data-* attributes: At least one character after "-"
+                (https://html.spec.whatwg.org/multipage/dom.html#embedding-custom-non-visible-data-with-the-data-*-attributes)
+                XML-compatible (https://html.spec.whatwg.org/multipage/infrastructure.html#xml-compatible and http://www.w3.org/TR/xml/#d0e804)
+                We don't need to check the value; it's always URI safe. */
+            if (ALLOW_DATA_ATTR && !FORBID_ATTR[lcName] && regExpTest(DATA_ATTR$1, lcName))
+                ;
+            else if (ALLOW_ARIA_ATTR && regExpTest(ARIA_ATTR$1, lcName))
+                ;
+            else if (!nameIsPermitted || FORBID_ATTR[lcName]) {
+                if (
+                // First condition does a very basic check if a) it's basically a valid custom element tagname AND
+                // b) if the tagName passes whatever the user has configured for CUSTOM_ELEMENT_HANDLING.tagNameCheck
+                // and c) if the attribute name passes whatever the user has configured for CUSTOM_ELEMENT_HANDLING.attributeNameCheck
+                _isBasicCustomElement(lcTag) && (CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof RegExp && regExpTest(CUSTOM_ELEMENT_HANDLING.tagNameCheck, lcTag) || CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof Function && CUSTOM_ELEMENT_HANDLING.tagNameCheck(lcTag)) && (CUSTOM_ELEMENT_HANDLING.attributeNameCheck instanceof RegExp && regExpTest(CUSTOM_ELEMENT_HANDLING.attributeNameCheck, lcName) || CUSTOM_ELEMENT_HANDLING.attributeNameCheck instanceof Function && CUSTOM_ELEMENT_HANDLING.attributeNameCheck(lcName, lcTag)) ||
+                    // Alternative, second condition checks if it's an `is`-attribute, AND
+                    // the value passes whatever the user has configured for CUSTOM_ELEMENT_HANDLING.tagNameCheck
+                    lcName === 'is' && CUSTOM_ELEMENT_HANDLING.allowCustomizedBuiltInElements && (CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof RegExp && regExpTest(CUSTOM_ELEMENT_HANDLING.tagNameCheck, value) || CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof Function && CUSTOM_ELEMENT_HANDLING.tagNameCheck(value)))
+                    ;
+                else {
+                    return false;
+                }
+                /* Check value is safe. First, is attr inert? If so, is safe */
+            }
+            else if (URI_SAFE_ATTRIBUTES[lcName])
+                ;
+            else if (regExpTest(IS_ALLOWED_URI$1, stringReplace(value, ATTR_WHITESPACE$1, '')))
+                ;
+            else if ((lcName === 'src' || lcName === 'xlink:href' || lcName === 'href') && lcTag !== 'script' && stringIndexOf(value, 'data:') === 0 && DATA_URI_TAGS[lcTag])
+                ;
+            else if (ALLOW_UNKNOWN_PROTOCOLS && !regExpTest(IS_SCRIPT_OR_DATA$1, stringReplace(value, ATTR_WHITESPACE$1, '')))
+                ;
+            else if (value) {
+                return false;
+            }
+            else
+                ;
+            return true;
+        };
+        /* Names the HTML spec reserves from valid-custom-element-name; these must
+         * never be treated as basic custom elements even when a permissive
+         * CUSTOM_ELEMENT_HANDLING.tagNameCheck is configured. */
+        const RESERVED_CUSTOM_ELEMENT_NAMES = addToSet({}, ['annotation-xml', 'color-profile', 'font-face', 'font-face-format', 'font-face-name', 'font-face-src', 'font-face-uri', 'missing-glyph']);
+        /**
+         * _isBasicCustomElement
+         * checks if at least one dash is included in tagName, and it's not the first char
+         * for more sophisticated checking see https://github.com/sindresorhus/validate-element-name
+         *
+         * @param tagName name of the tag of the node to sanitize
+         * @returns Returns true if the tag name meets the basic criteria for a custom element, otherwise false.
+         */
+        const _isBasicCustomElement = function _isBasicCustomElement(tagName) {
+            return !RESERVED_CUSTOM_ELEMENT_NAMES[stringToLowerCase(tagName)] && regExpTest(CUSTOM_ELEMENT$1, tagName);
+        };
+        /**
+         * _sanitizeAttributes
+         *
+         * @protect attributes
+         * @protect nodeName
+         * @protect removeAttribute
+         * @protect setAttribute
+         *
+         * @param currentNode to sanitize
+         */
+        const _sanitizeAttributes = function _sanitizeAttributes(currentNode) {
+            /* Execute a hook if present */
+            _executeHooks(hooks.beforeSanitizeAttributes, currentNode, null);
+            const attributes = currentNode.attributes;
+            /* Check if we have attributes; if not we might have a text node */
+            if (!attributes || _isClobbered(currentNode)) {
+                return;
+            }
+            const hookEvent = {
+                attrName: '',
+                attrValue: '',
+                keepAttr: true,
+                allowedAttributes: ALLOWED_ATTR,
+                forceKeepAttr: undefined
+            };
+            let l = attributes.length;
+            /* Go backwards over all attributes; safely remove bad ones */
+            while (l--) {
+                const attr = attributes[l];
+                const name = attr.name, namespaceURI = attr.namespaceURI, attrValue = attr.value;
+                const lcName = transformCaseFunc(name);
+                const initValue = attrValue;
+                let value = name === 'value' ? initValue : stringTrim(initValue);
+                /* Execute a hook if present */
+                hookEvent.attrName = lcName;
+                hookEvent.attrValue = value;
+                hookEvent.keepAttr = true;
+                hookEvent.forceKeepAttr = undefined; // Allows developers to see this is a property they can set
+                _executeHooks(hooks.uponSanitizeAttribute, currentNode, hookEvent);
+                value = hookEvent.attrValue;
+                /* Full DOM Clobbering protection via namespace isolation,
+                 * Prefix id and name attributes with `user-content-`
+                 */
+                if (SANITIZE_NAMED_PROPS && (lcName === 'id' || lcName === 'name') && stringIndexOf(value, SANITIZE_NAMED_PROPS_PREFIX) !== 0) {
+                    // Remove the attribute with this value
+                    _removeAttribute(name, currentNode);
+                    // Prefix the value and later re-create the attribute with the sanitized value
+                    value = SANITIZE_NAMED_PROPS_PREFIX + value;
+                }
+                // Else: already prefixed, leave the attribute alone — the prefix is
+                // itself the clobbering protection, and re-applying it is incorrect.
+                /* Work around a security issue with comments inside attributes */
+                if (SAFE_FOR_XML && regExpTest(/((--!?|])>)|<\/(style|script|title|xmp|textarea|noscript|iframe|noembed|noframes)/i, value)) {
+                    _removeAttribute(name, currentNode);
+                    continue;
+                }
+                /* Make sure we cannot easily use animated hrefs, even if animations are allowed */
+                if (lcName === 'attributename' && stringMatch(value, 'href')) {
+                    _removeAttribute(name, currentNode);
+                    continue;
+                }
+                /* Did the hooks approve of the attribute? */
+                if (hookEvent.forceKeepAttr) {
+                    continue;
+                }
+                /* Did the hooks approve of the attribute? */
+                if (!hookEvent.keepAttr) {
+                    _removeAttribute(name, currentNode);
+                    continue;
+                }
+                /* Work around a security issue in jQuery 3.0 */
+                if (!ALLOW_SELF_CLOSE_IN_ATTR && regExpTest(/\/>/i, value)) {
+                    _removeAttribute(name, currentNode);
+                    continue;
+                }
+                /* Sanitize attribute content to be template-safe */
+                if (SAFE_FOR_TEMPLATES) {
+                    arrayForEach([MUSTACHE_EXPR$1, ERB_EXPR$1, TMPLIT_EXPR$1], expr => {
+                        value = stringReplace(value, expr, ' ');
+                    });
+                }
+                /* Is `value` valid for this attribute? */
+                const lcTag = transformCaseFunc(currentNode.nodeName);
+                if (!_isValidAttribute(lcTag, lcName, value)) {
+                    _removeAttribute(name, currentNode);
+                    continue;
+                }
+                /* Handle attributes that require Trusted Types */
+                if (trustedTypesPolicy && typeof trustedTypes === 'object' && typeof trustedTypes.getAttributeType === 'function') {
+                    if (namespaceURI)
+                        ;
+                    else {
+                        switch (trustedTypes.getAttributeType(lcTag, lcName)) {
+                            case 'TrustedHTML':
+                                {
+                                    value = trustedTypesPolicy.createHTML(value);
+                                    break;
+                                }
+                            case 'TrustedScriptURL':
+                                {
+                                    value = trustedTypesPolicy.createScriptURL(value);
+                                    break;
+                                }
+                        }
+                    }
+                }
+                /* Handle invalid data-* attribute set by try-catching it */
+                if (value !== initValue) {
+                    try {
+                        if (namespaceURI) {
+                            currentNode.setAttributeNS(namespaceURI, name, value);
+                        }
+                        else {
+                            /* Fallback to setAttribute() for browser-unrecognized namespaces e.g. "x-schema". */
+                            currentNode.setAttribute(name, value);
+                        }
+                        if (_isClobbered(currentNode)) {
+                            _forceRemove(currentNode);
+                        }
+                        else {
+                            arrayPop(DOMPurify.removed);
+                        }
+                    }
+                    catch (_) {
+                        _removeAttribute(name, currentNode);
+                    }
+                }
+            }
+            /* Execute a hook if present */
+            _executeHooks(hooks.afterSanitizeAttributes, currentNode, null);
+        };
+        /**
+         * _sanitizeShadowDOM
+         *
+         * @param fragment to iterate over recursively
+         */
+        const _sanitizeShadowDOM2 = function _sanitizeShadowDOM(fragment) {
+            let shadowNode = null;
+            const shadowIterator = _createNodeIterator(fragment);
+            /* Execute a hook if present */
+            _executeHooks(hooks.beforeSanitizeShadowDOM, fragment, null);
+            while (shadowNode = shadowIterator.nextNode()) {
+                /* Execute a hook if present */
+                _executeHooks(hooks.uponSanitizeShadowNode, shadowNode, null);
+                /* Sanitize tags and elements */
+                _sanitizeElements(shadowNode);
+                /* Check attributes next */
+                _sanitizeAttributes(shadowNode);
+                /* Deep shadow DOM detected.
+                   Realm-safe check (GHSA-hpcv-96wg-7vj8): use nodeType against the
+                   DOCUMENT_FRAGMENT_NODE constant rather than instanceof, so we
+                   recurse into <template>.content from foreign realms too. */
+                if (_isDocumentFragment(shadowNode.content)) {
+                    _sanitizeShadowDOM2(shadowNode.content);
+                }
+                /* An element iterated here may itself host an attached
+                   shadow root. The default NodeIterator does not enter shadow
+                   trees, so a shadow root nested inside template.content was
+                   previously reached by no walk at all (the pre-pass at
+                   _sanitizeAttachedShadowRoots descends via childNodes, which
+                   doesn't enter template.content; the template-content recursion
+                   above iterates the content but never inspected shadowRoot).
+                   Walk it explicitly. The nodeType guard avoids reading
+                   shadowRoot off text / comment / CDATA / PI nodes that the
+                   iterator also surfaces. */
+                const shadowNodeType = getNodeType ? getNodeType(shadowNode) : shadowNode.nodeType;
+                if (shadowNodeType === NODE_TYPE.element) {
+                    const innerSr = getShadowRoot ? getShadowRoot(shadowNode) : shadowNode.shadowRoot;
+                    if (_isDocumentFragment(innerSr)) {
+                        _sanitizeAttachedShadowRoots2(innerSr);
+                        _sanitizeShadowDOM2(innerSr);
+                    }
+                }
+            }
+            /* Execute a hook if present */
+            _executeHooks(hooks.afterSanitizeShadowDOM, fragment, null);
+        };
+        /**
+         * _sanitizeAttachedShadowRoots
+         *
+         * Walks `root` and feeds every attached shadow root we encounter into
+         * the existing _sanitizeShadowDOM pipeline. The default node iterator
+         * does not descend into shadow trees, so nodes inside an attached
+         * shadow root would otherwise be skipped entirely.
+         *
+         * Two real input paths put attached shadow roots in front of us:
+         *   1. IN_PLACE on a DOM node that already has shadow roots attached.
+         *   2. DOM-node input where importNode(dirty, true) deep-clones the
+         *      shadow root because it was created with `clonable: true`.
+         *
+         * This pass runs once, up front, so the main iteration loop (and the
+         * existing _sanitizeShadowDOM template-content recursion) stay
+         * untouched — string-input paths are not affected.
+         *
+         * @param root the subtree root to walk for attached shadow roots
+         */
+        const _sanitizeAttachedShadowRoots2 = function _sanitizeAttachedShadowRoots(root) {
+            const nodeType = getNodeType ? getNodeType(root) : root.nodeType;
+            if (nodeType === NODE_TYPE.element) {
+                const sr = getShadowRoot ? getShadowRoot(root) : root.shadowRoot;
+                // Realm-safe check (GHSA-hpcv-96wg-7vj8): use nodeType-based
+                // detection rather than `instanceof DocumentFragment`, which is
+                // realm-bound and silently skipped shadow roots whose host element
+                // belonged to a foreign realm (e.g. iframe.contentDocument
+                // attachShadow). A foreign-realm ShadowRoot extends the foreign
+                // realm's DocumentFragment, not ours, so the old instanceof check
+                // returned false and the shadow subtree was never walked.
+                if (_isDocumentFragment(sr)) {
+                    // Recurse first so that nested shadow roots are reached even if
+                    // _sanitizeShadowDOM removes hosts at this level.
+                    _sanitizeAttachedShadowRoots2(sr);
+                    _sanitizeShadowDOM2(sr);
+                }
+            }
+            // Snapshot children before recursing. Sanitization of one subtree
+            // (e.g. via an uponSanitizeShadowNode hook) may detach siblings,
+            // and naive nextSibling traversal would silently skip the rest of
+            // the list once a node is detached.
+            const childNodes = getChildNodes ? getChildNodes(root) : root.childNodes;
+            if (!childNodes) {
+                return;
+            }
+            const snapshot = [];
+            arrayForEach(childNodes, child => {
+                arrayPush(snapshot, child);
+            });
+            for (const child of snapshot) {
+                _sanitizeAttachedShadowRoots2(child);
+            }
+            /* When the root is a <template>, also descend into root.content */
+            if (nodeType === NODE_TYPE.element) {
+                const rootName = getNodeName ? getNodeName(root) : null;
+                if (typeof rootName === 'string' && transformCaseFunc(rootName) === 'template') {
+                    const content = root.content;
+                    if (_isDocumentFragment(content)) {
+                        _sanitizeAttachedShadowRoots2(content);
+                    }
+                }
+            }
+        };
+        // eslint-disable-next-line complexity
+        DOMPurify.sanitize = function (dirty) {
+            let cfg = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+            let body = null;
+            let importedNode = null;
+            let currentNode = null;
+            let returnNode = null;
+            /* Make sure we have a string to sanitize.
+              DO NOT return early, as this will return the wrong type if
+              the user has requested a DOM object rather than a string */
+            IS_EMPTY_INPUT = !dirty;
+            if (IS_EMPTY_INPUT) {
+                dirty = '<!-->';
+            }
+            /* Stringify, in case dirty is an object */
+            if (typeof dirty !== 'string' && !_isNode(dirty)) {
+                dirty = stringifyValue(dirty);
+                if (typeof dirty !== 'string') {
+                    throw typeErrorCreate('dirty is not a string, aborting');
+                }
+            }
+            /* Return dirty HTML if DOMPurify cannot run */
+            if (!DOMPurify.isSupported) {
+                return dirty;
+            }
+            /* Assign config vars */
+            if (!SET_CONFIG) {
+                _parseConfig(cfg);
+            }
+            /* Clean up removed elements */
+            DOMPurify.removed = [];
+            /* Check if dirty is correctly typed for IN_PLACE */
+            if (typeof dirty === 'string') {
+                IN_PLACE = false;
+            }
+            if (IN_PLACE) {
+                /* Do some early pre-sanitization to avoid unsafe root nodes.
+                   Read nodeName through the cached prototype getter — a clobbering
+                   child named "nodeName" on the form root would otherwise shadow
+                   the property and let this check skip the root-allowlist
+                   validation entirely. */
+                const nn = getNodeName ? getNodeName(dirty) : dirty.nodeName;
+                if (typeof nn === 'string') {
+                    const tagName = transformCaseFunc(nn);
+                    if (!ALLOWED_TAGS[tagName] || FORBID_TAGS[tagName]) {
+                        throw typeErrorCreate('root node is forbidden and cannot be sanitized in-place');
+                    }
+                }
+                /* Pre-flight the root through _isClobbered. The iterator-driven
+                   removal path can not detach a parent-less root: _forceRemove
+                   falls through to Element.prototype.remove(), which per spec
+                   is a no-op on a node with no parent. A clobbered root would
+                   then survive the main loop with its attributes uninspected,
+                   because _sanitizeAttributes early-returns on _isClobbered. The
+                   result would be an attacker-controlled form, complete with any
+                   event-handler attributes the caller passed in, handed back to
+                   the application unsanitized. Refuse to sanitize such a root
+                   the same way we refuse a forbidden tag. GHSA-r47g-fvhr-h676. */
+                if (_isClobbered(dirty)) {
+                    throw typeErrorCreate('root node is clobbered and cannot be sanitized in-place');
+                }
+                /* Sanitize attached shadow roots before the main iterator runs.
+                   The iterator does not descend into shadow trees. */
+                _sanitizeAttachedShadowRoots2(dirty);
+            }
+            else if (_isNode(dirty)) {
+                /* If dirty is a DOM element, append to an empty document to avoid
+                   elements being stripped by the parser */
+                body = _initDocument('<!---->');
+                importedNode = body.ownerDocument.importNode(dirty, true);
+                if (importedNode.nodeType === NODE_TYPE.element && importedNode.nodeName === 'BODY') {
+                    /* Node is already a body, use as is */
+                    body = importedNode;
+                }
+                else if (importedNode.nodeName === 'HTML') {
+                    body = importedNode;
+                }
+                else {
+                    // eslint-disable-next-line unicorn/prefer-dom-node-append
+                    body.appendChild(importedNode);
+                }
+                /* Clonable shadow roots are deep-cloned by importNode(); sanitize
+                   them before the main iterator runs, since the iterator does not
+                   descend into shadow trees. The walk routes every read through a
+                   cached prototype getter so clobbering descendants on a form root
+                   cannot hide a shadow host from this pass. */
+                _sanitizeAttachedShadowRoots2(importedNode);
+            }
+            else {
+                /* Exit directly if we have nothing to do */
+                if (!RETURN_DOM && !SAFE_FOR_TEMPLATES && !WHOLE_DOCUMENT &&
+                    // eslint-disable-next-line unicorn/prefer-includes
+                    dirty.indexOf('<') === -1) {
+                    return trustedTypesPolicy && RETURN_TRUSTED_TYPE ? trustedTypesPolicy.createHTML(dirty) : dirty;
+                }
+                /* Initialize the document to work on */
+                body = _initDocument(dirty);
+                /* Check we have a DOM node from the data */
+                if (!body) {
+                    return RETURN_DOM ? null : RETURN_TRUSTED_TYPE ? emptyHTML : '';
+                }
+            }
+            /* Remove first element node (ours) if FORCE_BODY is set */
+            if (body && FORCE_BODY) {
+                _forceRemove(body.firstChild);
+            }
+            /* Get node iterator */
+            const nodeIterator = _createNodeIterator(IN_PLACE ? dirty : body);
+            /* Now start iterating over the created document */
+            while (currentNode = nodeIterator.nextNode()) {
+                /* Sanitize tags and elements */
+                _sanitizeElements(currentNode);
+                /* Check attributes next */
+                _sanitizeAttributes(currentNode);
+                /* Shadow DOM detected, sanitize it.
+                   Realm-safe check (GHSA-hpcv-96wg-7vj8): nodeType-based detection
+                   instead of instanceof, so foreign-realm <template>.content is
+                   walked correctly. */
+                if (_isDocumentFragment(currentNode.content)) {
+                    _sanitizeShadowDOM2(currentNode.content);
+                }
+            }
+            /* If we sanitized `dirty` in-place, return it. */
+            if (IN_PLACE) {
+                if (SAFE_FOR_TEMPLATES) {
+                    _scrubTemplateExpressions(dirty);
+                }
+                return dirty;
+            }
+            /* Return sanitized string or DOM */
+            if (RETURN_DOM) {
+                if (SAFE_FOR_TEMPLATES) {
+                    _scrubTemplateExpressions(body);
+                }
+                if (RETURN_DOM_FRAGMENT) {
+                    returnNode = createDocumentFragment.call(body.ownerDocument);
+                    while (body.firstChild) {
+                        // eslint-disable-next-line unicorn/prefer-dom-node-append
+                        returnNode.appendChild(body.firstChild);
+                    }
+                }
+                else {
+                    returnNode = body;
+                }
+                if (ALLOWED_ATTR.shadowroot || ALLOWED_ATTR.shadowrootmode) {
+                    /*
+                      AdoptNode() is not used because internal state is not reset
+                      (e.g. the past names map of a HTMLFormElement), this is safe
+                      in theory but we would rather not risk another attack vector.
+                      The state that is cloned by importNode() is explicitly defined
+                      by the specs.
+                    */
+                    returnNode = importNode.call(originalDocument, returnNode, true);
+                }
+                return returnNode;
+            }
+            let serializedHTML = WHOLE_DOCUMENT ? body.outerHTML : body.innerHTML;
+            /* Serialize doctype if allowed */
+            if (WHOLE_DOCUMENT && ALLOWED_TAGS['!doctype'] && body.ownerDocument && body.ownerDocument.doctype && body.ownerDocument.doctype.name && regExpTest(DOCTYPE_NAME, body.ownerDocument.doctype.name)) {
+                serializedHTML = '<!DOCTYPE ' + body.ownerDocument.doctype.name + '>\n' + serializedHTML;
+            }
+            /* Sanitize final string template-safe */
+            if (SAFE_FOR_TEMPLATES) {
+                arrayForEach([MUSTACHE_EXPR$1, ERB_EXPR$1, TMPLIT_EXPR$1], expr => {
+                    serializedHTML = stringReplace(serializedHTML, expr, ' ');
+                });
+            }
+            return trustedTypesPolicy && RETURN_TRUSTED_TYPE ? trustedTypesPolicy.createHTML(serializedHTML) : serializedHTML;
+        };
+        DOMPurify.setConfig = function () {
+            let cfg = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+            _parseConfig(cfg);
+            SET_CONFIG = true;
+        };
+        DOMPurify.clearConfig = function () {
+            CONFIG = null;
+            SET_CONFIG = false;
+        };
+        DOMPurify.isValidAttribute = function (tag, attr, value) {
+            /* Initialize shared config vars if necessary. */
+            if (!CONFIG) {
+                _parseConfig({});
+            }
+            const lcTag = transformCaseFunc(tag);
+            const lcName = transformCaseFunc(attr);
+            return _isValidAttribute(lcTag, lcName, value);
+        };
+        DOMPurify.addHook = function (entryPoint, hookFunction) {
+            if (typeof hookFunction !== 'function') {
+                return;
+            }
+            arrayPush(hooks[entryPoint], hookFunction);
+        };
+        DOMPurify.removeHook = function (entryPoint, hookFunction) {
+            if (hookFunction !== undefined) {
+                const index = arrayLastIndexOf(hooks[entryPoint], hookFunction);
+                return index === -1 ? undefined : arraySplice(hooks[entryPoint], index, 1)[0];
+            }
+            return arrayPop(hooks[entryPoint]);
+        };
+        DOMPurify.removeHooks = function (entryPoint) {
+            hooks[entryPoint] = [];
+        };
+        DOMPurify.removeAllHooks = function () {
+            hooks = _createHooksMap();
+        };
+        return DOMPurify;
+    }
+    var purify = createDOMPurify();
+    exports.default = purify;
+},
+748: /* models/widgets/multi_choice.js */ function _(require, module, exports, __esModule, __esExport) {
+    __esModule();
+    const tslib_1 = require(1) /* tslib */;
+    const choices_js_1 = tslib_1.__importDefault(require(749) /* choices.js */);
+    const dom_1 = require(61) /* ../../core/dom */;
     const types_1 = require(8) /* ../../core/util/types */;
-    const eq_1 = require(26) /* ../../core/util/eq */;
-    const inputs = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
-    const choices_css_1 = tslib_1.__importDefault(require(650) /* ../../styles/widgets/choices.css */);
-    const input_widget_1 = require(612) /* ./input_widget */;
+    const eq_1 = require(27) /* ../../core/util/eq */;
+    const inputs = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
+    const choices_css_1 = tslib_1.__importDefault(require(750) /* ../../styles/widgets/choices.css */);
+    const input_widget_1 = require(708) /* ./input_widget */;
     function retarget(event) {
         Object.defineProperty(event, "target", {
             get: () => event.composedPath()[0] ?? null,
@@ -4918,8 +7850,8 @@
             super._onMouseOver(retarget(event));
         }
     }
-    OurChoices.__name__ = "OurChoices";
     class MultiChoiceView extends input_widget_1.InputWidgetView {
+        choice_el;
         connect_signals() {
             super.connect_signals();
             this.connect(this.model.properties.disabled.change, () => this.set_disabled());
@@ -4995,30 +7927,27 @@
         }
     }
     exports.MultiChoiceView = MultiChoiceView;
-    MultiChoiceView.__name__ = "MultiChoiceView";
     class MultiChoice extends input_widget_1.InputWidget {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = MultiChoiceView;
+            this.define(({ Bool, Int, Str, List, Tuple, Or, Nullable }) => ({
+                value: [List(Str), []],
+                options: [List(Or(Str, Tuple(Str, Str))), []],
+                max_items: [Nullable(Int), null],
+                delete_button: [Bool, true],
+                placeholder: [Nullable(Str), null],
+                option_limit: [Nullable(Int), null],
+                search_option_limit: [Nullable(Int), null],
+                solid: [Bool, true],
+            }));
+        }
     }
     exports.MultiChoice = MultiChoice;
-    _a = MultiChoice;
-    MultiChoice.__name__ = "MultiChoice";
-    (() => {
-        _a.prototype.default_view = MultiChoiceView;
-        _a.define(({ Bool, Int, Str, List, Tuple, Or, Nullable }) => ({
-            value: [List(Str), []],
-            options: [List(Or(Str, Tuple(Str, Str))), []],
-            max_items: [Nullable(Int), null],
-            delete_button: [Bool, true],
-            placeholder: [Nullable(Str), null],
-            option_limit: [Nullable(Int), null],
-            search_option_limit: [Nullable(Int), null],
-            solid: [Bool, true],
-        }));
-    })();
 },
-649: /* choices.js/public/assets/scripts/choices.js */ function _(require, module, exports, __esModule, __esExport) {
+749: /* choices.js/public/assets/scripts/choices.js */ function _(require, module, exports, __esModule, __esExport) {
     /*! choices.js v10.2.0 | © 2022 Josh Johnson | https://github.com/jshjohnson/Choices#readme */
     (function webpackUniversalModuleDefinition(root, factory) {
         if (typeof exports === 'object' && typeof module === 'object')
@@ -11170,18 +14099,17 @@
         })();
     });
 },
-650: /* styles/widgets/choices.css.js */ function _(require, module, exports, __esModule, __esExport) {
+750: /* styles/widgets/choices.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    exports.default = `.choices{position:relative;overflow:hidden;margin-bottom:24px;font-size:16px;}.choices:focus{outline:none;}.choices:last-child{margin-bottom:0;}.choices.is-open{overflow:visible;}.choices.is-disabled .choices__inner,.choices.is-disabled .choices__input{background-color:#eaeaea;cursor:not-allowed;-webkit-user-select:none;user-select:none;}.choices.is-disabled .choices__item{cursor:not-allowed;}.choices [hidden]{display:none !important;}.choices[data-type*=select-one]{cursor:pointer;}.choices[data-type*=select-one] .choices__inner{padding-bottom:7.5px;}.choices[data-type*=select-one] .choices__input{display:block;width:100%;padding:10px;border-bottom:1px solid #ddd;background-color:#fff;margin:0;}.choices[data-type*=select-one] .choices__button{background-image:url("data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSIjMDAwIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0yLjU5Mi4wNDRsMTguMzY0IDE4LjM2NC0yLjU0OCAyLjU0OEwuMDQ0IDIuNTkyeiIvPjxwYXRoIGQ9Ik0wIDE4LjM2NEwxOC4zNjQgMGwyLjU0OCAyLjU0OEwyLjU0OCAyMC45MTJ6Ii8+PC9nPjwvc3ZnPg==");padding:0;background-size:8px;position:absolute;top:50%;right:0;margin-top:-10px;margin-right:25px;height:20px;width:20px;border-radius:10em;opacity:0.25;}.choices[data-type*=select-one] .choices__button:hover,.choices[data-type*=select-one] .choices__button:focus{opacity:1;}.choices[data-type*=select-one] .choices__button:focus{box-shadow:0 0 0 2px #00bcd4;}.choices[data-type*=select-one] .choices__item[data-value=""] .choices__button{display:none;}.choices[data-type*=select-one]::after{content:"";height:0;width:0;border-style:solid;border-color:#333 transparent transparent transparent;border-width:5px;position:absolute;right:11.5px;top:50%;margin-top:-2.5px;pointer-events:none;}.choices[data-type*=select-one].is-open::after{border-color:transparent transparent #333 transparent;margin-top:-7.5px;}.choices[data-type*=select-one][dir=rtl]::after{left:11.5px;right:auto;}.choices[data-type*=select-one][dir=rtl] .choices__button{right:auto;left:0;margin-left:25px;margin-right:0;}.choices[data-type*=select-multiple] .choices__inner,.choices[data-type*=text] .choices__inner{cursor:text;}.choices[data-type*=select-multiple] .choices__button,.choices[data-type*=text] .choices__button{position:relative;display:inline-block;margin-top:0;margin-right:-4px;margin-bottom:0;margin-left:8px;padding-left:16px;border-left:1px solid #008fa1;background-image:url("data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSIjRkZGIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0yLjU5Mi4wNDRsMTguMzY0IDE4LjM2NC0yLjU0OCAyLjU0OEwuMDQ0IDIuNTkyeiIvPjxwYXRoIGQ9Ik0wIDE4LjM2NEwxOC4zNjQgMGwyLjU0OCAyLjU0OEwyLjU0OCAyMC45MTJ6Ii8+PC9nPjwvc3ZnPg==");background-size:8px;width:8px;line-height:1;opacity:0.75;border-radius:0;}.choices[data-type*=select-multiple] .choices__button:hover,.choices[data-type*=select-multiple] .choices__button:focus,.choices[data-type*=text] .choices__button:hover,.choices[data-type*=text] .choices__button:focus{opacity:1;}.choices__inner{display:inline-block;vertical-align:top;width:100%;background-color:#f9f9f9;padding:7.5px 7.5px 3.75px;border:1px solid #ddd;border-radius:2.5px;font-size:14px;min-height:44px;overflow:hidden;}.is-focused .choices__inner,.is-open .choices__inner{border-color:#b7b7b7;}.is-open .choices__inner{border-radius:2.5px 2.5px 0 0;}.is-flipped.is-open .choices__inner{border-radius:0 0 2.5px 2.5px;}.choices__list{margin:0;padding-left:0;list-style:none;}.choices__list--single{display:inline-block;padding:4px 16px 4px 4px;width:100%;}[dir=rtl] .choices__list--single{padding-right:4px;padding-left:16px;}.choices__list--single .choices__item{width:100%;}.choices__list--multiple{display:inline;}.choices__list--multiple .choices__item{display:inline-block;vertical-align:middle;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:500;margin-right:3.75px;margin-bottom:3.75px;background-color:#00bcd4;border:1px solid #00a5bb;color:#fff;word-break:break-all;box-sizing:border-box;}.choices__list--multiple .choices__item[data-deletable]{padding-right:5px;}[dir=rtl] .choices__list--multiple .choices__item{margin-right:0;margin-left:3.75px;}.choices__list--multiple .choices__item.is-highlighted{background-color:#00a5bb;border:1px solid #008fa1;}.is-disabled .choices__list--multiple .choices__item{background-color:#aaaaaa;border:1px solid #919191;}.choices__list--dropdown,.choices__list[aria-expanded]{visibility:hidden;z-index:1;position:absolute;width:100%;background-color:#fff;border:1px solid #ddd;top:100%;margin-top:-1px;border-bottom-left-radius:2.5px;border-bottom-right-radius:2.5px;overflow:hidden;word-break:break-all;will-change:visibility;}.is-active.choices__list--dropdown,.is-active.choices__list[aria-expanded]{visibility:visible;}.is-open .choices__list--dropdown,.is-open .choices__list[aria-expanded]{border-color:#b7b7b7;}.is-flipped .choices__list--dropdown,.is-flipped .choices__list[aria-expanded]{top:auto;bottom:100%;margin-top:0;margin-bottom:-1px;border-radius:0.25rem 0.25rem 0 0;}.choices__list--dropdown .choices__list,.choices__list[aria-expanded] .choices__list{position:relative;max-height:300px;overflow:auto;-webkit-overflow-scrolling:touch;will-change:scroll-position;}.choices__list--dropdown .choices__item,.choices__list[aria-expanded] .choices__item{position:relative;padding:10px;font-size:14px;}[dir=rtl] .choices__list--dropdown .choices__item,[dir=rtl] .choices__list[aria-expanded] .choices__item{text-align:right;}@media (min-width: 640px){.choices__list--dropdown .choices__item--selectable,.choices__list[aria-expanded] .choices__item--selectable{padding-right:100px;}.choices__list--dropdown .choices__item--selectable::after,.choices__list[aria-expanded] .choices__item--selectable::after{content:attr(data-select-text);font-size:12px;opacity:0;position:absolute;right:10px;top:50%;transform:translateY(-50%);}[dir=rtl] .choices__list--dropdown .choices__item--selectable,[dir=rtl] .choices__list[aria-expanded] .choices__item--selectable{text-align:right;padding-left:100px;padding-right:10px;}[dir=rtl] .choices__list--dropdown .choices__item--selectable::after,[dir=rtl] .choices__list[aria-expanded] .choices__item--selectable::after{right:auto;left:10px;}}.choices__list--dropdown .choices__item--selectable.is-highlighted,.choices__list[aria-expanded] .choices__item--selectable.is-highlighted{background-color:#f2f2f2;}.choices__list--dropdown .choices__item--selectable.is-highlighted::after,.choices__list[aria-expanded] .choices__item--selectable.is-highlighted::after{opacity:0.5;}.choices__item{cursor:default;}.choices__item--selectable{cursor:pointer;}.choices__item--disabled{cursor:not-allowed;-webkit-user-select:none;user-select:none;opacity:0.5;}.choices__heading{font-weight:600;font-size:12px;padding:10px;border-bottom:1px solid #f7f7f7;color:gray;}.choices__button{text-indent:-9999px;-webkit-appearance:none;appearance:none;border:0;background-color:transparent;background-repeat:no-repeat;background-position:center;cursor:pointer;}.choices__button:focus{outline:none;}.choices__input{display:inline-block;vertical-align:baseline;background-color:#f9f9f9;font-size:14px;margin-bottom:5px;border:0;border-radius:0;max-width:100%;padding:4px 0 4px 2px;}.choices__input:focus{outline:0;}.choices__input::-webkit-search-decoration,.choices__input::-webkit-search-cancel-button,.choices__input::-webkit-search-results-button,.choices__input::-webkit-search-results-decoration{display:none;}.choices__input::-ms-clear,.choices__input::-ms-reveal{display:none;width:0;height:0;}[dir=rtl] .choices__input{padding-right:2px;padding-left:0;}.choices__placeholder{opacity:0.5;}.choices{width:100%;}.choices{box-sizing:border-box;}.choices *,.choices *:before,.choices *:after{box-sizing:inherit;}input[type="search"]{margin:0;}.choices__inner .choices__item.light{background-color:rgba(0, 126, 255, 0.08);border-radius:5px;border:1px solid rgba(0, 126, 255, 0.24);color:#007eff;}.choices__inner .choices__item.solid{background-color:#1f77b4;border:none;border-radius:5px;color:white;}.choices__inner .choices__item.solid .is-highlighted{background-color:#1f77b4;border:none;}.choices__input{background-color:transparent;}.choices__inner{background:transparent;border:1px solid darkgray;border-radius:5px;min-height:0;padding:calc(var(--padding-vertical) / 2) var(--padding-horizontal);}.choices__list{white-space:initial;}.choices__list--dropdown,.choices__list[aria-expanded]{z-index:var(--bokeh-top-level);}.choices__list--dropdown .choices__item--selectable,.choices__list[aria-expanded] .choices__item--selectable{padding-right:0;}.choices[data-type*=select-multiple] .choices__button.light{background-image:url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSIjMDA3ZWZmIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0yLjU5Mi4wNDRsMTguMzY0IDE4LjM2NC0yLjU0OCAyLjU0OEwuMDQ0IDIuNTkyeiIvPjxwYXRoIGQ9Ik0wIDE4LjM2NEwxOC4zNjQgMGwyLjU0OCAyLjU0OEwyLjU0OCAyMC45MTJ6Ii8+PC9nPjwvc3ZnPg==);}.choices[data-type*=select-multiple] .choices__button.solid{background-image:url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSIjZmZmZmZmIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0yLjU5Mi4wNDRsMTguMzY0IDE4LjM2NC0yLjU0OCAyLjU0OEwuMDQ0IDIuNTkyeiIvPjxwYXRoIGQ9Ik0wIDE4LjM2NEwxOC4zNjQgMGwyLjU0OCAyLjU0OEwyLjU0OCAyMC45MTJ6Ii8+PC9nPjwvc3ZnPg==);border-left:1px solid white;opacity:1;}`;
+    exports.default = `.choices{position:relative;overflow:hidden;margin-bottom:24px;font-size:16px;}.choices:focus{outline:none;}.choices:last-child{margin-bottom:0;}.choices.is-open{overflow:visible;}.choices.is-disabled .choices__inner,.choices.is-disabled .choices__input{background-color:#eaeaea;cursor:not-allowed;-webkit-user-select:none;user-select:none;}.choices.is-disabled .choices__item{cursor:not-allowed;}.choices [hidden]{display:none !important;}.choices[data-type*=select-one]{cursor:pointer;}.choices[data-type*=select-one] .choices__inner{padding-bottom:7.5px;}.choices[data-type*=select-one] .choices__input{display:block;width:100%;padding:10px;border-bottom:1px solid #ddd;background-color:#fff;margin:0;}.choices[data-type*=select-one] .choices__button{background-image:url("data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSIjMDAwIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0yLjU5Mi4wNDRsMTguMzY0IDE4LjM2NC0yLjU0OCAyLjU0OEwuMDQ0IDIuNTkyeiIvPjxwYXRoIGQ9Ik0wIDE4LjM2NEwxOC4zNjQgMGwyLjU0OCAyLjU0OEwyLjU0OCAyMC45MTJ6Ii8+PC9nPjwvc3ZnPg==");padding:0;background-size:8px;position:absolute;top:50%;right:0;margin-top:-10px;margin-right:25px;height:20px;width:20px;border-radius:10em;opacity:0.25;}.choices[data-type*=select-one] .choices__button:hover,.choices[data-type*=select-one] .choices__button:focus{opacity:1;}.choices[data-type*=select-one] .choices__button:focus{box-shadow:0 0 0 2px #00bcd4;}.choices[data-type*=select-one] .choices__item[data-value=""] .choices__button{display:none;}.choices[data-type*=select-one]::after{content:"";height:0;width:0;border-style:solid;border-color:#333 transparent transparent transparent;border-width:5px;position:absolute;right:11.5px;top:50%;margin-top:-2.5px;pointer-events:none;}.choices[data-type*=select-one].is-open::after{border-color:transparent transparent #333 transparent;margin-top:-7.5px;}.choices[data-type*=select-one][dir=rtl]::after{left:11.5px;right:auto;}.choices[data-type*=select-one][dir=rtl] .choices__button{right:auto;left:0;margin-left:25px;margin-right:0;}.choices[data-type*=select-multiple] .choices__inner,.choices[data-type*=text] .choices__inner{cursor:text;}.choices[data-type*=select-multiple] .choices__button,.choices[data-type*=text] .choices__button{position:relative;display:inline-block;margin-top:0;margin-right:-4px;margin-bottom:0;margin-left:8px;padding-left:16px;border-left:1px solid #008fa1;background-image:url("data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSIjRkZGIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0yLjU5Mi4wNDRsMTguMzY0IDE4LjM2NC0yLjU0OCAyLjU0OEwuMDQ0IDIuNTkyeiIvPjxwYXRoIGQ9Ik0wIDE4LjM2NEwxOC4zNjQgMGwyLjU0OCAyLjU0OEwyLjU0OCAyMC45MTJ6Ii8+PC9nPjwvc3ZnPg==");background-size:8px;width:8px;line-height:1;opacity:0.75;border-radius:0;}.choices[data-type*=select-multiple] .choices__button:hover,.choices[data-type*=select-multiple] .choices__button:focus,.choices[data-type*=text] .choices__button:hover,.choices[data-type*=text] .choices__button:focus{opacity:1;}.choices__inner{display:inline-block;vertical-align:top;width:100%;background-color:#f9f9f9;padding:7.5px 7.5px 3.75px;border:1px solid #ddd;border-radius:2.5px;font-size:14px;min-height:44px;overflow:hidden;}.is-focused .choices__inner,.is-open .choices__inner{border-color:#b7b7b7;}.is-open .choices__inner{border-radius:2.5px 2.5px 0 0;}.is-flipped.is-open .choices__inner{border-radius:0 0 2.5px 2.5px;}.choices__list{margin:0;padding-left:0;list-style:none;}.choices__list--single{display:inline-block;padding:4px 16px 4px 4px;width:100%;}[dir=rtl] .choices__list--single{padding-right:4px;padding-left:16px;}.choices__list--single .choices__item{width:100%;}.choices__list--multiple{display:inline;}.choices__list--multiple .choices__item{display:inline-block;vertical-align:middle;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:500;margin-right:3.75px;margin-bottom:3.75px;background-color:#00bcd4;border:1px solid #00a5bb;color:#fff;word-break:break-all;box-sizing:border-box;}.choices__list--multiple .choices__item[data-deletable]{padding-right:5px;}[dir=rtl] .choices__list--multiple .choices__item{margin-right:0;margin-left:3.75px;}.choices__list--multiple .choices__item.is-highlighted{background-color:#00a5bb;border:1px solid #008fa1;}.is-disabled .choices__list--multiple .choices__item{background-color:#aaaaaa;border:1px solid #919191;}.choices__list--dropdown,.choices__list[aria-expanded]{visibility:hidden;z-index:1;position:absolute;width:100%;background-color:#fff;border:1px solid #ddd;top:100%;margin-top:-1px;border-bottom-left-radius:2.5px;border-bottom-right-radius:2.5px;overflow:hidden;word-break:break-all;will-change:visibility;}.is-active.choices__list--dropdown,.is-active.choices__list[aria-expanded]{visibility:visible;}.is-open .choices__list--dropdown,.is-open .choices__list[aria-expanded]{border-color:#b7b7b7;}.is-flipped .choices__list--dropdown,.is-flipped .choices__list[aria-expanded]{top:auto;bottom:100%;margin-top:0;margin-bottom:-1px;border-radius:0.25rem 0.25rem 0 0;}.choices__list--dropdown .choices__list,.choices__list[aria-expanded] .choices__list{position:relative;max-height:300px;overflow:auto;-webkit-overflow-scrolling:touch;will-change:scroll-position;}.choices__list--dropdown .choices__item,.choices__list[aria-expanded] .choices__item{position:relative;padding:10px;font-size:14px;}[dir=rtl] .choices__list--dropdown .choices__item,[dir=rtl] .choices__list[aria-expanded] .choices__item{text-align:right;}@media (min-width: 640px){.choices__list--dropdown .choices__item--selectable,.choices__list[aria-expanded] .choices__item--selectable{padding-right:100px;}.choices__list--dropdown .choices__item--selectable::after,.choices__list[aria-expanded] .choices__item--selectable::after{content:attr(data-select-text);font-size:12px;opacity:0;position:absolute;right:10px;top:50%;transform:translateY(-50%);}[dir=rtl] .choices__list--dropdown .choices__item--selectable,[dir=rtl] .choices__list[aria-expanded] .choices__item--selectable{text-align:right;padding-left:100px;padding-right:10px;}[dir=rtl] .choices__list--dropdown .choices__item--selectable::after,[dir=rtl] .choices__list[aria-expanded] .choices__item--selectable::after{right:auto;left:10px;}}.choices__list--dropdown .choices__item--selectable.is-highlighted,.choices__list[aria-expanded] .choices__item--selectable.is-highlighted{background-color:#f2f2f2;}.choices__list--dropdown .choices__item--selectable.is-highlighted::after,.choices__list[aria-expanded] .choices__item--selectable.is-highlighted::after{opacity:0.5;}.choices__item{cursor:default;}.choices__item--selectable{cursor:pointer;}.choices__item--disabled{cursor:not-allowed;-webkit-user-select:none;user-select:none;opacity:0.5;}.choices__heading{font-weight:600;font-size:12px;padding:10px;border-bottom:1px solid #f7f7f7;color:gray;}.choices__button{text-indent:-9999px;-webkit-appearance:none;appearance:none;border:0;background-color:transparent;background-repeat:no-repeat;background-position:center;cursor:pointer;}.choices__button:focus{outline:none;}.choices__input{display:inline-block;vertical-align:baseline;background-color:#f9f9f9;font-size:14px;margin-bottom:5px;border:0;border-radius:0;max-width:100%;padding:4px 0 4px 2px;}.choices__input:focus{outline:0;}.choices__input::-webkit-search-decoration,.choices__input::-webkit-search-cancel-button,.choices__input::-webkit-search-results-button,.choices__input::-webkit-search-results-decoration{display:none;}.choices__input::-ms-clear,.choices__input::-ms-reveal{display:none;width:0;height:0;}[dir=rtl] .choices__input{padding-right:2px;padding-left:0;}.choices__placeholder{opacity:0.5;}:host{--light:rgba(0, 126, 255, 0.08);--light-border:rgba(0, 126, 255, 0.24);--light-text:#007eff;--solid:#1f77b4;}.choices{width:100%;}.choices{box-sizing:border-box;}.choices *,.choices *:before,.choices *:after{box-sizing:inherit;}input[type="search"]{margin:0;}.choices__inner .choices__item.light{background-color:var(--light);border-radius:var(--border-radius);border:var(--border-width) var(--border-style) var(--light-border);color:var(--light-text);}.choices__inner .choices__item.solid{background-color:var(--solid);border:none;border-radius:var(--border-radius);color:white;}.choices__inner .choices__item.solid .is-highlighted{background-color:var(--solid);border:none;}.choices__input{background-color:transparent;}.choices__inner{background:transparent;border:var(--border);border-radius:var(--border-radius);min-height:0;padding:calc(var(--padding-vertical) / 2) var(--padding-horizontal);}.choices__list{white-space:initial;}.choices__list--dropdown,.choices__list[aria-expanded]{z-index:var(--bokeh-top-level);}.choices__list--dropdown .choices__item--selectable,.choices__list[aria-expanded] .choices__item--selectable{padding-right:0;}.choices[data-type*=select-multiple] .choices__button.light{background-image:url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSIjMDA3ZWZmIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0yLjU5Mi4wNDRsMTguMzY0IDE4LjM2NC0yLjU0OCAyLjU0OEwuMDQ0IDIuNTkyeiIvPjxwYXRoIGQ9Ik0wIDE4LjM2NEwxOC4zNjQgMGwyLjU0OCAyLjU0OEwyLjU0OCAyMC45MTJ6Ii8+PC9nPjwvc3ZnPg==);}.choices[data-type*=select-multiple] .choices__button.solid{background-image:url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSIjZmZmZmZmIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0yLjU5Mi4wNDRsMTguMzY0IDE4LjM2NC0yLjU0OCAyLjU0OEwuMDQ0IDIuNTkyeiIvPjxwYXRoIGQ9Ik0wIDE4LjM2NEwxOC4zNjQgMGwyLjU0OCAyLjU0OEwyLjU0OCAyMC45MTJ6Ii8+PC9nPjwvc3ZnPg==);border-left:var(--divider-width) solid var(--inverted-color);opacity:1;}`;
 },
-651: /* models/widgets/multiselect.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+751: /* models/widgets/multiselect.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const dom_1 = require(63) /* ../../core/dom */;
+    const dom_1 = require(61) /* ../../core/dom */;
     const types_1 = require(8) /* ../../core/util/types */;
-    const input_widget_1 = require(612) /* ./input_widget */;
-    const inputs = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
+    const input_widget_1 = require(708) /* ./input_widget */;
+    const inputs = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
     class MultiSelectView extends input_widget_1.InputWidgetView {
         connect_signals() {
             super.connect_signals();
@@ -11245,28 +14173,24 @@
         }
     }
     exports.MultiSelectView = MultiSelectView;
-    MultiSelectView.__name__ = "MultiSelectView";
     class MultiSelect extends input_widget_1.InputWidget {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = MultiSelectView;
+            this.define(({ Int, Str, List, Tuple, Or }) => ({
+                value: [List(Str), []],
+                options: [List(Or(Str, Tuple(Str, Str))), []],
+                size: [Int, 4], // 4 is the HTML default
+            }));
+        }
     }
     exports.MultiSelect = MultiSelect;
-    _a = MultiSelect;
-    MultiSelect.__name__ = "MultiSelect";
-    (() => {
-        _a.prototype.default_view = MultiSelectView;
-        _a.define(({ Int, Str, List, Tuple, Or }) => ({
-            value: [List(Str), []],
-            options: [List(Or(Str, Tuple(Str, Str))), []],
-            size: [Int, 4], // 4 is the HTML default
-        }));
-    })();
 },
-652: /* models/widgets/multiple_date_picker.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+752: /* models/widgets/multiple_date_picker.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const base_date_picker_1 = require(626) /* ./base_date_picker */;
+    const base_date_picker_1 = require(723) /* ./base_date_picker */;
     class MultipleDatePickerView extends base_date_picker_1.BaseDatePickerView {
         get flatpickr_options() {
             return {
@@ -11280,28 +14204,24 @@
         }
     }
     exports.MultipleDatePickerView = MultipleDatePickerView;
-    MultipleDatePickerView.__name__ = "MultipleDatePickerView";
     class MultipleDatePicker extends base_date_picker_1.BaseDatePicker {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = MultipleDatePickerView;
+            this.define(({ Str, List }) => ({
+                value: [List(base_date_picker_1.DateLike), []],
+                separator: [Str, ", "],
+            }));
+        }
     }
     exports.MultipleDatePicker = MultipleDatePicker;
-    _a = MultipleDatePicker;
-    MultipleDatePicker.__name__ = "MultipleDatePicker";
-    (() => {
-        _a.prototype.default_view = MultipleDatePickerView;
-        _a.define(({ Str, List }) => ({
-            value: [List(base_date_picker_1.DateLike), []],
-            separator: [Str, ", "],
-        }));
-    })();
 },
-653: /* models/widgets/multiple_datetime_picker.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+753: /* models/widgets/multiple_datetime_picker.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const base_datetime_picker_1 = require(639) /* ./base_datetime_picker */;
-    const base_date_picker_1 = require(626) /* ./base_date_picker */;
+    const base_datetime_picker_1 = require(736) /* ./base_datetime_picker */;
+    const base_date_picker_1 = require(723) /* ./base_date_picker */;
     class MultipleDatetimePickerView extends base_datetime_picker_1.BaseDatetimePickerView {
         get flatpickr_options() {
             return {
@@ -11315,37 +14235,34 @@
         }
     }
     exports.MultipleDatetimePickerView = MultipleDatetimePickerView;
-    MultipleDatetimePickerView.__name__ = "MultipleDatetimePickerView";
     class MultipleDatetimePicker extends base_datetime_picker_1.BaseDatetimePicker {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = MultipleDatetimePickerView;
+            this.define(({ Str, List }) => ({
+                value: [List(base_date_picker_1.DateLike), []],
+                separator: [Str, ", "],
+            }));
+        }
     }
     exports.MultipleDatetimePicker = MultipleDatetimePicker;
-    _a = MultipleDatetimePicker;
-    MultipleDatetimePicker.__name__ = "MultipleDatetimePicker";
-    (() => {
-        _a.prototype.default_view = MultipleDatetimePickerView;
-        _a.define(({ Str, List }) => ({
-            value: [List(base_date_picker_1.DateLike), []],
-            separator: [Str, ", "],
-        }));
-    })();
 },
-654: /* models/widgets/numeric_input.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+754: /* models/widgets/numeric_input.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const numbro = tslib_1.__importStar(require(248) /* @bokeh/numbro */);
-    const input_widget_1 = require(612) /* ./input_widget */;
-    const tick_formatter_1 = require(194) /* ../formatters/tick_formatter */;
-    const dom_1 = require(63) /* ../../core/dom */;
+    const numbro = tslib_1.__importStar(require(330) /* @bokeh/numbro */);
+    const input_widget_1 = require(708) /* ./input_widget */;
+    const tick_formatter_1 = require(275) /* ../formatters/tick_formatter */;
+    const dom_1 = require(61) /* ../../core/dom */;
     const types_1 = require(8) /* ../../core/util/types */;
-    const assert_1 = require(12) /* ../../core/util/assert */;
-    const inputs = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
+    const assert_1 = require(13) /* ../../core/util/assert */;
+    const inputs = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
     const int_regex = /^[-+]?\d*$/;
     const float_regex = /^[-+]?\d*\.?\d*(?:(?:\d|\d.)[eE][-+]?)*\d*$/;
     class NumericInputView extends input_widget_1.InputWidgetView {
+        old_value;
         connect_signals() {
             super.connect_signals();
             this.connect(this.model.properties.name.change, () => this.input_el.name = this.model.name ?? "");
@@ -11438,10 +14355,20 @@
         }
     }
     exports.NumericInputView = NumericInputView;
-    NumericInputView.__name__ = "NumericInputView";
     class NumericInput extends input_widget_1.InputWidget {
         constructor(attrs) {
             super(attrs);
+        }
+        static {
+            this.prototype.default_view = NumericInputView;
+            this.define(({ Float, Str, Enum, Ref, Or, Nullable }) => ({
+                value: [Nullable(Float), null],
+                placeholder: [Str, ""],
+                mode: [Enum("int", "float"), "int"],
+                format: [Nullable(Or(Str, Ref(tick_formatter_1.TickFormatter))), null],
+                low: [Nullable(Float), null],
+                high: [Nullable(Float), null],
+            }));
         }
         _formatter(value, format) {
             if ((0, types_1.isString)(format)) {
@@ -11461,45 +14388,30 @@
         }
     }
     exports.NumericInput = NumericInput;
-    _a = NumericInput;
-    NumericInput.__name__ = "NumericInput";
-    (() => {
-        _a.prototype.default_view = NumericInputView;
-        _a.define(({ Float, Str, Enum, Ref, Or, Nullable }) => ({
-            value: [Nullable(Float), null],
-            placeholder: [Str, ""],
-            mode: [Enum("int", "float"), "int"],
-            format: [Nullable(Or(Str, Ref(tick_formatter_1.TickFormatter))), null],
-            low: [Nullable(Float), null],
-            high: [Nullable(Float), null],
-        }));
-    })();
 },
-655: /* models/widgets/palette_select.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+755: /* models/widgets/palette_select.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const panes_1 = require(656) /* ../../core/util/panes */;
-    const iterator_1 = require(34) /* ../../core/util/iterator */;
-    const color_1 = require(22) /* ../../core/util/color */;
-    const math_1 = require(11) /* ../../core/util/math */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const panes_1 = require(756) /* ../../core/util/panes */;
+    const iterator_1 = require(15) /* ../../core/util/iterator */;
+    const color_1 = require(23) /* ../../core/util/color */;
+    const math_1 = require(12) /* ../../core/util/math */;
     const array_1 = require(10) /* ../../core/util/array */;
-    const assert_1 = require(12) /* ../../core/util/assert */;
-    const input_widget_1 = require(612) /* ./input_widget */;
-    const inputs_css = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
-    const palette_select_css = tslib_1.__importStar(require(658) /* ../../styles/widgets/palette_select.css */);
-    const item_css = tslib_1.__importStar(require(659) /* ../../styles/widgets/palette_select_item.css */);
-    const pane_css = tslib_1.__importStar(require(660) /* ../../styles/widgets/palette_select_pane.css */);
-    const icons_css = tslib_1.__importStar(require(123) /* ../../styles/icons.css */);
-    const kinds_1 = require(21) /* ../../core/kinds */;
+    const assert_1 = require(13) /* ../../core/util/assert */;
+    const input_widget_1 = require(708) /* ./input_widget */;
+    const inputs_css = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
+    const palette_select_css = tslib_1.__importStar(require(758) /* ../../styles/widgets/palette_select.css */);
+    const item_css = tslib_1.__importStar(require(759) /* ../../styles/widgets/palette_select_item.css */);
+    const pane_css = tslib_1.__importStar(require(760) /* ../../styles/widgets/palette_select_pane.css */);
+    const icons_css = tslib_1.__importStar(require(76) /* ../../styles/icons.css */);
+    const kinds_1 = require(22) /* ../../core/kinds */;
     const Item = (0, kinds_1.Tuple)(kinds_1.Str, (0, kinds_1.Arrayable)(kinds_1.Color));
     class PaletteSelectView extends input_widget_1.InputWidgetView {
-        constructor() {
-            super(...arguments);
-            this._style = new dom_1.InlineStyleSheet();
-            this._style_menu = new dom_1.InlineStyleSheet();
-        }
+        _value_el;
+        _pane;
+        _style = new dom_1.InlineStyleSheet("", "select");
+        _style_menu = new dom_1.InlineStyleSheet("", "menu");
         stylesheets() {
             return [...super.stylesheets(), palette_select_css.default, item_css.default, icons_css.default, this._style];
         }
@@ -11682,70 +14594,46 @@
         }
     }
     exports.PaletteSelectView = PaletteSelectView;
-    PaletteSelectView.__name__ = "PaletteSelectView";
     class PaletteSelect extends input_widget_1.InputWidget {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = PaletteSelectView;
+            this.define(({ Int, Str, List, NonNegative, Positive, Or, Auto }) => ({
+                value: [Str],
+                items: [List(Item)],
+                ncols: [Positive(Int), 1],
+                swatch_width: [NonNegative(Int), 100],
+                swatch_height: [Or(Auto, NonNegative(Int)), "auto"],
+            }));
+        }
     }
     exports.PaletteSelect = PaletteSelect;
-    _a = PaletteSelect;
-    PaletteSelect.__name__ = "PaletteSelect";
-    (() => {
-        _a.prototype.default_view = PaletteSelectView;
-        _a.define(({ Int, Str, List, NonNegative, Positive, Or, Auto }) => ({
-            value: [Str],
-            items: [List(Item)],
-            ncols: [Positive(Int), 1],
-            swatch_width: [NonNegative(Int), 100],
-            swatch_height: [Or(Auto, NonNegative(Int)), "auto"],
-        }));
-    })();
 },
-656: /* core/util/panes.js */ function _(require, module, exports, __esModule, __esExport) {
+756: /* core/util/panes.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const dom_1 = require(63) /* ../dom */;
+    const dom_1 = require(61) /* ../dom */;
     const types_1 = require(8) /* ./types */;
-    const panes_css_1 = tslib_1.__importDefault(require(657) /* ../../styles/panes.css */);
-    const base_css_1 = tslib_1.__importDefault(require(66) /* ../../styles/base.css */);
+    const panes_css_1 = tslib_1.__importDefault(require(757) /* ../../styles/panes.css */);
+    const base_css_1 = tslib_1.__importDefault(require(70) /* ../../styles/base.css */);
     //import {DOMComponentView} from "../dom_view"
     class DropPane {
+        contents;
+        el = (0, dom_1.div)();
+        shadow_el;
+        _open = false;
         get is_open() {
             return this._open;
         }
+        target;
+        orientation;
+        reversed;
+        prevent_hide;
+        extra_stylesheets;
+        class_list;
         constructor(contents, options) {
-            this.el = (0, dom_1.div)();
-            this._open = false;
-            this._on_mousedown = (event) => {
-                if (event.composedPath().includes(this.el)) {
-                    return;
-                }
-                const { prevent_hide } = this;
-                if (prevent_hide instanceof HTMLElement) {
-                    if (event.composedPath().includes(prevent_hide)) {
-                        return;
-                    }
-                }
-                else if (prevent_hide != null) {
-                    if (prevent_hide(event)) {
-                        return;
-                    }
-                }
-                this.hide();
-            };
-            this._on_keydown = (event) => {
-                switch (event.key) {
-                    case "Escape": {
-                        this.hide();
-                        break;
-                    }
-                    default:
-                }
-            };
-            this._on_blur = () => {
-                this.hide();
-            };
             this.contents = contents;
             this.target = options.target;
             this.prevent_hide = options.prevent_hide;
@@ -11753,6 +14641,35 @@
             this.shadow_el = this.el.attachShadow({ mode: "open" });
             this.class_list = new dom_1.ClassList(this.el.classList);
         }
+        _on_mousedown = (event) => {
+            if (event.composedPath().includes(this.el)) {
+                return;
+            }
+            const { prevent_hide } = this;
+            if (prevent_hide instanceof HTMLElement) {
+                if (event.composedPath().includes(prevent_hide)) {
+                    return;
+                }
+            }
+            else if (prevent_hide != null) {
+                if (prevent_hide(event)) {
+                    return;
+                }
+            }
+            this.hide();
+        };
+        _on_keydown = (event) => {
+            switch (event.key) {
+                case "Escape": {
+                    this.hide();
+                    break;
+                }
+                default:
+            }
+        };
+        _on_blur = () => {
+            this.hide();
+        };
         remove() {
             this._unlisten();
             this.el.remove();
@@ -11803,36 +14720,34 @@
         }
     }
     exports.DropPane = DropPane;
-    DropPane.__name__ = "DropPane";
 },
-657: /* styles/panes.css.js */ function _(require, module, exports, __esModule, __esExport) {
+757: /* styles/panes.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    exports.default = `:host{position:absolute;top:100%;min-width:100%;width:auto;height:auto;user-select:none;-webkit-user-select:none;z-index:var(--bokeh-top-level);cursor:pointer;font-size:var(--font-size);background-color:#fff;border:1px solid #ccc;border-radius:var(--border-radius);box-shadow:2px 4px 8px rgba(0, 0, 0, 0.175);}`;
+    exports.default = `:host{position:absolute;top:100%;min-width:100%;width:auto;height:auto;user-select:none;-webkit-user-select:none;z-index:var(--bokeh-top-level);cursor:pointer;font-size:var(--font-size);background-color:var(--background-color);border:var(--border);border-radius:var(--border-radius);box-shadow:var(--box-shadow);}`;
 },
-658: /* styles/widgets/palette_select.css.js */ function _(require, module, exports, __esModule, __esExport) {
+758: /* styles/widgets/palette_select.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.value_input = "bk-value-input";
     exports.value = "bk-value";
     exports.chevron = "bk-chevron";
     exports.default = `.bk-value-input{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:1em;cursor:pointer;}.bk-value{flex-grow:1;}.bk-chevron{width:16px;height:16px;mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-position:center center;-webkit-mask-position:center center;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;}`;
 },
-659: /* styles/widgets/palette_select_item.css.js */ function _(require, module, exports, __esModule, __esExport) {
+759: /* styles/widgets/palette_select_item.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.entry = "bk-entry";
     exports.swatch = "bk-swatch";
     exports.item = "bk-item";
     exports.active = "bk-active";
-    exports.default = `.bk-entry{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:0.5em;}.bk-swatch{width:100px;height:auto;align-self:stretch;}.bk-item{--active-tool-highlight:#26aae1;border:1px solid transparent;}.bk-item.bk-active{border-color:var(--active-tool-highlight);}.bk-item:hover{background-color:#f9f9f9;}.bk-item:focus,.bk-item:focus-visible{outline:1px dotted var(--active-tool-highlight);outline-offset:-1px;}.bk-item::-moz-focus-inner{border:0;}`;
+    exports.default = `.bk-entry{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:0.5em;}.bk-swatch{width:100px;height:auto;align-self:stretch;}.bk-item{border:var(--border-width) var(--border-style) transparent;}.bk-item.bk-active{border-color:var(--highlight-color);}.bk-item:hover{background-color:var(--hover-color);}.bk-item:focus,.bk-item:focus-visible{outline:var(--outline-width) var(--outline-style) var(--highlight-color);outline-offset:-1px;}.bk-item::-moz-focus-inner{border:0;}`;
 },
-660: /* styles/widgets/palette_select_pane.css.js */ function _(require, module, exports, __esModule, __esExport) {
+760: /* styles/widgets/palette_select_pane.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.default = `:host{--number-of-columns:1;padding:5px;display:grid;grid-template-columns:repeat(var(--number-of-columns), 1fr);gap:0.25em;}`;
 },
-661: /* models/widgets/paragraph.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+761: /* models/widgets/paragraph.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const markup_1 = require(642) /* ./markup */;
-    const dom_1 = require(63) /* ../../core/dom */;
+    const markup_1 = require(739) /* ./markup */;
+    const dom_1 = require(61) /* ../../core/dom */;
     class ParagraphView extends markup_1.MarkupView {
         render() {
             super.render();
@@ -11848,28 +14763,25 @@
         }
     }
     exports.ParagraphView = ParagraphView;
-    ParagraphView.__name__ = "ParagraphView";
     class Paragraph extends markup_1.Markup {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = ParagraphView;
+        }
     }
     exports.Paragraph = Paragraph;
-    _a = Paragraph;
-    Paragraph.__name__ = "Paragraph";
-    (() => {
-        _a.prototype.default_view = ParagraphView;
-    })();
 },
-662: /* models/widgets/password_input.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+762: /* models/widgets/password_input.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const text_input_1 = require(610) /* ./text_input */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const password_input_css_1 = tslib_1.__importDefault(require(663) /* ../../styles/widgets/password_input.css */);
-    const icons_css_1 = tslib_1.__importDefault(require(123) /* ../../styles/icons.css */);
+    const text_input_1 = require(706) /* ./text_input */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const password_input_css_1 = tslib_1.__importDefault(require(763) /* ../../styles/widgets/password_input.css */);
+    const icons_css_1 = tslib_1.__importDefault(require(76) /* ../../styles/icons.css */);
     class PasswordInputView extends text_input_1.TextInputView {
+        toggle_el;
         stylesheets() {
             return [...super.stylesheets(), password_input_css_1.default, icons_css_1.default];
         }
@@ -11887,31 +14799,27 @@
         }
     }
     exports.PasswordInputView = PasswordInputView;
-    PasswordInputView.__name__ = "PasswordInputView";
     class PasswordInput extends text_input_1.TextInput {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = PasswordInputView;
+        }
     }
     exports.PasswordInput = PasswordInput;
-    _a = PasswordInput;
-    PasswordInput.__name__ = "PasswordInput";
-    (() => {
-        _a.prototype.default_view = PasswordInputView;
-    })();
 },
-663: /* styles/widgets/password_input.css.js */ function _(require, module, exports, __esModule, __esExport) {
+763: /* styles/widgets/password_input.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.input = "bk-input";
     exports.toggle = "bk-toggle";
     exports.visible = "bk-visible";
-    exports.default = `:host{--toggle-size:14px;--toggle-padding:4px;--toggle-width:calc(var(--toggle-size) + 2*var(--toggle-padding));}.bk-input{padding-right:max();}.bk-toggle{position:absolute;right:0;top:0;width:var(--toggle-width);height:100%;padding:0 var(--toggle-padding);background-color:var(--bokeh-icon-color);mask-image:var(--bokeh-icon-see-off);-webkit-mask-image:var(--bokeh-icon-see-off);mask-size:var(--toggle-size) var(--toggle-size);-webkit-mask-size:var(--toggle-size) var(--toggle-size);mask-position:center center;-webkit-mask-position:center center;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;cursor:pointer;}.bk-toggle.bk-visible{mask-image:var(--bokeh-icon-see-on);-webkit-mask-image:var(--bokeh-icon-see-on);}`;
+    exports.default = `:host{--toggle-size:14px;--toggle-padding:4px;--toggle-width:calc(var(--toggle-size) + 2*var(--toggle-padding));}.bk-input{padding-right:max();}.bk-toggle{position:absolute;right:0;top:0;width:var(--toggle-width);height:100%;padding:0 var(--toggle-padding);background-color:var(--icon-color);mask-image:var(--bokeh-icon-see-off);-webkit-mask-image:var(--bokeh-icon-see-off);mask-size:var(--toggle-size) var(--toggle-size);-webkit-mask-size:var(--toggle-size) var(--toggle-size);mask-position:center center;-webkit-mask-position:center center;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;cursor:pointer;}.bk-toggle.bk-visible{mask-image:var(--bokeh-icon-see-on);-webkit-mask-image:var(--bokeh-icon-see-on);}`;
 },
-664: /* models/widgets/pretext.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+764: /* models/widgets/pretext.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const markup_1 = require(642) /* ./markup */;
-    const dom_1 = require(63) /* ../../core/dom */;
+    const markup_1 = require(739) /* ./markup */;
+    const dom_1 = require(61) /* ../../core/dom */;
     class PreTextView extends markup_1.MarkupView {
         render() {
             super.render();
@@ -11920,25 +14828,200 @@
         }
     }
     exports.PreTextView = PreTextView;
-    PreTextView.__name__ = "PreTextView";
     class PreText extends markup_1.Markup {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = PreTextView;
+        }
     }
     exports.PreText = PreText;
-    _a = PreText;
-    PreText.__name__ = "PreText";
-    (() => {
-        _a.prototype.default_view = PreTextView;
-    })();
 },
-665: /* models/widgets/radio_button_group.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+765: /* models/widgets/progress.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const toggle_button_group_1 = require(617) /* ./toggle_button_group */;
-    const buttons = tslib_1.__importStar(require(608) /* ../../styles/buttons.css */);
+    const indicator_1 = require(766) /* ./indicator */;
+    const signaling_1 = require(17) /* ../../core/signaling */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const enums_1 = require(21) /* ../../core/enums */;
+    const kinds_1 = require(22) /* ../../core/kinds */;
+    const math_1 = require(12) /* ../../core/util/math */;
+    const templating_1 = require(329) /* ../../core/util/templating */;
+    const progress_css = tslib_1.__importStar(require(767) /* ../../styles/widgets/progress.css */);
+    const ProgressMode = (0, kinds_1.Enum)("determinate", "indeterminate");
+    const LabelLocation = (0, kinds_1.Enum)("none", "inline");
+    class ProgressView extends indicator_1.IndicatorView {
+        label_el;
+        value_el;
+        bar_el;
+        connect_signals() {
+            super.connect_signals();
+            const { mode, value, min, max, label, reversed, orientation, disabled, label_location, description } = this.model.properties;
+            this.on_change([mode, value, min, max, label, description], () => this._update_value());
+            this.on_change(reversed, () => this._update_reversed());
+            this.on_change(orientation, () => this._update_orientation());
+            this.on_change(disabled, () => this._update_disabled());
+            this.on_change(label_location, () => this._update_label_location());
+        }
+        stylesheets() {
+            return [...super.stylesheets(), progress_css.default];
+        }
+        render() {
+            super.render();
+            this.el.role = "progress";
+            this.label_el = (0, dom_1.div)({ class: progress_css.label });
+            this.value_el = (0, dom_1.div)({ class: progress_css.value });
+            this.bar_el = (0, dom_1.div)({ class: progress_css.bar }, this.value_el, this.label_el);
+            this._update_value();
+            this._update_disabled();
+            this._update_reversed();
+            this._update_orientation();
+            this._update_label_location();
+            this.shadow_el.append(this.bar_el);
+        }
+        _update_value() {
+            const { value, min, max, label } = this.model;
+            const total = Math.abs(max - min);
+            const index = (0, math_1.clamp)(value, min, max) - min;
+            const percent = index / total * 100;
+            const indeterminate = this.model.indeterminate || !isFinite(percent);
+            this.class_list.toggle(progress_css.indeterminate, indeterminate);
+            this.value_el.style.setProperty("--progress", `${indeterminate ? 0 : percent}%`);
+            const replacer = (_, name, format) => {
+                const val = (() => {
+                    switch (name) {
+                        case "min": return min;
+                        case "max": return max;
+                        case "total": return total;
+                        case "value": return value;
+                        case "index": return index;
+                        case "percent": return percent;
+                        // TODO duration, throughput, ETA
+                        default: return null;
+                    }
+                })();
+                if (val == null) {
+                    return val;
+                }
+                else {
+                    return format != null ? (0, templating_1.sprintf)(format, val) : val.toFixed(0);
+                }
+            };
+            this.label_el.textContent = (() => {
+                if (label != null && !indeterminate) {
+                    return (0, templating_1.process_placeholders)(label, replacer);
+                }
+                else {
+                    return "0%";
+                }
+            })();
+            this.bar_el.title = (() => {
+                const { description } = this.model;
+                if (description != null && !indeterminate) {
+                    return (0, templating_1.process_placeholders)(description, replacer);
+                }
+                else {
+                    return "";
+                }
+            })();
+        }
+        _update_disabled() {
+            const { disabled } = this.model;
+            this.class_list.toggle(progress_css.disabled, disabled);
+        }
+        _update_reversed() {
+            const { reversed } = this.model;
+            this.class_list.toggle(progress_css.reversed, reversed);
+        }
+        _update_orientation() {
+            const { orientation } = this.model;
+            this.class_list.toggle(progress_css.horizontal, orientation == "horizontal");
+            this.class_list.toggle(progress_css.vertical, orientation == "vertical");
+        }
+        _update_label_location() {
+            const { label, label_location } = this.model;
+            this.label_el.classList.toggle(progress_css.hidden, label == null || label_location == "none");
+        }
+    }
+    exports.ProgressView = ProgressView;
+    class Progress extends indicator_1.Indicator {
+        finished = new signaling_1.Signal0(this, "finished");
+        constructor(attrs) {
+            super(attrs);
+        }
+        static {
+            this.prototype.default_view = ProgressView;
+            this.define(({ Bool, Int, Str, Nullable }) => ({
+                mode: [ProgressMode, "determinate"],
+                value: [Int, 0],
+                min: [Int, 0],
+                max: [Int, 100],
+                reversed: [Bool, false],
+                orientation: [enums_1.Orientation, "horizontal"],
+                label: [Nullable(Str), "@{percent}%"],
+                label_location: [LabelLocation, "inline"],
+                description: [Nullable(Str), null],
+            }));
+        }
+        get indeterminate() {
+            return this.mode == "indeterminate";
+        }
+        get has_finished() {
+            return !this.indeterminate && this.value == this.max;
+        }
+        update(n) {
+            if (this.indeterminate) {
+                return false;
+            }
+            const { value, min, max } = this;
+            this.value = (0, math_1.clamp)(value + n, min, max);
+            const { has_finished } = this;
+            if (has_finished) {
+                this.finished.emit();
+            }
+            return has_finished;
+        }
+        increment(n = 1) {
+            return this.update(n);
+        }
+        decrement(n = 1) {
+            this.update(-n);
+        }
+    }
+    exports.Progress = Progress;
+},
+766: /* models/widgets/indicator.js */ function _(require, module, exports, __esModule, __esExport) {
+    __esModule();
+    const widget_1 = require(801) /* ./widget */;
+    class IndicatorView extends widget_1.WidgetView {
+    }
+    exports.IndicatorView = IndicatorView;
+    class Indicator extends widget_1.Widget {
+        constructor(attrs) {
+            super(attrs);
+        }
+    }
+    exports.Indicator = Indicator;
+},
+767: /* styles/widgets/progress.css.js */ function _(require, module, exports, __esModule, __esExport) {
+    __esModule();
+    exports.bar = "bk-bar";
+    exports.value = "bk-value";
+    exports.disabled = "bk-disabled";
+    exports.horizontal = "bk-horizontal";
+    exports.vertical = "bk-vertical";
+    exports.reversed = "bk-reversed";
+    exports.label = "bk-label";
+    exports.hidden = "bk-hidden";
+    exports.indeterminate = "bk-indeterminate";
+    exports.default = `:host{--progress:0%;}.bk-bar{position:relative;display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;background-color:var(--active-bg);border:var(--border);border-radius:var(--border-radius);overflow:hidden;}.bk-value{position:absolute;background-color:var(--active-fg);}:host(.bk-disabled) .bk-bar{background-color:var(--inactive-bg);}:host(.bk-disabled) .bk-value{background-color:var(--inactive-fg);}:host(.bk-horizontal) .bk-bar{width:100%;height:max-content;min-width:3em;min-height:0.5em;}:host(.bk-horizontal) .bk-value{left:0;width:var(--progress);height:100%;}:host(.bk-vertical) .bk-bar{width:max-content;height:100%;min-width:0.5em;min-height:3em;}:host(.bk-vertical) .bk-value{bottom:0;width:100%;height:var(--progress);}:host(.bk-horizontal.bk-reversed) .bk-value{left:unset;right:0;}:host(.bk-vertical.bk-reversed) .bk-value{top:0;bottom:unset;}.bk-label{position:relative;padding:0.25em;}.bk-label.bk-hidden{display:none;}:host(.bk-vertical) .bk-label{writing-mode:vertical-rl;rotate:180deg;}:host(.bk-indeterminate){--indeterminate-size:10%;}:host(.bk-indeterminate) .bk-label{visibility:hidden;}:host(.bk-indeterminate) .bk-value{animation-duration:1.5s;animation-direction:alternate;animation-iteration-count:infinite;animation-timing-function:linear;}:host(.bk-indeterminate.bk-horizontal:not(.bk-disabled)) .bk-value{width:var(--indeterminate-size);animation-name:bk-progress-animation-horizontal;}:host(.bk-indeterminate.bk-vertical:not(.bk-disabled)) .bk-value{height:var(--indeterminate-size);animation-name:bk-progress-animation-vertical;}@keyframes bk-progress-animation-horizontal{from{left:calc(-1 * var(--indeterminate-size));}to{left:100%;}}@keyframes bk-progress-animation-vertical{from{bottom:calc(-1 * var(--indeterminate-size));}to{bottom:100%;}}`;
+},
+768: /* models/widgets/radio_button_group.js */ function _(require, module, exports, __esModule, __esExport) {
+    __esModule();
+    const tslib_1 = require(1) /* tslib */;
+    const toggle_button_group_1 = require(713) /* ./toggle_button_group */;
+    const buttons = tslib_1.__importStar(require(77) /* ../../styles/buttons.css */);
     class RadioButtonGroupView extends toggle_button_group_1.ToggleButtonGroupView {
         change_active(i) {
             if (this.model.active !== i) {
@@ -11953,31 +15036,27 @@
         }
     }
     exports.RadioButtonGroupView = RadioButtonGroupView;
-    RadioButtonGroupView.__name__ = "RadioButtonGroupView";
     class RadioButtonGroup extends toggle_button_group_1.ToggleButtonGroup {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = RadioButtonGroupView;
+            this.define(({ Int, Nullable }) => ({
+                active: [Nullable(Int), null],
+            }));
+        }
     }
     exports.RadioButtonGroup = RadioButtonGroup;
-    _a = RadioButtonGroup;
-    RadioButtonGroup.__name__ = "RadioButtonGroup";
-    (() => {
-        _a.prototype.default_view = RadioButtonGroupView;
-        _a.define(({ Int, Nullable }) => ({
-            active: [Nullable(Int), null],
-        }));
-    })();
 },
-666: /* models/widgets/radio_group.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+769: /* models/widgets/radio_group.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const toggle_input_group_1 = require(620) /* ./toggle_input_group */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const string_1 = require(40) /* ../../core/util/string */;
-    const iterator_1 = require(34) /* ../../core/util/iterator */;
-    const inputs = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
+    const toggle_input_group_1 = require(716) /* ./toggle_input_group */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const string_1 = require(41) /* ../../core/util/string */;
+    const iterator_1 = require(15) /* ../../core/util/iterator */;
+    const inputs = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
     class RadioGroupView extends toggle_input_group_1.ToggleInputGroupView {
         connect_signals() {
             super.connect_signals();
@@ -12015,42 +15094,34 @@
         }
     }
     exports.RadioGroupView = RadioGroupView;
-    RadioGroupView.__name__ = "RadioGroupView";
     class RadioGroup extends toggle_input_group_1.ToggleInputGroup {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = RadioGroupView;
+            this.define(({ Int, Nullable }) => ({
+                active: [Nullable(Int), null],
+            }));
+        }
     }
     exports.RadioGroup = RadioGroup;
-    _a = RadioGroup;
-    RadioGroup.__name__ = "RadioGroup";
-    (() => {
-        _a.prototype.default_view = RadioGroupView;
-        _a.define(({ Int, Nullable }) => ({
-            active: [Nullable(Int), null],
-        }));
-    })();
 },
-667: /* models/widgets/select.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+770: /* models/widgets/select.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const dom_1 = require(63) /* ../../core/dom */;
+    const dom_1 = require(61) /* ../../core/dom */;
     const types_1 = require(8) /* ../../core/util/types */;
     const object_1 = require(9) /* ../../core/util/object */;
-    const input_widget_1 = require(612) /* ./input_widget */;
-    const inputs = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
-    const kinds_1 = require(21) /* ../../core/kinds */;
+    const input_widget_1 = require(708) /* ./input_widget */;
+    const inputs = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
+    const kinds_1 = require(22) /* ../../core/kinds */;
     const Value = kinds_1.Unknown;
     const Label = kinds_1.Str;
     const Options = (0, kinds_1.List)((0, kinds_1.Or)(Label, (0, kinds_1.Tuple)(Value, Label)));
     const OptionsGroups = (0, kinds_1.Dict)(Options);
     const NotSelected = "";
     class SelectView extends input_widget_1.InputWidgetView {
-        constructor() {
-            super(...arguments);
-            this._known_values = new Map();
-        }
         connect_signals() {
             super.connect_signals();
             const { value, options } = this.model.properties;
@@ -12063,6 +15134,7 @@
                 this._update_value();
             });
         }
+        _known_values = new Map();
         options_el() {
             const { _known_values } = this;
             _known_values.clear();
@@ -12128,32 +15200,28 @@
         }
     }
     exports.SelectView = SelectView;
-    SelectView.__name__ = "SelectView";
     class Select extends input_widget_1.InputWidget {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = SelectView;
+            this.define(() => {
+                return {
+                    value: [Value, NotSelected],
+                    options: [(0, kinds_1.Or)(Options, OptionsGroups), []],
+                };
+            });
+        }
     }
     exports.Select = Select;
-    _a = Select;
-    Select.__name__ = "Select";
-    (() => {
-        _a.prototype.default_view = SelectView;
-        _a.define(() => {
-            return {
-                value: [Value, NotSelected],
-                options: [(0, kinds_1.Or)(Options, OptionsGroups), []],
-            };
-        });
-    })();
 },
-668: /* models/widgets/spinner.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+771: /* models/widgets/spinner.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const numeric_input_1 = require(654) /* ./numeric_input */;
-    const p = tslib_1.__importStar(require(18) /* ../../core/properties */);
-    const dom_1 = require(63) /* ../../core/dom */;
+    const numeric_input_1 = require(754) /* ./numeric_input */;
+    const p = tslib_1.__importStar(require(20) /* ../../core/properties */);
+    const dom_1 = require(61) /* ../../core/dom */;
     const { min, max } = Math;
     function debounce(func, wait, immediate = false) {
         //func must works by side effects
@@ -12178,6 +15246,12 @@
     }
     // Inspiration from https://github.com/uNmAnNeR/ispinjs
     class SpinnerView extends numeric_input_1.NumericInputView {
+        wrapper_el;
+        btn_up_el;
+        btn_down_el;
+        _handles;
+        _counter;
+        _interval;
         *buttons() {
             yield this.btn_up_el;
             yield this.btn_down_el;
@@ -12324,42 +15398,58 @@
         }
     }
     exports.SpinnerView = SpinnerView;
-    SpinnerView.__name__ = "SpinnerView";
     class Spinner extends numeric_input_1.NumericInput {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = SpinnerView;
+            this.define(({ Float, Nullable }) => ({
+                value_throttled: [Nullable(Float), p.unset, { readonly: true }],
+                step: [Float, 1],
+                page_step_multiplier: [Float, 10],
+                wheel_wait: [Float, 100],
+            }));
+            this.override({
+                mode: "float",
+            });
+        }
     }
     exports.Spinner = Spinner;
-    _a = Spinner;
-    Spinner.__name__ = "Spinner";
-    (() => {
-        _a.prototype.default_view = SpinnerView;
-        _a.define(({ Float, Nullable }) => ({
-            value_throttled: [Nullable(Float), p.unset, { readonly: true }],
-            step: [Float, 1],
-            page_step_multiplier: [Float, 10],
-            wheel_wait: [Float, 100],
-        }));
-        _a.override({
-            mode: "float",
-        });
-    })();
 },
-669: /* models/widgets/switch.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+772: /* models/widgets/switch.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const toggle_input_1 = require(623) /* ./toggle_input */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const switch_css_1 = tslib_1.__importDefault(require(670) /* ../../styles/widgets/switch.css */);
+    const toggle_input_1 = require(719) /* ./toggle_input */;
+    const kinds_1 = require(124) /* ../common/kinds */;
+    const resolve_1 = require(127) /* ../common/resolve */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const icons_css = tslib_1.__importStar(require(76) /* ../../styles/icons.css */);
+    const switch_css = tslib_1.__importStar(require(773) /* ../../styles/widgets/switch.css */);
     class SwitchView extends toggle_input_1.ToggleInputView {
+        static aria_role = "switch";
+        icon_el;
+        body_el;
+        bar_el;
+        knob_el;
         stylesheets() {
-            return [...super.stylesheets(), switch_css_1.default];
+            return [...super.stylesheets(), icons_css.default, switch_css.default];
         }
-        connect_signals() {
-            super.connect_signals();
-            this.el.addEventListener("keydown", (event) => {
+        _intrinsic_display() {
+            return { inner: this.model.flow_mode, outer: "flex" }; // duplicates `display: flex`
+        }
+        render() {
+            super.render();
+            this.bar_el = (0, dom_1.div)({ class: switch_css.bar });
+            this.knob_el = (0, dom_1.div)({ class: switch_css.knob, tabIndex: 0 });
+            this.icon_el = (0, dom_1.div)({ class: switch_css.icon, role: "img", "aria-hidden": "true" });
+            this.body_el = (0, dom_1.div)({ class: switch_css.body }, this.bar_el, this.knob_el);
+            this.shadow_el.append(this.label_el, this.icon_el, this.body_el);
+            this._update_label();
+            this._update_active();
+            this._update_disabled();
+            this.body_el.addEventListener("click", () => this._toggle_active());
+            this.body_el.addEventListener("keydown", (event) => {
                 switch (event.key) {
                     case "Enter":
                     case " ": {
@@ -12367,54 +15457,62 @@
                         this._toggle_active();
                         break;
                     }
+                    default:
                 }
             });
-            this.el.addEventListener("click", () => this._toggle_active());
         }
-        render() {
-            super.render();
-            this.bar_el = (0, dom_1.div)({ class: "bar" });
-            this.knob_el = (0, dom_1.div)({ class: "knob", tabIndex: 0 });
-            const body_el = (0, dom_1.div)({ class: "body" }, this.bar_el, this.knob_el);
-            this._update_active();
-            this._update_disabled();
-            this.shadow_el.appendChild(body_el);
+        _apply_icon(icon) {
+            if (icon != null) {
+                const icon_el = (0, dom_1.div)({ class: switch_css.icon });
+                this.icon_el.replaceWith(icon_el);
+                this.icon_el = icon_el;
+                (0, resolve_1.apply_icon)(this.icon_el, icon);
+            }
+            else {
+                (0, dom_1.undisplay)(this.icon_el);
+            }
         }
         _update_active() {
-            this.el.classList.toggle("active", this.model.active);
+            const { active, on_icon, off_icon } = this.model;
+            this.el.classList.toggle(switch_css.active, active);
+            this.el.ariaChecked = active ? "true" : "false";
+            this._apply_icon(active ? on_icon : off_icon);
         }
         _update_disabled() {
-            this.el.classList.toggle("disabled", this.model.disabled);
+            this.el.classList.toggle(switch_css.disabled, this.model.disabled);
         }
     }
     exports.SwitchView = SwitchView;
-    SwitchView.__name__ = "SwitchView";
     class Switch extends toggle_input_1.ToggleInput {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = SwitchView;
+            this.define(({ Nullable }) => ({
+                on_icon: [Nullable(kinds_1.IconLike), null],
+                off_icon: [Nullable(kinds_1.IconLike), null],
+            }));
+        }
     }
     exports.Switch = Switch;
-    _a = Switch;
-    Switch.__name__ = "Switch";
-    (() => {
-        _a.prototype.default_view = SwitchView;
-        _a.override({
-            width: 32,
-        });
-    })();
 },
-670: /* styles/widgets/switch.css.js */ function _(require, module, exports, __esModule, __esExport) {
+773: /* styles/widgets/switch.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    exports.default = `:host{cursor:pointer;}:host(.disabled){cursor:default;}:host{--switch-size:16px;--bar-height:10px;}.body{width:100%;height:var(--switch-size);}.bar{position:relative;top:calc(50% - var(--bar-height)/2);height:var(--bar-height);border-radius:calc(var(--bar-height)/2);background-color:#e5e5e5;transition-property:background-color;}.knob{position:absolute;top:0;left:0;width:var(--switch-size);height:var(--switch-size);border-radius:8px;background-color:#adadad;transition-property:left, background-color;}:host(.active) .bar{background-color:#c2d5f7;}:host(.active) .knob{left:calc(100% - var(--switch-size));background-color:#3b80f0;}`;
+    exports.icon = "bk-icon";
+    exports.body = "bk-body";
+    exports.disabled = "bk-disabled";
+    exports.bar = "bk-bar";
+    exports.knob = "bk-knob";
+    exports.active = "bk-active";
+    exports.default = `:host{--switch-width:32px;--switch-size:16px;--bar-height:10px;}:host{display:flex;flex-direction:row;flex-wrap:nowrap;gap:0.5em;}.bk-icon{position:relative;width:var(--switch-size);height:var(--switch-size);mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-position:center center;-webkit-mask-position:center center;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;}.bk-body{position:relative;width:var(--switch-width);height:var(--switch-size);cursor:pointer;}:host(.bk-disabled){cursor:default;}.bk-bar{position:relative;top:calc(50% - var(--bar-height)/2);height:var(--bar-height);border-radius:calc(var(--bar-height)/2);background-color:var(--inactive-bg);transition-property:background-color;}.bk-knob{position:absolute;top:0;left:0;width:var(--switch-size);height:var(--switch-size);border-radius:8px;background-color:var(--inactive-fg);transition-property:left, background-color;}:host(.bk-active) .bk-bar{background-color:var(--active-bg);}:host(.bk-active) .bk-knob{left:calc(100% - var(--switch-size));background-color:var(--active-fg);}`;
 },
-671: /* models/widgets/textarea_input.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+774: /* models/widgets/textarea_input.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const text_like_input_1 = require(611) /* ./text_like_input */;
-    const dom_1 = require(63) /* ../../core/dom */;
-    const inputs = tslib_1.__importStar(require(613) /* ../../styles/widgets/inputs.css */);
+    const text_like_input_1 = require(707) /* ./text_like_input */;
+    const dom_1 = require(61) /* ../../core/dom */;
+    const inputs = tslib_1.__importStar(require(709) /* ../../styles/widgets/inputs.css */);
     class TextAreaInputView extends text_like_input_1.TextLikeInputView {
         connect_signals() {
             super.connect_signals();
@@ -12431,33 +15529,29 @@
         }
     }
     exports.TextAreaInputView = TextAreaInputView;
-    TextAreaInputView.__name__ = "TextAreaInputView";
     class TextAreaInput extends text_like_input_1.TextLikeInput {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = TextAreaInputView;
+            this.define(({ Int }) => ({
+                cols: [Int, 20],
+                rows: [Int, 2],
+            }));
+            this.override({
+                max_length: 500,
+            });
+        }
     }
     exports.TextAreaInput = TextAreaInput;
-    _a = TextAreaInput;
-    TextAreaInput.__name__ = "TextAreaInput";
-    (() => {
-        _a.prototype.default_view = TextAreaInputView;
-        _a.define(({ Int }) => ({
-            cols: [Int, 20],
-            rows: [Int, 2],
-        }));
-        _a.override({
-            max_length: 500,
-        });
-    })();
 },
-672: /* models/widgets/time_picker.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+775: /* models/widgets/time_picker.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const picker_base_1 = require(627) /* ./picker_base */;
-    const kinds_1 = require(21) /* ../../core/kinds */;
-    const enums_1 = require(20) /* ../../core/enums */;
-    const assert_1 = require(12) /* ../../core/util/assert */;
+    const picker_base_1 = require(724) /* ./picker_base */;
+    const kinds_1 = require(22) /* ../../core/kinds */;
+    const enums_1 = require(21) /* ../../core/enums */;
+    const assert_1 = require(13) /* ../../core/util/assert */;
     exports.TimeLike = (0, kinds_1.Or)(kinds_1.Str, kinds_1.Float);
     class TimePickerView extends picker_base_1.PickerBaseView {
         _format_time(date) {
@@ -12530,37 +15624,33 @@
         }
     }
     exports.TimePickerView = TimePickerView;
-    TimePickerView.__name__ = "TimePickerView";
     class TimePicker extends picker_base_1.PickerBase {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = TimePickerView;
+            this.define(({ Bool, Str, Nullable, Positive, Int }) => ({
+                value: [Nullable(exports.TimeLike), null],
+                min_time: [Nullable(exports.TimeLike), null],
+                max_time: [Nullable(exports.TimeLike), null],
+                time_format: [Str, "H:i"],
+                hour_increment: [Positive(Int), 1],
+                minute_increment: [Positive(Int), 1],
+                second_increment: [Positive(Int), 1],
+                seconds: [Bool, false],
+                clock: [enums_1.Clock, "24h"],
+            }));
+        }
     }
     exports.TimePicker = TimePicker;
-    _a = TimePicker;
-    TimePicker.__name__ = "TimePicker";
-    (() => {
-        _a.prototype.default_view = TimePickerView;
-        _a.define(({ Bool, Str, Nullable, Positive, Int }) => ({
-            value: [Nullable(exports.TimeLike), null],
-            min_time: [Nullable(exports.TimeLike), null],
-            max_time: [Nullable(exports.TimeLike), null],
-            time_format: [Str, "H:i"],
-            hour_increment: [Positive(Int), 1],
-            minute_increment: [Positive(Int), 1],
-            second_increment: [Positive(Int), 1],
-            seconds: [Bool, false],
-            clock: [enums_1.Clock, "24h"],
-        }));
-    })();
 },
-673: /* models/widgets/toggle.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+776: /* models/widgets/toggle.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const abstract_button_1 = require(605) /* ./abstract_button */;
-    const bokeh_events_1 = require(53) /* ../../core/bokeh_events */;
-    const buttons = tslib_1.__importStar(require(608) /* ../../styles/buttons.css */);
+    const abstract_button_1 = require(702) /* ./abstract_button */;
+    const bokeh_events_1 = require(80) /* ../../core/bokeh_events */;
+    const buttons = tslib_1.__importStar(require(77) /* ../../styles/buttons.css */);
     class ToggleView extends abstract_button_1.AbstractButtonView {
         connect_signals() {
             super.connect_signals();
@@ -12580,50 +15670,43 @@
         }
     }
     exports.ToggleView = ToggleView;
-    ToggleView.__name__ = "ToggleView";
     class Toggle extends abstract_button_1.AbstractButton {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = ToggleView;
+            this.define(({ Bool }) => ({
+                active: [Bool, false],
+            }));
+            this.override({
+                label: "Toggle",
+            });
+        }
     }
     exports.Toggle = Toggle;
-    _a = Toggle;
-    Toggle.__name__ = "Toggle";
-    (() => {
-        _a.prototype.default_view = ToggleView;
-        _a.define(({ Bool }) => ({
-            active: [Bool, false],
-        }));
-        _a.override({
-            label: "Toggle",
-        });
-    })();
 },
-674: /* models/widgets/sliders/index.js */ function _(require, module, exports, __esModule, __esExport) {
+777: /* models/widgets/sliders/index.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    var categorical_slider_1 = require(675) /* ./categorical_slider */;
+    var categorical_slider_1 = require(778) /* ./categorical_slider */;
     __esExport("CategoricalSlider", categorical_slider_1.CategoricalSlider);
-    var date_range_slider_1 = require(680) /* ./date_range_slider */;
+    var date_range_slider_1 = require(783) /* ./date_range_slider */;
     __esExport("DateRangeSlider", date_range_slider_1.DateRangeSlider);
-    var date_slider_1 = require(683) /* ./date_slider */;
+    var date_slider_1 = require(786) /* ./date_slider */;
     __esExport("DateSlider", date_slider_1.DateSlider);
-    var datetime_range_slider_1 = require(685) /* ./datetime_range_slider */;
+    var datetime_range_slider_1 = require(788) /* ./datetime_range_slider */;
     __esExport("DatetimeRangeSlider", datetime_range_slider_1.DatetimeRangeSlider);
-    var range_slider_1 = require(686) /* ./range_slider */;
+    var range_slider_1 = require(789) /* ./range_slider */;
     __esExport("RangeSlider", range_slider_1.RangeSlider);
-    var slider_1 = require(687) /* ./slider */;
+    var slider_1 = require(790) /* ./slider */;
     __esExport("Slider", slider_1.Slider);
 },
-675: /* models/widgets/sliders/categorical_slider.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+778: /* models/widgets/sliders/categorical_slider.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const abstract_slider_1 = require(676) /* ./abstract_slider */;
+    const abstract_slider_1 = require(779) /* ./abstract_slider */;
     const types_1 = require(8) /* ../../../core/util/types */;
     class CategoricalSliderView extends abstract_slider_1.AbstractSliderView {
-        constructor() {
-            super(...arguments);
-            this.behaviour = "tap";
-        }
+        behaviour = "tap";
         connect_signals() {
             super.connect_signals();
             const { categories } = this.model.properties;
@@ -12639,59 +15722,58 @@
                 start: [this.model.value],
                 step: 1,
                 format: {
-                    to: (value) => categories[value],
+                    to: (value) => categories[Math.round(value)], // value may not be an integer due to noUiSlider's FP math
                     from: (value) => categories.indexOf(value),
                 },
             };
         }
         _calc_from([value]) {
             const { categories } = this.model;
-            return categories[value | 0]; // value may not be an integer due to noUiSlider's FP math
+            return categories[Math.round(value)]; // value may not be an integer due to noUiSlider's FP math
         }
         pretty(value) {
-            return (0, types_1.isNumber)(value) ? this.model.categories[value] : value;
+            // value may not be an integer due to noUiSlider's FP math
+            return (0, types_1.isNumber)(value) ? this.model.categories[Math.round(value)] : value;
         }
     }
     exports.CategoricalSliderView = CategoricalSliderView;
-    CategoricalSliderView.__name__ = "CategoricalSliderView";
     class CategoricalSlider extends abstract_slider_1.AbstractSlider {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = CategoricalSliderView;
+            this.define(({ List, Str }) => ({
+                categories: [List(Str)],
+            }));
+        }
     }
     exports.CategoricalSlider = CategoricalSlider;
-    _a = CategoricalSlider;
-    CategoricalSlider.__name__ = "CategoricalSlider";
-    (() => {
-        _a.prototype.default_view = CategoricalSliderView;
-        _a.define(({ List, Str }) => ({
-            categories: [List(Str)],
-        }));
-    })();
 },
-676: /* models/widgets/sliders/abstract_slider.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+779: /* models/widgets/sliders/abstract_slider.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const nouislider_1 = tslib_1.__importDefault(require(677) /* nouislider */);
-    const p = tslib_1.__importStar(require(18) /* ../../../core/properties */);
-    const dom_1 = require(63) /* ../../../core/dom */;
+    const nouislider_1 = tslib_1.__importDefault(require(780) /* nouislider */);
+    const p = tslib_1.__importStar(require(20) /* ../../../core/properties */);
+    const dom_1 = require(61) /* ../../../core/dom */;
     const array_1 = require(10) /* ../../../core/util/array */;
-    const color_1 = require(22) /* ../../../core/util/color */;
-    const oriented_control_1 = require(618) /* ../oriented_control */;
-    const sliders_css_1 = tslib_1.__importStar(require(678) /* ../../../styles/widgets/sliders.css */), sliders = sliders_css_1;
-    const nouislider_css_1 = tslib_1.__importDefault(require(679) /* ../../../styles/widgets/nouislider.css */);
-    const inputs = tslib_1.__importStar(require(613) /* ../../../styles/widgets/inputs.css */);
+    const color_1 = require(23) /* ../../../core/util/color */;
+    const oriented_control_1 = require(714) /* ../oriented_control */;
+    const sliders_css_1 = tslib_1.__importStar(require(781) /* ../../../styles/widgets/sliders.css */), sliders = sliders_css_1;
+    const nouislider_css_1 = tslib_1.__importDefault(require(782) /* ../../../styles/widgets/nouislider.css */);
+    const inputs = tslib_1.__importStar(require(709) /* ../../../styles/widgets/inputs.css */);
     class AbstractSliderView extends oriented_control_1.OrientedControlView {
-        constructor() {
-            super(...arguments);
-            this.connected = false;
-            this._auto_width = "auto";
-            this._auto_height = "auto";
-        }
+        behaviour;
+        connected = false;
+        group_el;
+        slider_el;
+        title_el;
+        _auto_width = "auto";
+        _auto_height = "auto";
         *controls() {
             yield this.slider_el;
         }
+        _noUiSlider;
         get _steps() {
             return this._noUiSlider.steps;
         }
@@ -12809,33 +15891,30 @@
         }
     }
     exports.AbstractSliderView = AbstractSliderView;
-    AbstractSliderView.__name__ = "AbstractSliderView";
     class AbstractSlider extends oriented_control_1.OrientedControl {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.define(({ Unknown, Bool, Str, Color, Enum, Nullable }) => {
+                return {
+                    title: [Nullable(Str), ""],
+                    show_value: [Bool, true],
+                    value: [Unknown],
+                    value_throttled: [Unknown, p.unset, { readonly: true }],
+                    direction: [Enum("ltr", "rtl"), "ltr"],
+                    tooltips: [Bool, true],
+                    bar_color: [Color, "#e6e6e6"],
+                };
+            });
+            this.override({
+                width: 300, // sliders don't have any intrinsic width
+            });
+        }
     }
     exports.AbstractSlider = AbstractSlider;
-    _a = AbstractSlider;
-    AbstractSlider.__name__ = "AbstractSlider";
-    (() => {
-        _a.define(({ Unknown, Bool, Str, Color, Enum, Nullable }) => {
-            return {
-                title: [Nullable(Str), ""],
-                show_value: [Bool, true],
-                value: [Unknown],
-                value_throttled: [Unknown, p.unset, { readonly: true }],
-                direction: [Enum("ltr", "rtl"), "ltr"],
-                tooltips: [Bool, true],
-                bar_color: [Color, "#e6e6e6"],
-            };
-        });
-        _a.override({
-            width: 300, // sliders don't have any intrinsic width
-        });
-    })();
 },
-677: /* nouislider/dist/nouislider.mjs */ function _(require, module, exports, __esModule, __esExport) {
+780: /* nouislider/dist/nouislider.mjs */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.create = initialize;
     (function (PipsMode) {
@@ -15108,29 +18187,24 @@
         create: initialize,
     };
 },
-678: /* styles/widgets/sliders.css.js */ function _(require, module, exports, __esModule, __esExport) {
+781: /* styles/widgets/sliders.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.slider_title = "bk-slider-title";
     exports.slider_value = "bk-slider-value";
     exports.default = `.bk-slider-title{white-space:nowrap;}.bk-slider-value{font-weight:600;}`;
 },
-679: /* styles/widgets/nouislider.css.js */ function _(require, module, exports, __esModule, __esExport) {
+782: /* styles/widgets/nouislider.css.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     exports.default = `.noUi-target,.noUi-target *{-webkit-touch-callout:none;-webkit-tap-highlight-color:rgba(0, 0, 0, 0);-webkit-user-select:none;-ms-touch-action:none;touch-action:none;-ms-user-select:none;-moz-user-select:none;user-select:none;-moz-box-sizing:border-box;box-sizing:border-box;}.noUi-target{position:relative;}.noUi-base,.noUi-connects{width:100%;height:100%;position:relative;z-index:1;}.noUi-connects{overflow:hidden;z-index:0;}.noUi-connect,.noUi-origin{will-change:transform;position:absolute;z-index:1;top:0;right:0;height:100%;width:100%;-ms-transform-origin:0 0;-webkit-transform-origin:0 0;-webkit-transform-style:preserve-3d;transform-origin:0 0;transform-style:flat;}.noUi-txt-dir-rtl.noUi-horizontal .noUi-origin{left:0;right:auto;}.noUi-vertical .noUi-origin{top:-100%;width:0;}.noUi-horizontal .noUi-origin{height:0;}.noUi-handle{-webkit-backface-visibility:hidden;backface-visibility:hidden;position:absolute;}.noUi-touch-area{height:100%;width:100%;}.noUi-state-tap .noUi-connect,.noUi-state-tap .noUi-origin{-webkit-transition:transform 0.3s;transition:transform 0.3s;}.noUi-state-drag *{cursor:inherit !important;}.noUi-horizontal{height:18px;}.noUi-horizontal .noUi-handle{width:34px;height:28px;right:-17px;top:-6px;}.noUi-vertical{width:18px;}.noUi-vertical .noUi-handle{width:28px;height:34px;right:-6px;bottom:-17px;}.noUi-txt-dir-rtl.noUi-horizontal .noUi-handle{left:-17px;right:auto;}.noUi-target{background:#FAFAFA;border-radius:4px;border:1px solid #D3D3D3;box-shadow:inset 0 1px 1px #F0F0F0, 0 3px 6px -5px #BBB;}.noUi-connects{border-radius:3px;}.noUi-connect{background:#3FB8AF;}.noUi-draggable{cursor:ew-resize;}.noUi-vertical .noUi-draggable{cursor:ns-resize;}.noUi-handle{border:1px solid #D9D9D9;border-radius:3px;background:#FFF;cursor:default;box-shadow:inset 0 0 1px #FFF, inset 0 1px 7px #EBEBEB, 0 3px 6px -3px #BBB;}.noUi-active{box-shadow:inset 0 0 1px #FFF, inset 0 1px 7px #DDD, 0 3px 6px -3px #BBB;}.noUi-handle:before,.noUi-handle:after{content:"";display:block;position:absolute;height:14px;width:1px;background:#E8E7E6;left:14px;top:6px;}.noUi-handle:after{left:17px;}.noUi-vertical .noUi-handle:before,.noUi-vertical .noUi-handle:after{width:14px;height:1px;left:6px;top:14px;}.noUi-vertical .noUi-handle:after{top:17px;}[disabled] .noUi-connect{background:#B8B8B8;}[disabled].noUi-target,[disabled].noUi-handle,[disabled] .noUi-handle{cursor:not-allowed;}.noUi-pips,.noUi-pips *{-moz-box-sizing:border-box;box-sizing:border-box;}.noUi-pips{position:absolute;color:#999;}.noUi-value{position:absolute;white-space:nowrap;text-align:center;}.noUi-value-sub{color:#ccc;font-size:10px;}.noUi-marker{position:absolute;background:#CCC;}.noUi-marker-sub{background:#AAA;}.noUi-marker-large{background:#AAA;}.noUi-pips-horizontal{padding:10px 0;height:80px;top:100%;left:0;width:100%;}.noUi-value-horizontal{-webkit-transform:translate(-50%, 50%);transform:translate(-50%, 50%);}.noUi-rtl .noUi-value-horizontal{-webkit-transform:translate(50%, 50%);transform:translate(50%, 50%);}.noUi-marker-horizontal.noUi-marker{margin-left:-1px;width:2px;height:5px;}.noUi-marker-horizontal.noUi-marker-sub{height:10px;}.noUi-marker-horizontal.noUi-marker-large{height:15px;}.noUi-pips-vertical{padding:0 10px;height:100%;top:0;left:100%;}.noUi-value-vertical{-webkit-transform:translate(0, -50%);transform:translate(0, -50%);padding-left:25px;}.noUi-rtl .noUi-value-vertical{-webkit-transform:translate(0, 50%);transform:translate(0, 50%);}.noUi-marker-vertical.noUi-marker{width:5px;height:2px;margin-top:-1px;}.noUi-marker-vertical.noUi-marker-sub{width:10px;}.noUi-marker-vertical.noUi-marker-large{width:15px;}.noUi-tooltip{display:block;position:absolute;border:1px solid #D9D9D9;border-radius:3px;background:#fff;color:#000;padding:5px;text-align:center;white-space:nowrap;}.noUi-horizontal .noUi-tooltip{-webkit-transform:translate(-50%, 0);transform:translate(-50%, 0);left:50%;bottom:120%;}.noUi-vertical .noUi-tooltip{-webkit-transform:translate(0, -50%);transform:translate(0, -50%);top:50%;right:120%;}.noUi-horizontal .noUi-origin > .noUi-tooltip{-webkit-transform:translate(50%, 0);transform:translate(50%, 0);left:auto;bottom:10px;}.noUi-vertical .noUi-origin > .noUi-tooltip{-webkit-transform:translate(0, -18px);transform:translate(0, -18px);top:auto;right:28px;}.noUi-handle{cursor:grab;cursor:-webkit-grab;}.noUi-handle.noUi-active{cursor:grabbing;cursor:-webkit-grabbing;}.noUi-handle:after,.noUi-handle:before{display:none;}.noUi-tooltip{display:none;white-space:nowrap;}.noUi-handle:hover .noUi-tooltip{display:block;}:host{--slider-size:10px;--handle-width:14px;--handle-height:18px;--handle-right:calc(-1*var(--handle-width)/2);--handle-top:calc(-1*(var(--handle-height) - var(--slider-size))/2 - 1px);--slider-margin:calc((var(--handle-height) - var(--slider-size))/2 + 1px);}.noUi-horizontal{width:100%;height:var(--slider-size);}.noUi-vertical{width:var(--slider-size);height:100%;}.noUi-horizontal .noUi-handle{width:var(--handle-width);height:var(--handle-height);right:var(--handle-right);top:var(--handle-top);}.noUi-vertical .noUi-handle{width:var(--handle-height);height:var(--handle-width);right:var(--handle-top);top:var(--handle-right);}.noUi-target.noUi-horizontal{margin:var(--slider-margin) 0px;}.noUi-target.noUi-vertical{margin:0px var(--slider-margin);}`;
 },
-680: /* models/widgets/sliders/date_range_slider.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+783: /* models/widgets/sliders/date_range_slider.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const tslib_1 = require(1) /* tslib */;
-    const timezone_1 = tslib_1.__importDefault(require(250) /* timezone */);
-    const numerical_range_slider_1 = require(681) /* ./numerical_range_slider */;
+    const numerical_range_slider_1 = require(784) /* ./numerical_range_slider */;
     const types_1 = require(8) /* ../../../core/util/types */;
+    const templating_1 = require(329) /* ../../../core/util/templating */;
     class DateRangeSliderView extends numerical_range_slider_1.NumericalRangeSliderView {
-        constructor() {
-            super(...arguments);
-            this.behaviour = "drag";
-            this.connected = [false, true, false];
-        }
+        behaviour = "drag";
+        connected = [false, true, false];
         _calc_to() {
             const spec = super._calc_to();
             spec.step *= 86400000;
@@ -15138,7 +18212,7 @@
         }
         _formatter(value, format) {
             if ((0, types_1.isString)(format)) {
-                return (0, timezone_1.default)(value, format);
+                return (0, templating_1.datetime)(value, format);
             }
             else {
                 return format.compute(value);
@@ -15146,34 +18220,32 @@
         }
     }
     exports.DateRangeSliderView = DateRangeSliderView;
-    DateRangeSliderView.__name__ = "DateRangeSliderView";
     class DateRangeSlider extends numerical_range_slider_1.NumericalRangeSlider {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = DateRangeSliderView;
+            this.override({
+                format: "%d %b %Y",
+            });
+        }
     }
     exports.DateRangeSlider = DateRangeSlider;
-    _a = DateRangeSlider;
-    DateRangeSlider.__name__ = "DateRangeSlider";
-    (() => {
-        _a.prototype.default_view = DateRangeSliderView;
-        _a.override({
-            format: "%d %b %Y",
-        });
-    })();
 },
-681: /* models/widgets/sliders/numerical_range_slider.js */ function _(require, module, exports, __esModule, __esExport) {
+784: /* models/widgets/sliders/numerical_range_slider.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const base_numerical_slider_1 = require(682) /* ./base_numerical_slider */;
+    const base_numerical_slider_1 = require(785) /* ./base_numerical_slider */;
     class NumericalRangeSliderView extends base_numerical_slider_1.BaseNumericalSliderView {
         _calc_to() {
+            const { start, end, value, step } = this.model;
             return {
                 range: {
-                    min: this.model.start,
-                    max: this.model.end,
+                    min: start,
+                    max: end,
                 },
-                start: this.model.value,
-                step: this.model.step,
+                start: value,
+                step,
             };
         }
         _calc_from(values) {
@@ -15181,24 +18253,54 @@
         }
     }
     exports.NumericalRangeSliderView = NumericalRangeSliderView;
-    NumericalRangeSliderView.__name__ = "NumericalRangeSliderView";
     class NumericalRangeSlider extends base_numerical_slider_1.BaseNumericalSlider {
         constructor(attrs) {
             super(attrs);
         }
+        _clamp(value) {
+            const [lo, hi] = this._bounds();
+            const clamp = (v) => Math.min(Math.max(v, lo), hi);
+            return [clamp(value[0]), clamp(value[1])];
+        }
+        _enforce_bounds() {
+            const { value, value_throttled } = this.properties;
+            const changes = {};
+            if (!value.is_unset) {
+                const [v0, v1] = this.value;
+                const clamped = this._clamp([v0, v1]);
+                if (clamped[0] != v0 || clamped[1] != v1) {
+                    changes.value = clamped;
+                }
+            }
+            if (!value_throttled.is_unset) {
+                const [t0, t1] = this.value_throttled;
+                const clamped = this._clamp([t0, t1]);
+                if (clamped[0] != t0 || clamped[1] != t1) {
+                    changes.value_throttled = clamped;
+                }
+            }
+            else if (changes.value != null) {
+                // copy, so that `value` and `value_throttled` never share one array
+                changes.value_throttled = [...changes.value];
+            }
+            if (changes.value != null || changes.value_throttled != null) {
+                this.setv(changes);
+            }
+        }
     }
     exports.NumericalRangeSlider = NumericalRangeSlider;
-    NumericalRangeSlider.__name__ = "NumericalRangeSlider";
 },
-682: /* models/widgets/sliders/base_numerical_slider.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+785: /* models/widgets/sliders/base_numerical_slider.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const abstract_slider_1 = require(676) /* ./abstract_slider */;
-    const tick_formatter_1 = require(194) /* ../../formatters/tick_formatter */;
+    const tslib_1 = require(1) /* tslib */;
+    const abstract_slider_1 = require(779) /* ./abstract_slider */;
+    const tick_formatter_1 = require(275) /* ../../formatters/tick_formatter */;
+    const p = tslib_1.__importStar(require(20) /* ../../../core/properties */);
     class BaseNumericalSliderView extends abstract_slider_1.AbstractSliderView {
         connect_signals() {
             super.connect_signals();
             const { start, end, step } = this.model.properties;
+            this.on_change([start, end], () => this._update_title());
             this.on_change([start, end, step], () => this._update_slider());
         }
         pretty(value) {
@@ -15206,39 +18308,48 @@
         }
     }
     exports.BaseNumericalSliderView = BaseNumericalSliderView;
-    BaseNumericalSliderView.__name__ = "BaseNumericalSliderView";
     class BaseNumericalSlider extends abstract_slider_1.AbstractSlider {
         constructor(attrs) {
             super(attrs);
         }
+        initialize() {
+            super.initialize();
+            this._enforce_bounds();
+        }
+        connect_signals() {
+            super.connect_signals();
+            const { start, end } = this.properties;
+            this.connect(start.change, () => this._enforce_bounds());
+            this.connect(end.change, () => this._enforce_bounds());
+        }
+        _bounds() {
+            const { start, end } = this.properties;
+            return [
+                start.is_unset ? -Infinity : start.get_value(),
+                end.is_unset ? Infinity : end.get_value(),
+            ];
+        }
+        static {
+            this.define(({ Float, Str, Or, Ref }) => {
+                return {
+                    start: [Float, p.unset],
+                    end: [Float, p.unset],
+                    step: [Float, 1],
+                    format: [Or(Str, Ref(tick_formatter_1.TickFormatter))],
+                };
+            });
+        }
     }
     exports.BaseNumericalSlider = BaseNumericalSlider;
-    _a = BaseNumericalSlider;
-    BaseNumericalSlider.__name__ = "BaseNumericalSlider";
-    (() => {
-        _a.define(({ Float, Str, Or, Ref }) => {
-            return {
-                start: [Float],
-                end: [Float],
-                step: [Float, 1],
-                format: [Or(Str, Ref(tick_formatter_1.TickFormatter))],
-            };
-        });
-    })();
 },
-683: /* models/widgets/sliders/date_slider.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+786: /* models/widgets/sliders/date_slider.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const tslib_1 = require(1) /* tslib */;
-    const timezone_1 = tslib_1.__importDefault(require(250) /* timezone */);
-    const numerical_slider_1 = require(684) /* ./numerical_slider */;
+    const numerical_slider_1 = require(787) /* ./numerical_slider */;
     const types_1 = require(8) /* ../../../core/util/types */;
+    const templating_1 = require(329) /* ../../../core/util/templating */;
     class DateSliderView extends numerical_slider_1.NumericalSliderView {
-        constructor() {
-            super(...arguments);
-            this.behaviour = "tap";
-            this.connected = [true, false];
-        }
+        behaviour = "tap";
+        connected = [true, false];
         _calc_to() {
             const spec = super._calc_to();
             spec.step *= 86400000;
@@ -15246,7 +18357,7 @@
         }
         _formatter(value, format) {
             if ((0, types_1.isString)(format)) {
-                return (0, timezone_1.default)(value, format);
+                return (0, templating_1.datetime)(value, format);
             }
             else {
                 return format.compute(value);
@@ -15254,25 +18365,22 @@
         }
     }
     exports.DateSliderView = DateSliderView;
-    DateSliderView.__name__ = "DateSliderView";
     class DateSlider extends numerical_slider_1.NumericalSlider {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = DateSliderView;
+            this.override({
+                format: "%d %b %Y",
+            });
+        }
     }
     exports.DateSlider = DateSlider;
-    _a = DateSlider;
-    DateSlider.__name__ = "DateSlider";
-    (() => {
-        _a.prototype.default_view = DateSliderView;
-        _a.override({
-            format: "%d %b %Y",
-        });
-    })();
 },
-684: /* models/widgets/sliders/numerical_slider.js */ function _(require, module, exports, __esModule, __esExport) {
+787: /* models/widgets/sliders/numerical_slider.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const base_numerical_slider_1 = require(682) /* ./base_numerical_slider */;
+    const base_numerical_slider_1 = require(785) /* ./base_numerical_slider */;
     class NumericalSliderView extends base_numerical_slider_1.BaseNumericalSliderView {
         _calc_to() {
             const { start, end, value, step } = this.model;
@@ -15295,31 +18403,52 @@
         }
     }
     exports.NumericalSliderView = NumericalSliderView;
-    NumericalSliderView.__name__ = "NumericalSliderView";
     class NumericalSlider extends base_numerical_slider_1.BaseNumericalSlider {
         constructor(attrs) {
             super(attrs);
         }
+        _clamp(value) {
+            const [lo, hi] = this._bounds();
+            return Math.min(Math.max(value, lo), hi);
+        }
+        _enforce_bounds() {
+            const { value, value_throttled } = this.properties;
+            const changes = {};
+            if (!value.is_unset) {
+                const v = this.value;
+                const clamped = this._clamp(v);
+                if (clamped != v) {
+                    changes.value = clamped;
+                }
+            }
+            if (!value_throttled.is_unset) {
+                const t = this.value_throttled;
+                const clamped = this._clamp(t);
+                if (clamped != t) {
+                    changes.value_throttled = clamped;
+                }
+            }
+            else if (changes.value != null) {
+                changes.value_throttled = changes.value;
+            }
+            if (changes.value != null || changes.value_throttled != null) {
+                this.setv(changes);
+            }
+        }
     }
     exports.NumericalSlider = NumericalSlider;
-    NumericalSlider.__name__ = "NumericalSlider";
 },
-685: /* models/widgets/sliders/datetime_range_slider.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+788: /* models/widgets/sliders/datetime_range_slider.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
-    const tslib_1 = require(1) /* tslib */;
-    const timezone_1 = tslib_1.__importDefault(require(250) /* timezone */);
-    const numerical_range_slider_1 = require(681) /* ./numerical_range_slider */;
+    const numerical_range_slider_1 = require(784) /* ./numerical_range_slider */;
     const types_1 = require(8) /* ../../../core/util/types */;
+    const templating_1 = require(329) /* ../../../core/util/templating */;
     class DatetimeRangeSliderView extends numerical_range_slider_1.NumericalRangeSliderView {
-        constructor() {
-            super(...arguments);
-            this.behaviour = "drag";
-            this.connected = [false, true, false];
-        }
+        behaviour = "drag";
+        connected = [false, true, false];
         _formatter(value, format) {
             if ((0, types_1.isString)(format)) {
-                return (0, timezone_1.default)(value, format);
+                return (0, templating_1.datetime)(value, format);
             }
             else {
                 return format.compute(value);
@@ -15327,36 +18456,29 @@
         }
     }
     exports.DatetimeRangeSliderView = DatetimeRangeSliderView;
-    DatetimeRangeSliderView.__name__ = "DatetimeRangeSliderView";
     class DatetimeRangeSlider extends numerical_range_slider_1.NumericalRangeSlider {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = DatetimeRangeSliderView;
+            this.override({
+                format: "%d %b %Y %H:%M:%S",
+                step: 3600000, // 1 hour
+            });
+        }
     }
     exports.DatetimeRangeSlider = DatetimeRangeSlider;
-    _a = DatetimeRangeSlider;
-    DatetimeRangeSlider.__name__ = "DatetimeRangeSlider";
-    (() => {
-        _a.prototype.default_view = DatetimeRangeSliderView;
-        _a.override({
-            format: "%d %b %Y %H:%M:%S",
-            step: 3600000, // 1 hour
-        });
-    })();
 },
-686: /* models/widgets/sliders/range_slider.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+789: /* models/widgets/sliders/range_slider.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const numbro = tslib_1.__importStar(require(248) /* @bokeh/numbro */);
-    const numerical_range_slider_1 = require(681) /* ./numerical_range_slider */;
+    const numbro = tslib_1.__importStar(require(330) /* @bokeh/numbro */);
+    const numerical_range_slider_1 = require(784) /* ./numerical_range_slider */;
     const types_1 = require(8) /* ../../../core/util/types */;
     class RangeSliderView extends numerical_range_slider_1.NumericalRangeSliderView {
-        constructor() {
-            super(...arguments);
-            this.behaviour = "drag";
-            this.connected = [false, true, false];
-        }
+        behaviour = "drag";
+        connected = [false, true, false];
         _formatter(value, format) {
             if ((0, types_1.isString)(format)) {
                 return numbro.format(value, format);
@@ -15367,35 +18489,28 @@
         }
     }
     exports.RangeSliderView = RangeSliderView;
-    RangeSliderView.__name__ = "RangeSliderView";
     class RangeSlider extends numerical_range_slider_1.NumericalRangeSlider {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = RangeSliderView;
+            this.override({
+                format: "0[.]00",
+            });
+        }
     }
     exports.RangeSlider = RangeSlider;
-    _a = RangeSlider;
-    RangeSlider.__name__ = "RangeSlider";
-    (() => {
-        _a.prototype.default_view = RangeSliderView;
-        _a.override({
-            format: "0[.]00",
-        });
-    })();
 },
-687: /* models/widgets/sliders/slider.js */ function _(require, module, exports, __esModule, __esExport) {
-    var _a;
+790: /* models/widgets/sliders/slider.js */ function _(require, module, exports, __esModule, __esExport) {
     __esModule();
     const tslib_1 = require(1) /* tslib */;
-    const numbro = tslib_1.__importStar(require(248) /* @bokeh/numbro */);
-    const numerical_slider_1 = require(684) /* ./numerical_slider */;
+    const numbro = tslib_1.__importStar(require(330) /* @bokeh/numbro */);
+    const numerical_slider_1 = require(787) /* ./numerical_slider */;
     const types_1 = require(8) /* ../../../core/util/types */;
     class SliderView extends numerical_slider_1.NumericalSliderView {
-        constructor() {
-            super(...arguments);
-            this.behaviour = "tap";
-            this.connected = [true, false];
-        }
+        behaviour = "tap";
+        connected = [true, false];
         _formatter(value, format) {
             if ((0, types_1.isString)(format)) {
                 return numbro.format(value, format);
@@ -15406,21 +18521,18 @@
         }
     }
     exports.SliderView = SliderView;
-    SliderView.__name__ = "SliderView";
     class Slider extends numerical_slider_1.NumericalSlider {
         constructor(attrs) {
             super(attrs);
         }
+        static {
+            this.prototype.default_view = SliderView;
+            this.override({
+                format: "0[.]00",
+            });
+        }
     }
     exports.Slider = Slider;
-    _a = Slider;
-    Slider.__name__ = "Slider";
-    (() => {
-        _a.prototype.default_view = SliderView;
-        _a.override({
-            format: "0[.]00",
-        });
-    })();
 },
-}, 603, {"models/widgets/main":603,"models/widgets/index":604,"models/widgets/abstract_button":605,"models/widgets/control":606,"models/widgets/widget":712,"styles/buttons.css":608,"models/widgets/autocomplete_input":609,"models/widgets/text_input":610,"models/widgets/text_like_input":611,"models/widgets/input_widget":612,"styles/widgets/inputs.css":613,"styles/dropdown.css":614,"models/widgets/button":615,"models/widgets/checkbox_button_group":616,"models/widgets/toggle_button_group":617,"models/widgets/oriented_control":618,"models/widgets/checkbox_group":619,"models/widgets/toggle_input_group":620,"styles/widgets/checkbox.css":621,"models/widgets/checkbox":622,"models/widgets/toggle_input":623,"models/widgets/color_picker":624,"models/widgets/date_picker":625,"models/widgets/base_date_picker":626,"models/widgets/picker_base":627,"styles/widgets/flatpickr.css":636,"models/widgets/date_range_picker":637,"models/widgets/datetime_picker":638,"models/widgets/base_datetime_picker":639,"models/widgets/datetime_range_picker":640,"models/widgets/div":641,"models/widgets/markup":642,"styles/clearfix.css":643,"models/widgets/dropdown":644,"styles/caret.css":645,"models/widgets/file_input":646,"models/widgets/help_button":647,"models/widgets/multi_choice":648,"styles/widgets/choices.css":650,"models/widgets/multiselect":651,"models/widgets/multiple_date_picker":652,"models/widgets/multiple_datetime_picker":653,"models/widgets/numeric_input":654,"models/widgets/palette_select":655,"core/util/panes":656,"styles/panes.css":657,"styles/widgets/palette_select.css":658,"styles/widgets/palette_select_item.css":659,"styles/widgets/palette_select_pane.css":660,"models/widgets/paragraph":661,"models/widgets/password_input":662,"styles/widgets/password_input.css":663,"models/widgets/pretext":664,"models/widgets/radio_button_group":665,"models/widgets/radio_group":666,"models/widgets/select":667,"models/widgets/spinner":668,"models/widgets/switch":669,"styles/widgets/switch.css":670,"models/widgets/textarea_input":671,"models/widgets/time_picker":672,"models/widgets/toggle":673,"models/widgets/sliders/index":674,"models/widgets/sliders/categorical_slider":675,"models/widgets/sliders/abstract_slider":676,"styles/widgets/sliders.css":678,"styles/widgets/nouislider.css":679,"models/widgets/sliders/date_range_slider":680,"models/widgets/sliders/numerical_range_slider":681,"models/widgets/sliders/base_numerical_slider":682,"models/widgets/sliders/date_slider":683,"models/widgets/sliders/numerical_slider":684,"models/widgets/sliders/datetime_range_slider":685,"models/widgets/sliders/range_slider":686,"models/widgets/sliders/slider":687}, {});});
+}, 700, {"models/widgets/main":700,"models/widgets/index":701,"models/widgets/abstract_button":702,"models/widgets/control":703,"models/widgets/widget":801,"models/widgets/autocomplete_input":705,"models/widgets/text_input":706,"models/widgets/text_like_input":707,"models/widgets/input_widget":708,"styles/widgets/inputs.css":709,"styles/dropdown.css":710,"models/widgets/button":711,"models/widgets/checkbox_button_group":712,"models/widgets/toggle_button_group":713,"models/widgets/oriented_control":714,"models/widgets/checkbox_group":715,"models/widgets/toggle_input_group":716,"styles/widgets/checkbox.css":717,"models/widgets/checkbox":718,"models/widgets/toggle_input":719,"styles/widgets/toggle_input.css":720,"models/widgets/color_picker":721,"models/widgets/date_picker":722,"models/widgets/base_date_picker":723,"models/widgets/picker_base":724,"styles/widgets/flatpickr.css":733,"models/widgets/date_range_picker":734,"models/widgets/datetime_picker":735,"models/widgets/base_datetime_picker":736,"models/widgets/datetime_range_picker":737,"models/widgets/div":738,"models/widgets/markup":739,"styles/clearfix.css":740,"models/widgets/dropdown":741,"styles/caret.css":742,"models/widgets/file_input":743,"models/widgets/help_button":744,"models/widgets/markdown":745,"models/widgets/multi_choice":748,"styles/widgets/choices.css":750,"models/widgets/multiselect":751,"models/widgets/multiple_date_picker":752,"models/widgets/multiple_datetime_picker":753,"models/widgets/numeric_input":754,"models/widgets/palette_select":755,"core/util/panes":756,"styles/panes.css":757,"styles/widgets/palette_select.css":758,"styles/widgets/palette_select_item.css":759,"styles/widgets/palette_select_pane.css":760,"models/widgets/paragraph":761,"models/widgets/password_input":762,"styles/widgets/password_input.css":763,"models/widgets/pretext":764,"models/widgets/progress":765,"models/widgets/indicator":766,"styles/widgets/progress.css":767,"models/widgets/radio_button_group":768,"models/widgets/radio_group":769,"models/widgets/select":770,"models/widgets/spinner":771,"models/widgets/switch":772,"styles/widgets/switch.css":773,"models/widgets/textarea_input":774,"models/widgets/time_picker":775,"models/widgets/toggle":776,"models/widgets/sliders/index":777,"models/widgets/sliders/categorical_slider":778,"models/widgets/sliders/abstract_slider":779,"styles/widgets/sliders.css":781,"styles/widgets/nouislider.css":782,"models/widgets/sliders/date_range_slider":783,"models/widgets/sliders/numerical_range_slider":784,"models/widgets/sliders/base_numerical_slider":785,"models/widgets/sliders/date_slider":786,"models/widgets/sliders/numerical_slider":787,"models/widgets/sliders/datetime_range_slider":788,"models/widgets/sliders/range_slider":789,"models/widgets/sliders/slider":790}, {});});
 //# sourceMappingURL=bokeh-widgets.js.map

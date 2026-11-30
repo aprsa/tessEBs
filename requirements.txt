@@ -1,0 +1,25 @@
+# Python packages for the TESS EB catalog portal. Versions are pinned so that
+# upgrades only happen deliberately: bump a pin, rebuild the image, re-test.
+# The Docker image installs this file; for local development install
+# requirements-dev.txt instead, which adds what DEBUG mode needs.
+#
+#   pip install -r requirements.txt
+
+# web framework and database driver:
+Django==6.1.3
+django-csv-export-view==2.0.1
+mysqlclient==2.3.2
+
+# science stack:
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+astropy==8.0.3
+astroquery==0.4.11
+
+# interactive plots on the ephemeris page; the page loads the matching BokehJS
+# from the installed package (see the uWSGI command in docker-compose.yaml):
+bokeh==3.10.2
+
+# application server:
+uWSGI==2.0.31

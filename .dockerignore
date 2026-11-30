@@ -1,0 +1,15 @@
+# The build context is only what the image needs: the code for
+# TESSEBS_SOURCE=local builds, and tessEBs/private.py for every build.
+# Everything else (data, dumps, downloads, notebooks, venvs) stays out.
+*
+!catalog/
+!tessEBs/
+!static/
+!manage.py
+!requirements.txt
+
+# generated data and caches inside the directories above:
+catalog/static/catalog/
+static/catalog/
+tessEBs/local/
+**/__pycache__/
