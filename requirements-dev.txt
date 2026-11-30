@@ -1,0 +1,9 @@
+# Local development: settings.py adds mod_wsgi.express to INSTALLED_APPS
+# whenever DEBUG is on (the default outside Docker), for `manage.py runmodwsgi`.
+# mod_wsgi builds against Apache's development files (apache2-dev on Debian),
+# which is why it is kept out of the Docker image.
+#
+#   pip install -r requirements-dev.txt
+
+-r requirements.txt
+mod_wsgi==6.1.1

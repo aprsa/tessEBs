@@ -29,7 +29,7 @@ INSTALLED_APPS = [
 
 if DEBUG:
     INSTALLED_APPS += [
-        'mod_wsgi.server',
+        'mod_wsgi.express',
     ]
 
 MIDDLEWARE = [
@@ -68,6 +68,7 @@ DATABASES = {
         'NAME': private.NAME,
         'USER': private.USER,
         'PASSWORD': private.PASSWORD,
+        'HOST': getattr(private, 'HOST', ''),
         'PORT': private.PORT,
     }
 }
@@ -100,8 +101,6 @@ LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
 
 USE_I18N = True
-
-USE_L10N = True
 
 USE_TZ = True
 
