@@ -1,5 +1,4 @@
-# Secrets (see README); running private.py writes .env for docker compose:
-tessEBs/private.py
+# Settings and secrets of this installation (see .env.example):
 .env
 
 # Local files:

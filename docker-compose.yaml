@@ -1,26 +1,33 @@
+# The settings of this installation come from .env (see .env.example).
+
 services:
   mariadb:
     container_name: tessEBs_db
     # MariaDB LTS release; with MARIADB_AUTO_UPGRADE the container upgrades the
     # system tables when it starts on a database made by an older MariaDB:
     image: mariadb:12.3
-    env_file:
-      - .env
     environment:
+      # the format below makes environment variables mandatory; if missing,
+      # docker compose fails with the error message after the `:?`. See
+      # .env.example for the variables to set in .env.
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?MYSQL_DATABASE missing from .env, aborting.}
+      MYSQL_USER: ${MYSQL_USER:?MYSQL_USER missing from .env, aborting.}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD missing from .env, aborting.}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD missing from .env, aborting.}
       MARIADB_AUTO_UPGRADE: 1
     command: --max_allowed_packet=32505856
     restart: always
     volumes:
-      # a new (empty) database is loaded from the dumps in ./dbinit (*.sql or *.sql.gz):
+      # if database is empty, it will be populated from ./dbinit/*sql or *sql.gz:
       - ./dbinit:/docker-entrypoint-initdb.d:ro
-      - dbdata:/var/lib/mysql
+      # database: $TESSEBS_DBDATA if set (such as ./dbdata), otherwise docker volume dbdata:
+      - ${TESSEBS_DBDATA:-dbdata}:/var/lib/mysql
+      # the socket, shared with the django container and with virtual environments on this host:
       - /tmp/tessEBs/mysqld:/var/run/mysqld
     healthcheck:
       test: ["CMD", "mariadb", "-h", "localhost", "-u${MYSQL_USER}", "-p${MYSQL_PASSWORD}", "-e", "use", "${MYSQL_DATABASE}"]
       timeout: 10s
       retries: 10
-    ports:
-      - "${MYSQL_PORT}:3306"
 
   django:
     container_name: tessEBs_django
@@ -36,21 +43,34 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
+    environment:
+      DJANGO_SETTINGS_MODULE: tessEBs.settings
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY missing from .env, aborting.}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost 127.0.0.1 [::1]}
+      DJANGO_DEBUG: 0
+      # the database is reached through the default socket, mounted above:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      PYTHONUNBUFFERED: 1
+    command: sh -c "uwsgi --http :8080 --wsgi-file tessEBs/wsgi.py --master --processes 4 --threads 2 --log-x-forwarded-for --static-map /static/bokeh=/opt/bokehjs --static-map2 /static=/srv/www/tessEBs --log-5xx"
+    restart: always
     volumes:
       - ./catalog/static:/srv/www/tessEBs/catalog/static
       - ./static:/srv/www/tessEBs/static
       - /tmp/tessEBs/mysqld:/var/run/mysqld
-      # the same socket at its host path, so one HOST in private.py works both here and in a venv:
-      - /tmp/tessEBs/mysqld:/tmp/tessEBs/mysqld
     working_dir: /srv/www/tessEBs
-    command: sh -c "uwsgi --http :8080 --wsgi-file tessEBs/wsgi.py --master --processes 4 --threads 2 --log-x-forwarded-for --static-map /static/bokeh=/opt/bokehjs --static-map2 /static=/srv/www/tessEBs --log-5xx"
-    restart: always
     ports:
-      - "8080:8080"
-    environment:
-      DJANGO_SETTINGS_MODULE: tessEBs.settings
-      PYTHONUNBUFFERED: 1
-      DEBUG: 0
-      ALLOWED_HOSTS: localhost 127.0.0.1 [::1]
+      # reachable from this host only; a reverse proxy (such as apache) serves it to the world:
+      - "127.0.0.1:8080:8080"
+    # probe a cheap Django view through uwsgi so that hung workers show up as "unhealthy";
+    # 127.0.0.1 (uwsgi binds IPv4 only) + Host: localhost (must be in DJANGO_ALLOWED_HOSTS):
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "-m", "5", "-H", "Host: localhost", "http://127.0.0.1:8080/search"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
 volumes:
   dbdata:

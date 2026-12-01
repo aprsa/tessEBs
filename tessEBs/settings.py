@@ -1,19 +1,40 @@
 """
 Django settings for tessEBs project.
+
+Everything that differs between installations (secrets, database access, host
+names) comes from environment variables, listed in .env.example. Outside docker
+they are read from .env in the project root; inside docker, compose passes them
+to the container.
 """
 
 import os
-from . import private
+
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-SECRET_KEY = private.SECRET_KEY
+# Outside docker, load environment variables from .env; note that `load_dotenv()`
+# does *not* overwrite existing environment variables.
+
+load_dotenv(os.path.join(BASE_DIR, '.env'))
+
+
+def env(name, default=None):
+    """Returns environment variable `name`; guards against missing values."""
+    value = os.environ.get(name, default)
+    if value is None:
+        raise ImproperlyConfigured(f'{name} is not set; see .env.example')
+    return value
+
+
+SECRET_KEY = env('DJANGO_SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', '1') == '1'
+DEBUG = env('DJANGO_DEBUG', '1') == '1'
 
-ALLOWED_HOSTS = private.ALLOWED_HOSTS
+ALLOWED_HOSTS = env('DJANGO_ALLOWED_HOSTS', 'localhost 127.0.0.1 [::1]').split()
 
 # Application definition
 
@@ -64,12 +85,14 @@ WSGI_APPLICATION = 'tessEBs.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': private.ENGINE,
-        'NAME': private.NAME,
-        'USER': private.USER,
-        'PASSWORD': private.PASSWORD,
-        'HOST': getattr(private, 'HOST', ''),
-        'PORT': private.PORT,
+        'ENGINE': 'django.db.backends.mysql',  # mariadb (or mysql)
+        'NAME': env('MYSQL_DATABASE'),
+        'USER': env('MYSQL_USER'),
+        'PASSWORD': env('MYSQL_PASSWORD'),
+        # a unix socket path or a host name; empty means the default local socket:
+        'HOST': env('DB_HOST', ''),
+        # the TCP port, used only with a host name; empty means the default port:
+        'PORT': env('DB_PORT', ''),
     }
 }
 

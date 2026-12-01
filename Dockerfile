@@ -33,13 +33,10 @@ RUN ln -s "$(python -c 'import bokeh, os; print(os.path.join(os.path.dirname(bok
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1
-ENV DJANGO_ALLOWED_HOSTS="localhost 127.0.0.1 [::1]"
 
-# The TESS EB portal:
+# The TESS EB portal; the image holds no secrets, docker compose passes the
+# settings from .env to the container when it starts:
 COPY --from=source / /srv/www/tessEBs
 
-# Copy secrets (always from the local checkout, they are not on github):
-COPY tessEBs/private.py /srv/www/tessEBs/tessEBs/private.py
-
-# Open port 8080 to localhost:
+# uWSGI listens on port 8080:
 EXPOSE 8080

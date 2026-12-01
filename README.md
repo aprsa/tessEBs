@@ -6,29 +6,23 @@ This code utilizes [django](https://www.djangoproject.com/) to create and mainta
 
 The tessEBs backend and website can be run from docker containers: the database runs on the mariadb LTS image (12.3) and the website on python:3.14-trixie, with the Python packages installed from the pinned `requirements.txt` and served by uwsgi.
 
-To build and deploy a dockerized tessEBs image, issue:
+To build and deploy a dockerized tessEBs image, create `.env` with the settings of this installation (see [Settings](#settings) below), then issue:
 
 ```bash
 docker compose up --build -d
 ```
 
-By default the image is built from the `main` branch on github (production). The source of the code is set by three variables, taken from the shell or from `.env`:
-
-| Variable | Default | Meaning |
-|----------|---------|---------|
-| `TESSEBS_SOURCE` | `git` | `git` builds `TESSEBS_REF` of `TESSEBS_REMOTE`; `local` builds the local checkout as it is, uncommitted changes included (development) |
-| `TESSEBS_REMOTE` | `https://github.com/aprsa/tessEBs.git` | repository to build from, e.g. a fork |
-| `TESSEBS_REF` | `main` | branch (or tag) to build |
-
-For example, to build and run the local checkout:
+By default the image is built from the `main` branch on github (production); `TESSEBS_SOURCE`, `TESSEBS_REMOTE` and `TESSEBS_REF` select another source (see [Settings](#settings)). For example, to build and run the local checkout:
 
 ```bash
 TESSEBS_SOURCE=local docker compose up --build -d
 ```
 
-`tessEBs/private.py` is always taken from the local checkout.
+The image holds no secrets: docker compose passes the settings from `.env` to the containers when they start.
 
-When the database volume is empty (a new deployment, or after `docker compose down -v`), mariadb loads the dumps that are in `dbinit/` (`*.sql` or `*.sql.gz`); put the latest dump there to build the database from scratch, then run `manage.py migrate`.
+The website is published on `127.0.0.1:8080`, so only the host itself can reach it; a reverse proxy (such as apache) serves it to the world. Mariadb publishes no port: the django container, and virtual environments on the host, connect through its socket in `/tmp/tessEBs/mysqld/`.
+
+Mariadb keeps the database files in a docker volume; to keep them in a directory on the host instead, set `TESSEBS_DBDATA` in `.env` (for example, `TESSEBS_DBDATA=./dbdata`). When the database is empty (a new deployment, or after `docker compose down -v`), mariadb loads the dumps that are in `dbinit/` (`*.sql` or `*.sql.gz`); put the latest dump there to build the database from scratch, then run `manage.py migrate`.
 
 ## Database structure
 
@@ -55,25 +49,34 @@ To deploy the database (and the website) locally:
 * initialize a virtual environment
 * install the python packages with `pip install -r requirements-dev.txt`, and mariadb
 * create an empty `tessEBs` database
-* create `tessEBs/private.py` to set up the server and a link to the database
+* copy `.env.example` to `.env` and fill it in (see [Settings](#settings) below)
 * run top-level `manage.py` to make all database migrations.
 
-### Setting up credentials
+### Settings
 
-Typically, all settings that pertain to the database and the website reside in `tessEBs/settings.py`. This is certainly a distinct possibility, but given that this file is shared publicly on github, it would be impractical to keep the actual version on github and using a local version in production. Instead, we keep all credentials in the `tessEBs/private.py` file. The minimal contents are:
+Everything that differs between installations (secrets, database access, host names) is set by environment variables, kept in `.env` in the project root. `.env` is never committed; start from the template, which lists and explains all variables:
 
-```text
-# tessEBs/private.py
-SECRET_KEY = '[production key as it appears originally in settings.py]'
-ENGINE = 'django.db.backends.mysql'  # works for mariadb and mysql
-NAME = 'tessEBs'  # name of the mariadb database; has to be tessEBs if settings.py remains unchanged
-USER = 'user'  # mariadb username with full access to the database
-PASSWORD = 'password'  # mariadb password with full access to the database
-ALLOWED_HOSTS = ['allowed_hostname']  # hostname(s) that have access to the database
-HOST = '/tmp/tessEBs/mysqld/mysqld.sock'  # optional: database socket (or host name); the default is the local socket
+```bash
+cp .env.example .env
 ```
 
-The `HOST` above is the socket of the dockerized mariadb; it works both inside the django container and from a virtual environment on the host. Leave it out to use a locally installed mariadb.
+docker compose reads `.env` automatically, and so does django when it runs outside docker (`manage.py`, `runmodwsgi`). A variable that is already set in the shell takes precedence over `.env`. Put secrets and passwords in single quotes, so that no character in them is special.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `DJANGO_SECRET_KEY` | required | django's secret key, a long random string; for example, the output of `python -c "import secrets; print(secrets.token_urlsafe(50))"` |
+| `DJANGO_ALLOWED_HOSTS` | `localhost 127.0.0.1 [::1]` | host names that the site answers to, separated by spaces; keep `localhost`, which the docker healthcheck uses |
+| `DJANGO_DEBUG` | `1` | debug mode (`1` or `0`) when django runs outside docker; docker always runs with `0` |
+| `MYSQL_DATABASE` | required | name of the database; docker compose creates it, and the user below, when mariadb starts on an empty database |
+| `MYSQL_USER` | required | database user with full access to the database |
+| `MYSQL_PASSWORD` | required | password of that user |
+| `MYSQL_ROOT_PASSWORD` | required by docker | mariadb root password; only the mariadb container uses it |
+| `DB_HOST` | the local socket | where django finds the database outside docker: a unix socket or a host name; `/tmp/tessEBs/mysqld/mysqld.sock` is the socket of the dockerized mariadb, and without `DB_HOST` django connects to a mariadb installed on the host |
+| `DB_PORT` | `3306` | TCP port of the database; used only when `DB_HOST` is a host name |
+| `TESSEBS_SOURCE` | `git` | where docker gets the code: `git` builds `TESSEBS_REF` of `TESSEBS_REMOTE`; `local` builds the local checkout as it is, uncommitted changes included (development) |
+| `TESSEBS_REMOTE` | `https://github.com/aprsa/tessEBs.git` | repository that docker builds from, such as a fork |
+| `TESSEBS_REF` | `main` | branch (or tag) that docker builds |
+| `TESSEBS_DBDATA` | `dbdata` (a docker volume) | where mariadb keeps the database files: a docker volume, or a directory on the host, such as `./dbdata` |
 
 ## Running a server:
 
