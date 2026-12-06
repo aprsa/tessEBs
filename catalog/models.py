@@ -3,12 +3,15 @@ from . import backend
 from .pipeline import run_lombscargle, run_bls
 from .provenances import get_provenance
 
+import logging
 import os
 import numpy as np
 import matplotlib.pyplot as plt
 from astropy.io import fits
 from astropy.table import Table
 from typing import TYPE_CHECKING
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     # only in Pylance's bundled Django stubs; at runtime Django builds this manager class on the fly:
@@ -104,11 +107,93 @@ class TIC(models.Model):
         verbose_name_plural = 'TICs'
 
     @classmethod
+    def update_meta(cls, tess_id):
+        """
+        Looks up the metadata of a TIC at MAST, SIMBAD and the local TIC - Gaia
+        crossmatch, and adds the TIC to the database or updates the stored one.
+
+        A value that the lookup does not return (say, because SIMBAD is down)
+        leaves the stored value alone. Sectors and provenances are only ever
+        added. Changes to an existing TIC are recorded in the history of its EBs.
+
+        Parameters
+        ----------
+        tess_id : int, required
+            TESS ID of the target star.
+
+        Returns
+        -------
+        tuple
+            (tic, changes, warnings): the TIC; what changed, as 'field: old -> new'
+            (['added'] for a new TIC); and what could not be looked up or stored,
+            as messages for the curator.
+
+        Raises
+        ------
+        ValueError
+            If the TIC is not found in the MAST database.
+        backend.ServiceUnavailable
+            If MAST does not answer.
+        """
+
+        meta = dict(backend.download_meta(tess_id))
+        if meta.pop('status') != 'success':
+            raise ValueError(f'TIC {tess_id} not found in the MAST database.')
+
+        sector_ids = set(meta.pop('sectors'))
+        provenance_names = meta.pop('provenances')
+        warnings = meta.pop('warnings')
+        found = {name: value for name, value in meta.items() if value is not None}
+
+        with transaction.atomic():
+            tic, created = cls.objects.select_for_update().get_or_create(tess_id=tess_id, defaults=found)
+            changes = ['added'] if created else []
+
+            if not created:
+                for name, value in found.items():
+                    old = getattr(tic, name)
+                    if old != value:
+                        changes.append(f'{name}: {"none" if old is None else old} -> {value}')
+                        setattr(tic, name, value)
+                if changes:
+                    tic.save()
+
+            # add sectors that are new for this TIC, as long as the sector table has them:
+            new_ids = sector_ids - set(tic.sectors.values_list('sector_id', flat=True))
+            new_sectors = list(Sector.objects.filter(sector_id__in=new_ids).order_by('sector_id'))
+            if new_sectors:
+                tic.sectors.add(*new_sectors)
+                if not created:
+                    changes.append('sectors added: ' + ', '.join(str(s) for s in new_sectors))
+            missing = sorted(new_ids - {s.sector_id for s in new_sectors})
+            if missing:
+                plural = len(missing) > 1
+                warnings.append(
+                    f'The sector table does not have sector{"s" if plural else ""} '
+                    f'{", ".join(str(s) for s in missing)} yet, so this TIC was not linked to {"them" if plural else "it"}.'
+                )
+
+            # add provenances that are new for this TIC:
+            known = set(tic.provenances.values_list('name', flat=True))
+            new_provenances = [name for name in sorted(provenance_names) if name not in known]
+            for name in new_provenances:
+                provenance, _ = Provenance.objects.get_or_create(name=name)
+                tic.provenances.add(provenance)
+            if new_provenances and not created:
+                changes.append('provenances added: ' + ', '.join(new_provenances))
+
+            ebs = EB.objects.filter(tic=tic)
+            if changes and ebs.exists():
+                HistoryEntry.bulk_add('metadata refreshed: ' + '; '.join(changes), ebs)
+
+        return tic, changes, warnings
+
+    @classmethod
     def from_mast(cls, tess_id, **kwargs):
         """
         Pulls the TIC data from MAST and creates a new instance of the TIC class.
         If the TIC is already in the database, it will update the information
-        from MAST.
+        from MAST (see `update_meta`).
 
         Parameters
         ----------
@@ -136,35 +221,14 @@ class TIC(models.Model):
         ------
         ValueError
             If the TIC is not found in the MAST database.
-            If the sector is not found in the internal database.
+        backend.ServiceUnavailable
+            If MAST does not answer.
         """
 
-        meta = backend.download_meta(tess_id)
-        status = meta.pop('status')
-        if status != 'success':
-            raise ValueError(f'TIC {tess_id} not found in the MAST database.')
-
-        sectors = meta.pop('sectors')
-        provenances = meta.pop('provenances')
-
-        # if the TIC is already in the database, use it; otherwise instantiate a new one:
-        tic, created = cls.objects.get_or_create(tess_id=tess_id, defaults=meta)
-
-        # if new TIC, save it to assign an ID:
-        if created:
-            tic.save()
-
-        # add sectors:
-        for sector_id in sectors:
-            sobj = Sector.objects.get(sector_id=sector_id)
-            if sobj is None:
-                raise ValueError(f'sector {sector_id} not found in the database.')
-            tic.sectors.add(Sector.objects.get(sector_id=sector_id))
-
-        # add provenances:
-        for pname in provenances:
-            prov, _ = Provenance.objects.get_or_create(name=pname)
-            tic.provenances.add(prov)
+        tic, _, warnings = cls.update_meta(tess_id)
+        for warning in warnings:
+            logger.warning('TIC %s: %s', tess_id, warning)
+        provenances = tic.provenances.values_list('name', flat=True)
 
         # download and syndicate data if requested:
         if kwargs.get('syndicate_data', True):
