@@ -11,7 +11,7 @@ from django.contrib import admin
 from django.contrib.auth.models import User
 from django.forms.models import model_to_dict
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 from pyvo.dal import DALServiceError
 
 from . import backend
@@ -439,3 +439,62 @@ class TICUpdateMetaTests(TestCase):
         with mock.patch('catalog.backend.download_meta', return_value=meta()):
             response = self.client.post(reverse('add_or_update_tic'), {'tess_id': self.tic.tess_id}, HTTP_REFERER='https://example.com/')
         self.assertRedirects(response, reverse('details', kwargs={'tess_id': self.tic.tess_id}), fetch_redirect_response=False)
+
+
+class SearchTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        source = EphemerisSource.objects.create(model='manual', author='A. Curator')
+        for tess_id, Tmag, periods in ((91961, 9.0, (1.5, 3.0)), (191961, 8.0, (2.0,)), (919610, 8.0, (2.5,)), (5, 7.0, (4.0,))):
+            tic = TIC.objects.create(tess_id=tess_id, Tmag=Tmag)
+            for signal_id, period in enumerate(periods, start=1):
+                ephemeris = Ephemeris.objects.create(tic=tic, source=source, bjd0=1000.0, period=period)
+                EB.objects.create(tic=tic, signal_id=signal_id, in_catalog=True, ephemeris=ephemeris)
+
+    def search(self, **params):
+        response = self.client.get(reverse('search_results'), params)
+        self.assertEqual(response.status_code, 200)
+        return response, [(eb.tic.tess_id, eb.signal_id) for eb in response.context['page_of_EBs']]
+
+    def test_signal_links_resolve_to_the_signal(self):
+        self.assertEqual(resolve('/0000091961.02').kwargs, {'tess_id': 91961, 'signal_id': 2})
+        self.assertEqual(resolve('/0000091961.TESS-SPOC').kwargs, {'tess_id': 91961, 'provenance_name': 'TESS-SPOC'})
+        self.assertEqual(resolve('/0000091961.TESS-SPOC.02').kwargs, {'tess_id': 91961, 'provenance_name': 'TESS-SPOC', 'signal_id': 2})
+
+    def test_quick_search_by_displayed_or_prefixed_id(self):
+        for query in ('91961', '0000091961', 'TIC 0000091961', ' tic91961 '):
+            with self.subTest(query=query):
+                _, found = self.search(tic=query)
+                self.assertEqual(found, [(91961, 1), (91961, 2), (191961, 1), (919610, 1)])
+
+    def test_quick_search_shows_the_ephemeris(self):
+        response, _ = self.search(tic='5')
+        self.assertContains(response, '<th>t0 [BJD]</th>')
+        self.assertContains(response, '<th>P0 [days]</th>')
+        self.assertContains(response, '4.0000000')
+
+    def test_ordering(self):
+        _, found = self.search(order_by='tic__Tmag', then_order_by='none')
+        self.assertEqual(found, [(5, 1), (191961, 1), (919610, 1), (91961, 1), (91961, 2)])  # ties by TESS ID, then signal
+        _, found = self.search(order_by='ephemeris__period', then_order_by='tic__Tmag')
+        self.assertEqual(found, [(91961, 1), (191961, 1), (919610, 1), (91961, 2), (5, 1)])
+
+    def test_missing_or_unknown_ordering_falls_back_to_tess_id(self):
+        for params in ({}, {'order_by': 'password'}, {'order_by': 'tic__Tmag; DROP', 'then_order_by': '-x'}):
+            with self.subTest(params=params):
+                _, found = self.search(**params)
+                self.assertEqual(found, [(5, 1), (91961, 1), (91961, 2), (191961, 1), (919610, 1)])
+
+    def test_filters(self):
+        _, found = self.search(order_by='tic__tess_id', **{'tic__Tmag_min': '7.5', 'ephemeris__period_max': '2.5'})
+        self.assertEqual(found, [(91961, 1), (191961, 1), (919610, 1)])
+
+    def test_bad_numbers_are_a_bad_request(self):
+        for value in ('abc', 'nan', 'inf', '1e999'):
+            with self.subTest(value=value):
+                response = self.client.get(reverse('search_results'), {'order_by': 'tic__tess_id', 'tic__Tmag_min': value})
+                self.assertEqual(response.status_code, 400)
+
+    def test_unknown_display_format_is_paginated_html(self):
+        response, _ = self.search(display_format='xml')
+        self.assertEqual(response.context['format'], 'html')

@@ -7,8 +7,10 @@ urlpatterns = [
     # website views:
     path('', views.MainView.as_view(), name='main'),
     path('<int:tess_id>.<str:provenance_name>.<int:signal_id>', views.DetailsView.as_view(), name='details'),
-    path('<int:tess_id>.<str:provenance_name>', views.DetailsView.as_view(), name='details'),
+    # the signal route has to come before the provenance route, because str also
+    # matches digits: 0000091961.02 is signal 2, not a provenance named '02':
     path('<int:tess_id>.<int:signal_id>', views.DetailsView.as_view(), name='details'),
+    path('<int:tess_id>.<str:provenance_name>', views.DetailsView.as_view(), name='details'),
     path('<int:tess_id>', views.DetailsView.as_view(), name='details'),
     path('about', TemplateView.as_view(template_name='static/about.html'), name='about'),
     path('help', TemplateView.as_view(template_name='static/help.html'), name='help'),
