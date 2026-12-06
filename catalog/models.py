@@ -146,7 +146,7 @@ class TIC(models.Model):
         found = {name: value for name, value in meta.items() if value is not None}
 
         with transaction.atomic():
-            tic, created = cls.objects.get_or_create(tess_id=tess_id, defaults=found)
+            tic, created = cls.objects.select_for_update().get_or_create(tess_id=tess_id, defaults=found)
             changes = ['added'] if created else []
 
             if not created:
