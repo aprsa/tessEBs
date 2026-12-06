@@ -616,7 +616,9 @@ class EB(models.Model):
         LCF = 'LCF', 'Light Curve File (LCF)'
     source = models.CharField(max_length=3, choices=ObjectSource.choices, default=ObjectSource.LCF)
 
-    ephemeris = models.OneToOneField('catalog.Ephemeris', on_delete=models.SET_NULL, null=True, blank=True, related_name='ephemeris')
+    # several EBs can share an ephemeris: the same signal in blended sources, or
+    # recorded from more than one data source:
+    ephemeris = models.ForeignKey('catalog.Ephemeris', on_delete=models.SET_NULL, null=True, blank=True, related_name='ebs')
     morph_coeff = models.FloatField('morphology coefficient', null=True, blank=True)
 
     # eclipse properties:
@@ -649,64 +651,112 @@ class EB(models.Model):
         verbose_name_plural = 'EBs'
 
     def save(self, *args, **kwargs):
-        # we are overloading the save() method to be able to test for
-        # duplicates, handle many-to-many relationships, to generate
-        # supporting plots and to auto-increment the id.
+        """
+        Save the EB. Passing any of the ingest keyword arguments (`origin`,
+        `sectors`, `tol`, `force_adding`) when saving a new EB checks it
+        against the EBs already recorded for its TIC:
 
-        # if there are no args/kwargs, revert to built-in save():
-        if len(args) == 0 and len(kwargs) == 0:
-            super(EB, self).save()
+        * the first EB of a TIC is saved as signal 1;
+        * an EB without a period is refused if the TIC already has EBs;
+        * an EB whose period is within `tol` of an existing EB's period is
+          refused;
+        * otherwise, if the TIC has an EB without a period, that EB is taken
+          to be this signal: its ephemeris is filled in, `origin` and `sectors`
+          are added to it, and this instance is reloaded as that EB. The other
+          fields of the existing EB are kept;
+        * otherwise the EB is saved as a new signal, numbered after the
+          highest existing signal id.
+
+        Pass `force_adding=True` to skip these checks and always save a new
+        signal. Without ingest keyword arguments, or for an EB that is
+        already saved, this is the regular Django save().
+
+        Parameters
+        ----------
+        origin : Origin, optional
+            Origin to add to the EB.
+        sectors : iterable of Sector, optional
+            Sectors to add to the EB.
+        tol : float, optional
+            Tolerance, in days, for two periods to be the same signal;
+            default 1e-3.
+        force_adding : bool, optional
+            Save as a new signal even if the checks above would refuse it;
+            default False.
+        """
+
+        RECOGNIZED_KWARGS = [
+            'origin',        # add an origin to the EB (Origin instance)
+            'sectors',
+            'tol',
+            'force_adding'
+        ]
+
+        ingest = {name: kwargs.pop(name) for name in RECOGNIZED_KWARGS if name in kwargs}
+
+        origin = ingest.get('origin', None)
+        sectors = ingest.get('sectors', [])
+
+        existing_eb = self.pk is not None
+        force_add = ingest.get('force_adding', False)
+
+        # plain saves and updates of saved EBs skip the ingest checks:
+        if not ingest or existing_eb:
+            super().save(*args, **kwargs)
+            if ingest:
+                self.sectors.add(*sectors)
+                if origin is not None:
+                    self.origin.add(origin)
             return
 
-        origin = kwargs.get('origin', None)
-        tol = kwargs.get('tol', 1e-3)
-        sectors = kwargs.get('sectors', [])
+        # all EBs associated with the parent TIC and their ephemerides:
+        siblings = list(EB.objects.filter(tic=self.tic).select_related('ephemeris').order_by('signal_id'))
 
-        force_adding = kwargs.get('force_adding', False)
-
-        # If the TIC does not exist in the database, save it
-        # irrespective of whether the period is passed or not:
-        if EB.objects.filter(tic=self.tic).count() == 0:
-            super(EB, self).save()
-            self.origin.add(origin)
-            for sector in sectors:
-                self.sectors.add(sector)
-            return
-
-        # If period is not provided, and the TIC exists in the
-        # database, refuse to add another one unless forced:
-        period = self.ephemeris.period if self.ephemeris is not None else None
-        if period is None and EB.objects.filter(tic=self.tic).count() != 0:
-            if not force_adding:
-                print('TIC %010d is already present in the database, not saving (pass force_adding=True to override).' % self.tic.tess_id)
-                return
-            else:
-                self.signal_id = EB.objects.filter(tic=self.tic).count() + 1
-                super(EB, self).save()
+        # the first EB of a TIC is saved irrespective of whether the period is known:
+        if not siblings:
+            super().save(*args, **kwargs)
+            self.sectors.add(*sectors)
+            if origin is not None:
                 self.origin.add(origin)
-                for sector in sectors:
-                    self.sectors.add(sector)
-
-        # If period is provided and the TIC does exist in the
-        # database, check its value against the tolerance:
-        if period is not None and EB.objects.filter(tic=self.tic).count() > 0:
-            counter = 1
-            for entry in EB.objects.filter(tic=self.tic):
-                entry_period = entry.ephemeris.period if entry.ephemeris is not None else None
-                # if the existing entry does not have a period, update the record:
-                if entry_period is None:
-                    break
-                if abs(period-entry_period) < tol and not force_adding:
-                    print('TIC %010d with period %5.5f-d already exists (signal %02d), not saving (pass force_adding=True to override).' % (self.tic.tess_id, period, counter))
-                    return
-                counter += 1
-
-            self.signal_id = counter
-            super(EB, self).save()
-            self.origin.add(origin)
-            for sector in sectors:
-                self.sectors.add(sector)
             return
+
+        if not force_add:
+            period = self.ephemeris.period if self.ephemeris is not None else None
+            if period is None:
+                print(f'TIC {self.tic.tess_id:010d} is already present in the database, not saving (pass force_adding=True to override).')
+                return
+
+            tol = ingest.get('tol', 1e-3)
+            for entry in siblings:
+                entry_period = entry.ephemeris.period if entry.ephemeris is not None else None
+                if entry_period is not None and abs(period-entry_period) < tol:
+                    print(f'TIC {self.tic.tess_id:010d} with period {period:5.5f}-d already exists (signal {entry.signal_id:02d}), not saving (pass force_adding=True to override).')
+                    return
+
+            # an existing EB without a period is this signal, recorded before its period was known:
+            for entry in siblings:
+                if entry.ephemeris is None or entry.ephemeris.period is None:
+                    with transaction.atomic():
+                        old_ephem = entry.ephemeris
+                        entry.ephemeris = self.ephemeris
+                        entry.save()
+                        entry.sectors.add(*sectors)
+                        if origin is not None:
+                            entry.origin.add(origin)
+                        old = f'{old_ephem} ({old_ephem.source})' if old_ephem else 'none'
+                        entry.add_history(f'ephemeris filled in on ingest: {old} -> {self.ephemeris} ({self.ephemeris.source})')
+
+                    # leave the caller holding the saved EB:
+                    self.pk = entry.pk
+                    self.refresh_from_db()
+                    return
+
+        # a new signal; numbered after the highest signal id, as signals may have been deleted:
+        self.signal_id = max(entry.signal_id for entry in siblings) + 1
+        super().save(*args, **kwargs)
+        self.sectors.add(*sectors)
+        if origin is not None:
+            self.origin.add(origin)
 
     def add_history(self, description, username=None):
         """
