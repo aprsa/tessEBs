@@ -5,6 +5,7 @@ import os
 import re
 import csv
 import json
+import math
 
 import numpy as np
 from django.conf import settings
@@ -180,6 +181,23 @@ class SearchResultsView(ListView):
     model = EB
     template_name = 'catalog/search_results.html'
 
+    # the fields that the search form offers to order by:
+    orderings = [
+        'tic__tess_id', 'ephemeris__period', 'morph_coeff', 'tic__ra', 'tic__dec', 'tic__glon', 'tic__glat',
+        'tic__teff', 'tic__logg', 'tic__abun', 'tic__Tmag',
+    ]
+
+    @staticmethod
+    def number(name, value):
+        """The value of a numeric search field; anything but a finite number is a bad request (400)."""
+        try:
+            number = float(value)
+        except ValueError:
+            number = math.nan
+        if not math.isfinite(number):
+            raise BadRequest(f'{name} must be a number.')
+        return number
+
     def filter(self):
         self.fields = [
             'tic__tess_id',
@@ -204,14 +222,15 @@ class SearchResultsView(ListView):
             ll = self.request.GET.get(field+'_min', None)
             ul = self.request.GET.get(field+'_max', None)
             if ll is not None and ll != '':
-                filter_list[f'{field}__gte'] = float(ll)
+                filter_list[f'{field}__gte'] = self.number(field+'_min', ll)
             if ul is not None and ul != '':
-                filter_list[f'{field}__lte'] = float(ul)
+                filter_list[f'{field}__lte'] = self.number(field+'_max', ul)
         return filter_list
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['format'] = self.request.GET.get('display_format', 'html')
+        # anything but csv is html, which is paginated:
+        context['format'] = 'csv' if self.request.GET.get('display_format') == 'csv' else 'html'
         context['ebno'] = self.ebno
         if context['format'] == 'html':
             context['page_of_EBs'] = self.page_of_EBs
@@ -221,7 +240,7 @@ class SearchResultsView(ListView):
         context['fields'] = self.request.GET.getlist('c')
         # if quicksearch is used, no fields will be selected; fall back:
         if len(context['fields']) == 0:
-            context['fields'] = ['tic__tess_id', 'sectors', 'ephemeris__bjd0', 'ephemeris__bjd0_uncert', 'ephemeris__period', 'ephemeris__period_uncert', 'morph_coeff', 'source', 'flags']
+            context['fields'] = ['tic__tess_id', 'sectors', 'bjd0', 'bjd0_uncert', 'period', 'period_uncert', 'morph_coeff', 'source', 'flags']
 
         return context
 
@@ -234,12 +253,18 @@ class SearchResultsView(ListView):
         # check if quicksearch (by TIC) called the view:
         tic_query = self.request.GET.get('tic', None)
         if tic_query:
-            self.object_list = EB.objects.filter(Q(tic__tess_id__icontains=tic_query))
+            # TESS IDs are stored as integers but shown zero-padded, and may be pasted
+            # with a 'TIC' prefix; ordering by ID lists an exact match first:
+            tess_id = re.sub(r'^tic\s*', '', tic_query.strip(), flags=re.IGNORECASE).lstrip('0') or '0'
+            self.object_list = EB.objects.filter(tic__tess_id__icontains=tess_id).order_by('tic__tess_id', 'signal_id')
 
         else:
-            order_by = self.request.GET.get('order_by')
-            then_order_by = self.request.GET.get('then_order_by')
-            ordering = [order_by, then_order_by] if then_order_by != 'none' else [order_by]
+            # order by what the form offers (anything else is ignored); TESS ID and
+            # signal break the ties, so that pages are stable:
+            ordering = [
+                field for field in (self.request.GET.get('order_by'), self.request.GET.get('then_order_by'))
+                if field in self.orderings
+            ] + ['tic__tess_id', 'signal_id']
 
             filter_list = self.filter()
 
