@@ -8,9 +8,10 @@ import matplotlib.pyplot as plt
 from contextlib import closing
 from requests.adapters import HTTPAdapter
 
-from astroquery.exceptions import RemoteServiceError, ResolverError
+from astroquery.exceptions import RemoteServiceError
 from astroquery.mast import CatalogsClass, ObservationsClass, TesscutClass
 from astroquery.simbad import SimbadClass, conf as simbad_conf
+from astropy.coordinates import SkyCoord
 from astropy.io import fits
 from astropy.table import Table
 from django.conf import settings
@@ -224,11 +225,15 @@ def download_meta(tess_id):
                 'message': 'No entry found in MAST database.'
             }
 
-        sectors = [int(s) for s in _mast_tesscut.get_sectors(objectname=f'TIC {tess_id}')['sector'].data]
+        # TESScut finds sectors by position only; passing the TIC row's coordinates
+        # skips astroquery's name resolver, which has no timeout and would return
+        # these same coordinates anyway:
+        coordinates = SkyCoord(mast_entry['ra'][0], mast_entry['dec'][0], unit='deg')
+        sectors = [int(s) for s in _mast_tesscut.get_sectors(coordinates=coordinates)['sector'].data]
         provenances = [
             str(provenance) for provenance in set(_mast_observations.query_criteria(target_name=tess_id, dataproduct_type='timeseries', project='TESS')['provenance_name'])
         ]
-    except (*SERVICE_ERRORS, ResolverError) as error:
+    except SERVICE_ERRORS as error:
         logger.warning('MAST lookup of TIC %s failed: %s', tess_id, error)
         raise ServiceUnavailable('MAST', {'mast.stsci.edu': error}) from error
 

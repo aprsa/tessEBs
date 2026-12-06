@@ -313,6 +313,13 @@ class DownloadMetaTests(SimpleTestCase):
         self.assertEqual(backend.tic_gaia_dr3_id(123456789), 111)
         self.assertIsNone(backend.tic_gaia_dr3_id(5))
 
+    def test_sectors_are_looked_up_at_the_tic_coordinates(self):
+        with self.simbad([]):
+            backend.download_meta(123456789)
+        (_, kwargs), = backend._mast_tesscut.get_sectors.call_args_list
+        self.assertEqual(list(kwargs), ['coordinates'])  # no objectname, so no name-resolver request
+        self.assertEqual((kwargs['coordinates'].ra.deg, kwargs['coordinates'].dec.deg), (1.0, 2.0))
+
     def test_crossmatch_dr3_id_wins_over_simbad(self):
         with self.simbad(['TIC 123456789', 'Gaia DR3 222', 'KIC 5']):
             meta = backend.download_meta(123456789)
