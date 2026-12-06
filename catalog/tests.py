@@ -61,6 +61,32 @@ class EBHistoryTests(TestCase):
         self.client.post(url, {'update_in_catalog': '', 'ephemeris': self.eph2.pk, 'eb': self.eb.pk})
         self.assertEqual(self.eb.history.count(), 1)
 
+    def test_triage_applies_ephemeris_shared_with_another_eb(self):
+        self.client.force_login(self.user)
+        url = reverse('triage', kwargs={'tess_id': self.tic.tess_id})
+
+        # eph1 is already applied to self.eb; applying it to eb2 as well leaves self.eb as it was:
+        self.client.post(url, {'update_in_catalog': '', 'ephemeris': self.eph1.pk, 'eb': self.eb2.pk})
+        self.eb.refresh_from_db()
+        self.eb2.refresh_from_db()
+        self.assertEqual(self.eb.ephemeris, self.eph1)
+        self.assertEqual(self.eb2.ephemeris, self.eph1)
+        self.assertFalse(self.eb.history.exists())
+        self.assertIn(f'none -> {self.eph1}', self.eb2.history.get().description)
+
+    def test_blended_ebs_share_an_ephemeris(self):
+        # the same signal in another (blended) source:
+        self.other_eb.ephemeris = self.eph1
+        self.other_eb.save()
+        self.assertEqual(set(self.eph1.ebs.all()), {self.eb, self.other_eb})
+
+        # removing the shared ephemeris unlinks it from every EB:
+        self.eph1.delete()
+        self.eb.refresh_from_db()
+        self.other_eb.refresh_from_db()
+        self.assertIsNone(self.eb.ephemeris)
+        self.assertIsNone(self.other_eb.ephemeris)
+
     def _admin_edit(self, **changes):
         model_admin = admin.site._registry[EB]
         request = RequestFactory().post('/')
@@ -123,3 +149,81 @@ class EBHistoryTests(TestCase):
 
         self.client.force_login(self.user)
         self.assertContains(self.client.get(url), 'curator')
+
+
+class EBIngestTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.tic = TIC.objects.create(tess_id=123456789)
+        cls.origin = Origin.objects.create(name='test')
+        cls.source = EphemerisSource.objects.create(model='manual', author='A. Curator')
+
+    def _ephemeris(self, period):
+        return Ephemeris.objects.create(tic=self.tic, source=self.source, bjd0=1000.0, period=period)
+
+    def _ingest(self, period=None, **kwargs):
+        eb = EB(tic=self.tic, in_catalog=False, ephemeris=self._ephemeris(period) if period else None)
+        eb.save(origin=self.origin, **kwargs)
+        return eb
+
+    def test_first_eb_is_signal_1(self):
+        eb = self._ingest()
+        self.assertEqual(eb.signal_id, 1)
+        self.assertEqual(list(eb.origin.all()), [self.origin])
+
+    def test_period_fills_in_eb_without_period(self):
+        existing = EB(tic=self.tic, in_catalog=True, heartbeat=True)
+        existing.save()
+
+        eb = self._ingest(period=1.5)
+        self.assertEqual(EB.objects.count(), 1)
+        self.assertEqual(eb.pk, existing.pk)  # the caller holds the updated EB
+        existing.refresh_from_db()
+        self.assertEqual(existing.signal_id, 1)
+        self.assertEqual(existing.ephemeris.period, 1.5)
+        self.assertTrue(existing.in_catalog)  # curated fields are kept
+        self.assertTrue(existing.heartbeat)
+        self.assertEqual(list(existing.origin.all()), [self.origin])
+        self.assertIn('ephemeris filled in on ingest: none ->', existing.history.get().description)
+
+    def test_duplicate_period_is_refused_before_filling_in(self):
+        EB(tic=self.tic, in_catalog=True).save()
+        EB(tic=self.tic, signal_id=2, in_catalog=True, ephemeris=self._ephemeris(1.5)).save()
+
+        eb = self._ingest(period=1.5 + 1e-4)
+        self.assertIsNone(eb.pk)
+        self.assertIsNone(EB.objects.get(signal_id=1).ephemeris)
+
+    def test_eb_without_period_is_refused_for_known_tic(self):
+        self._ingest()
+        eb = self._ingest()
+        self.assertIsNone(eb.pk)
+        self.assertEqual(EB.objects.count(), 1)
+
+    def test_new_signal_is_numbered_after_highest(self):
+        EB(tic=self.tic, in_catalog=True, ephemeris=self._ephemeris(1.5)).save()
+        EB(tic=self.tic, signal_id=3, in_catalog=True, ephemeris=self._ephemeris(3.0)).save()  # signal 2 was deleted
+
+        eb = self._ingest(period=5.0)
+        self.assertEqual(eb.signal_id, 4)
+
+    def test_force_adding_adds_new_signal(self):
+        existing = EB(tic=self.tic, in_catalog=True)
+        existing.save()
+
+        eb = self._ingest(period=1.5, force_adding=True)
+        self.assertEqual(eb.signal_id, 2)
+        existing.refresh_from_db()
+        self.assertIsNone(existing.ephemeris)
+
+    def test_saved_eb_is_updated_in_place(self):
+        eb = self._ingest(period=1.5)
+        other = Origin.objects.create(name='other')
+        eb.save(origin=other)
+        self.assertEqual(eb.signal_id, 1)
+        self.assertEqual(set(eb.origin.all()), {self.origin, other})
+
+    def test_objects_create_skips_ingest_checks(self):
+        self._ingest(period=1.5)
+        eb = EB.objects.create(tic=self.tic, signal_id=2, in_catalog=True)
+        self.assertEqual(EB.objects.get(pk=eb.pk).signal_id, 2)
