@@ -7,7 +7,8 @@
 <head>
     <meta charset="utf-8">
     <title> {% block title %}TESS EB catalog{% endblock %} </title>
-    <link rel="stylesheet" href="{% static 'catalog/styles.css' %}">
+    {# Bump v whenever styles.css changes: the server sends no cache headers, so browsers would keep the old file for weeks. #}
+    <link rel="stylesheet" href="{% static 'catalog/styles.css' %}?v=1.1">
     {% block extra_header %}{% endblock %}
 </head>
 
@@ -27,7 +28,7 @@
                     <button onclick="location.href='/'">Home</button>
                     <button onclick="location.href='search'">Search</button>
                     <button onclick="location.href='/accounts/profile'">Profile</button>
-                    <form method="post" action="{% url 'goodbye' %}" style="display: inline;">
+                    <form method="post" action="{% url 'goodbye' %}" class="inline">
                         {% csrf_token %}
                         <button type="submit">Logout</button>
                     </form>
@@ -44,6 +45,14 @@
 
 {% block quicksearch %}
 {% endblock %}
+
+{% if messages %}
+    <ul class="messages">
+        {% for message in messages %}
+            <li class="message message-{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+    </ul>
+{% endif %}
 
 {% block content %}
 {% endblock %}

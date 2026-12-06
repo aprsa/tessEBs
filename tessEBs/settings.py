@@ -159,5 +159,9 @@ LOGGING = {
 STATIC_ROOT = os.path.join(BASE_DIR, 'static')
 STATIC_URL = '/static/'
 
+# the local TIC - Gaia DR2 - DR3 crossmatch (SQLite) that Gaia DR3 ids are looked up in;
+# a relative path is relative to the project root:
+TIC_GAIA_XMATCH = os.path.join(BASE_DIR, env('TIC_GAIA_XMATCH'))
+
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_X_FORWARDED_HOST = True

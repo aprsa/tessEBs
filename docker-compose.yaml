@@ -52,6 +52,7 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      TIC_GAIA_XMATCH: ${TIC_GAIA_XMATCH:?TIC_GAIA_XMATCH missing from .env, aborting.}
       PYTHONUNBUFFERED: 1
     command: sh -c "uwsgi --http :8080 --wsgi-file tessEBs/wsgi.py --master --processes 4 --threads 2 --log-x-forwarded-for --static-map /static/bokeh=/opt/bokehjs --static-map2 /static=/srv/www/tessEBs --log-5xx"
     restart: always
@@ -59,6 +60,14 @@ services:
       - ./catalog/static:/srv/www/tessEBs/catalog/static
       - ./static:/srv/www/tessEBs/static
       - /tmp/tessEBs/mysqld:/var/run/mysqld
+      # the TIC - Gaia crossmatch, read-only; a missing file stops the start instead
+      # of docker creating an empty directory in its place:
+      - type: bind
+        source: ${TIC_GAIA_XMATCH}
+        target: ${TIC_GAIA_XMATCH}
+        read_only: true
+        bind:
+          create_host_path: false
     working_dir: /srv/www/tessEBs
     ports:
       # reachable from this host only; a reverse proxy (such as apache) serves it to the world:

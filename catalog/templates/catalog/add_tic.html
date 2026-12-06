@@ -60,18 +60,18 @@
 
 <table class="download_meta_table">
     <tr>
-        <td style="white-space: nowrap;"> TESS ID: </td>
-        <form method="post" action="{% url 'add_or_update_tic' %}" style="display: inline-block;">
-            <td style="white-space: nowrap;">
+        <td class="nowrap"> TESS ID: </td>
+        <form method="post" action="{% url 'add_or_update_tic' %}" class="inline-block">
+            <td class="nowrap">
                 <input type="number" name="tess_id" value="{{ tess_id }}" min="0" max="1000000000" step="1">
             </td>
-            <td style="white-space: nowrap;">
+            <td class="nowrap">
                 <button type="button" id="download_metadata_button" onclick="download_meta();"> Download metadata </button>
             </td>
             {% csrf_token %}
         </form>
-        <td style="white-space: nowrap;"> <input type="checkbox" name="create_static" checked> Create static data </td>
-        <td style="white-space: nowrap;">
+        <td class="nowrap"> <input type="checkbox" name="create_static" checked> Create static data </td>
+        <td class="nowrap">
             <button type="submit" id="add_or_update_button"> {% if already_in_cat %} Update {% else %} Add {% endif %} </button>
         </td>
     </tr>
