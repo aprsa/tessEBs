@@ -1,9 +1,11 @@
 # Settings and secrets of this installation (see .env.example):
 .env
 
-# Local files:
+# Local files (local/ holds development data, such as an extract of the TIC -
+# Gaia crossmatch):
 .vscode/
 backups/
+local/
 
 # MariaDB data directory (bind-mounted on terra) and the dumps that a new
 # database is loaded from:

@@ -4,7 +4,7 @@
 
 {% block content %}
 
-<div align="center" style="font-size: 150%; font-weight: bold;"> TIC {{ tess_id }} </div>
+<div class="page-title"> TIC {{ tess_id }} </div>
 
 <br>
 
@@ -12,7 +12,7 @@
 
     This TESS ID is not in the catalog.
     {% if user.is_authenticated %}
-        <form action="api/tic/add" method="post" style="display: inline;">
+        <form action="api/tic/add" method="post" class="inline">
             {% csrf_token %}
             <input type="hidden" name="tess_id" value="{{ tess_id }}">
             <button type="submit">Add it?</button>
@@ -67,9 +67,9 @@
                     {% endif %}
                 </td>
                 {% if user.is_authenticated %}
-                    <td style="white-space: nowrap;">
+                    <td class="nowrap">
                         <!-- UPDATE META-DATA BUTTON -->
-                        <form method="post" action="{% url 'add_or_update_tic' %}" style="display: inline-block;">
+                        <form method="post" action="{% url 'add_or_update_tic' %}" class="inline-block">
                             <div class="tooltip">
                                 {% csrf_token %}
                                 <input type="hidden" id="tess_id" name="tess_id" value="{{tess_id}}">
@@ -79,7 +79,7 @@
                         </form>
 
                         <!-- DATA SYNDICATION BUTTON -->
-                        <form method="post" action="{% url 'syndicate_data' %}" style="display: inline-block;">
+                        <form method="post" action="{% url 'syndicate_data' %}" class="inline-block">
                             <div class="tooltip">
                                 {% csrf_token %}
                                 <input type="hidden" id="tess_id" name="tess_id" value="{{tess_id}}">
@@ -89,7 +89,7 @@
                         </form>
 
                         <!-- EPHEMERIDES BUTTON -->
-                        <form action="ephem/{{tess_id}}" style="display: inline-block;">
+                        <form action="ephem/{{tess_id}}" class="inline-block">
                             <div class="tooltip">
                                 <button class="ephem-button" id="ephem"></button>
                                 <span class="tooltiptext">Ephemerides</span>
@@ -97,7 +97,7 @@
                         </form>
 
                         <!-- TRIAGE BUTTON -->
-                        <form action="triage/{{tess_id}}" style="display: inline-block;">
+                        <form action="triage/{{tess_id}}" class="inline-block">
                             <div class="tooltip">
                                 <button class="triage-button" id="triage"></button>
                                 <span class="tooltiptext">Triage</span>
@@ -105,7 +105,7 @@
                         </form>
 
                         <!-- ADMIN BUTTON -->
-                        <form action="admin/catalog/tic/{{ tic.pk }}/change" style="display: inline-block;">
+                        <form action="admin/catalog/tic/{{ tic.pk }}/change" class="inline-block">
                             <div class="tooltip">
                                 <button class="admin-button" id="admin"></button>
                                 <span class="tooltiptext">Admin</span>
@@ -199,13 +199,13 @@
                 {% if user.is_authenticated %}
                     <td> {{ entry.username|default:"(script)" }} </td>
                 {% endif %}
-                <td style="text-align: left;"> {{ entry.description }} </td>
+                <td class="text-left"> {{ entry.description }} </td>
             </tr>
         {% endfor %}
     </table>
     {% endif %}
 
-    <div align="center">
+    <div class="centered">
         {% if provenance_name %}
             <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{provenance_name}}.zlc.png" alt="Zoomed-in timeseries plot" width="66%">
             <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{signal_id|stringformat:'02d'}}.{{provenance_name}}.ph.png?v={{ ph_version }}" alt="Phase plot" width="33%">

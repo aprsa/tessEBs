@@ -17,8 +17,10 @@ from django.views.decorators.csrf import csrf_exempt
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q, Count, Prefetch
+from django.contrib import messages
 from django.contrib.auth import logout
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from csv_export.views import CSVExportView
 
@@ -498,31 +500,34 @@ class ApiLombScargleView(View):
 
 @method_decorator(login_required, name='dispatch')
 class ApiTicAddView(View):
+    """
+    Adds a TIC, or refreshes the metadata of a stored one, then goes back to the
+    page the request came from, with messages that say what changed or why not.
+    """
+
     def post(self, request):
         try:
-            data = request.POST
+            tess_id = int(request.POST.get('tess_id', ''))
+        except ValueError:
+            return JsonResponse({'status': 'failure', 'error': 'tess_id not provided'}, status=400)
 
-            tess_id = data.get('tess_id', None)
-            if tess_id is None:
-                return JsonResponse({
-                    'status': 'failure',
-                    'error': 'tess_id not provided'
-                }, status=400)
+        try:
+            _, changes, warnings = TIC.update_meta(tess_id)
+        except backend.ServiceUnavailable as error:
+            messages.error(request, f'{error}, so nothing was changed; please try again later.')
+        except ValueError as error:  # the TIC is not in MAST
+            messages.error(request, str(error))
+        else:
+            messages.success(request, f'TIC {tess_id}: ' + ('; '.join(changes) or 'metadata is up to date') + '.')
+            for warning in warnings:
+                messages.warning(request, warning)
 
-            TIC.from_mast(int(tess_id), syndicate_data=False, create_static=False)
-            return redirect(request.META.get('HTTP_REFERER'))
-            # comment out above and uncomment below to debug
-            # return JsonResponse({
-            #     'status': 'success',
-            #     'data': data,
-            #     'tess_id': tess_id,
-            #     # 'data': data,
-            # })
-        except Exception as e:
-            return JsonResponse({
-                'status': 'failure',
-                'error': str(e),
-            }, status=400)
+        referer = request.META.get('HTTP_REFERER')
+        if url_has_allowed_host_and_scheme(referer, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+            return redirect(referer)
+        if TIC.objects.filter(tess_id=tess_id).exists():
+            return redirect(reverse('details', kwargs={'tess_id': tess_id}))
+        return redirect('main')
 
 
 @method_decorator(login_required, name='dispatch')

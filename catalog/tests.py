@@ -1,10 +1,28 @@
+import os
+import sqlite3
+import tempfile
+from unittest import mock
+
+import numpy as np
+import requests
+from astropy.table import Table
+from astroquery.simbad import conf as simbad_conf
 from django.contrib import admin
 from django.contrib.auth.models import User
 from django.forms.models import model_to_dict
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from pyvo.dal import DALServiceError
 
-from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Origin, Sector
+from . import backend
+from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Origin, Provenance, Sector
+
+
+def make_sector(sector_id):
+    return Sector.objects.create(
+        sector_id=sector_id, date_start='2018-07-25', date_end='2018-08-22',
+        **{f'{p}_{c}': 0.0 for p in ('spacecraft', 'camera1', 'camera2', 'camera3', 'camera4') for c in ('ra', 'dec', 'roll')}
+    )
 
 
 class EBHistoryTests(TestCase):
@@ -111,10 +129,7 @@ class EBHistoryTests(TestCase):
         form.save_m2m()
 
     def test_admin_change_is_recorded(self):
-        sector = Sector.objects.create(
-            sector_id=1, date_start='2018-07-25', date_end='2018-08-22',
-            **{f'{p}_{c}': 0.0 for p in ('spacecraft', 'camera1', 'camera2', 'camera3', 'camera4') for c in ('ra', 'dec', 'roll')}
-        )
+        sector = make_sector(1)
         self._admin_edit(in_catalog='', source='FFI', sectors=[sector.pk])
 
         entry = self.eb.history.get()
@@ -227,3 +242,193 @@ class EBIngestTests(TestCase):
         self._ingest(period=1.5)
         eb = EB.objects.create(tic=self.tic, signal_id=2, in_catalog=True)
         self.assertEqual(EB.objects.get(pk=eb.pk).signal_id, 2)
+
+
+def simbad_mirrors(*results):
+    """Makes the SIMBAD mirrors, in astroquery's order, return or raise the given results."""
+    return mock.patch.dict(backend._simbad_mirrors, {
+        server: mock.Mock(**{'query_objectids.side_effect': [result]})
+        for server, result in zip(simbad_conf.servers_list, results)
+    })
+
+
+SIMBAD_DOWN = backend.ServiceUnavailable('SIMBAD', {'simbad.cds.unistra.fr': 'not found', 'simbad.harvard.edu': 'timed out'})
+
+
+class SimbadLookupTests(SimpleTestCase):
+    def test_cross_ids_are_parsed(self):
+        cross_ids = backend.parse_cross_ids([
+            'TIC 123456789', 'ASAS J135715-5255.4', 'KIC  10001167', 'Gaia DR3 1234567890123', 'Gaia DR2 999',
+        ])
+        self.assertEqual(cross_ids, {'asas_id': '135715-5255.4', 'kepler_id': 10001167, 'gaia_dr3_id': 1234567890123})
+
+    def test_asas_sn_names_are_not_asas(self):
+        self.assertIsNone(backend.parse_cross_ids(['ASASSN-V J065800.93-002233.5'])['asas_id'])
+
+    def test_every_mirror_has_a_timeout(self):
+        self.assertEqual(list(backend._simbad_mirrors), simbad_conf.servers_list)
+        for server, client in backend._simbad_mirrors.items():
+            self.assertEqual(client.server, server)
+            self.assertEqual(client._session.get_adapter(f'https://{server}').timeout, backend.SIMBAD_TIMEOUT)
+
+    def test_second_mirror_is_tried_when_first_is_down(self):
+        with simbad_mirrors(DALServiceError('not found'), Table({'id': ['TIC 123456789', 'KIC  10001167 ']})):
+            self.assertEqual(backend.query_simbad_ids(123456789), ['TIC 123456789', 'KIC  10001167'])
+
+    def test_all_mirrors_down(self):
+        with simbad_mirrors(DALServiceError('not found'), requests.Timeout('read timed out')):
+            with self.assertRaises(backend.ServiceUnavailable) as raised, self.assertLogs('catalog.backend', 'WARNING'):
+                backend.query_simbad_ids(123456789)
+        self.assertEqual(str(raised.exception), str(SIMBAD_DOWN))
+        self.assertEqual(str(raised.exception), 'SIMBAD is not responding at simbad.cds.unistra.fr and simbad.harvard.edu')
+
+
+class DownloadMetaTests(SimpleTestCase):
+    """download_meta() with MAST answering, and the crossmatch and SIMBAD as each test sets them up."""
+
+    def setUp(self):
+        mast_entry = Table({
+            'ra': [1.0], 'dec': [2.0], 'gallong': [3.0], 'gallat': [4.0], 'Tmag': [10.0], 'Teff': [5000.0],
+            'logg': [4.0], 'MH': [np.nan], 'pmRA': [5.0], 'pmDEC': [6.0], 'GAIA': ['999'],
+        })
+        for client, method, value in (
+            (backend._mast_catalogs, 'query_criteria', mast_entry),
+            (backend._mast_tesscut, 'get_sectors', Table({'sector': [1]})),
+            (backend._mast_observations, 'query_criteria', Table({'provenance_name': ['SPOC']})),
+        ):
+            self.enterContext(mock.patch.object(client, method, return_value=value))
+
+        # a crossmatch that only knows TIC 123456789:
+        xmatch = os.path.join(self.enterContext(tempfile.TemporaryDirectory()), 'tic_gaia.sqlite')
+        with sqlite3.connect(xmatch) as con:
+            con.execute('CREATE TABLE tic_gaia (tess_id INTEGER PRIMARY KEY, gaia_dr2_id INTEGER, gaia_dr3_id INTEGER)')
+            con.execute('INSERT INTO tic_gaia VALUES (123456789, 999, 111)')
+        con.close()
+        self.enterContext(override_settings(TIC_GAIA_XMATCH=xmatch))
+
+    def simbad(self, result):
+        return mock.patch.object(backend, 'query_simbad_ids', side_effect=[result])
+
+    def test_crossmatch_lookup(self):
+        self.assertEqual(backend.tic_gaia_dr3_id(123456789), 111)
+        self.assertIsNone(backend.tic_gaia_dr3_id(5))
+
+    def test_crossmatch_dr3_id_wins_over_simbad(self):
+        with self.simbad(['TIC 123456789', 'Gaia DR3 222', 'KIC 5']):
+            meta = backend.download_meta(123456789)
+        self.assertEqual((meta['gaia_id'], meta['gaia_dr3_id'], meta['kepler_id'], meta['abun']), (999, 111, 5, None))
+        self.assertEqual(meta['warnings'], [])
+
+    def test_simbad_dr3_id_when_crossmatch_has_none(self):
+        with self.simbad(['TIC 5', 'Gaia DR3 222']):
+            self.assertEqual(backend.download_meta(5)['gaia_dr3_id'], 222)
+
+    def test_simbad_down(self):
+        with self.simbad(SIMBAD_DOWN):
+            meta = backend.download_meta(123456789)
+        self.assertEqual(meta['gaia_dr3_id'], 111)
+        self.assertEqual(meta['warnings'], [
+            'SIMBAD is not responding at simbad.cds.unistra.fr and simbad.harvard.edu, '
+            'so the ASAS and KIC designations could not be looked up; please try again later.'
+        ])
+
+        with self.simbad(SIMBAD_DOWN):
+            self.assertIn('the ASAS, KIC and Gaia DR3 designations', backend.download_meta(5)['warnings'][0])
+
+    def test_unreadable_crossmatch_falls_back_to_simbad(self):
+        with override_settings(TIC_GAIA_XMATCH='/nonexistent/tic_gaia.sqlite'), self.simbad(['Gaia DR3 222']):
+            with self.assertLogs('catalog.backend', 'WARNING'):
+                self.assertEqual(backend.download_meta(123456789)['gaia_dr3_id'], 222)
+
+
+def meta(**values):
+    """What backend.download_meta() returns for a TIC, with nothing found unless given."""
+    result = dict.fromkeys(
+        ('ra', 'dec', 'glon', 'glat', 'Tmag', 'teff', 'logg', 'abun', 'pmra', 'pmdec',
+         'gaia_id', 'asas_id', 'kepler_id', 'gaia_dr3_id')
+    )
+    result.update(status='success', sectors=[], provenances=[], warnings=[])
+    result.update(values)
+    return result
+
+
+class TICUpdateMetaTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user('curator', password='x', is_staff=True)
+        cls.tic = TIC.objects.create(tess_id=123456789, Tmag=10.0, asas_id='135715-5255.4', kepler_id=10001167)
+        cls.eb = EB(tic=cls.tic, in_catalog=True)
+        cls.eb.save()
+        cls.sector = make_sector(1)
+        cls.tic.sectors.add(cls.sector)
+
+    @mock.patch('catalog.backend.download_meta')
+    def test_refresh_updates_stored_tic(self, download_meta):
+        download_meta.return_value = meta(Tmag=10.5, gaia_dr3_id=42, kepler_id=10001167, provenances=['SPOC'])
+        tic, changes, warnings = TIC.update_meta(self.tic.tess_id)
+
+        self.assertEqual(changes, ['Tmag: 10.0 -> 10.5', 'gaia_dr3_id: none -> 42', 'provenances added: SPOC'])
+        self.assertEqual(warnings, [])
+        tic.refresh_from_db()
+        self.assertEqual(tic.Tmag, 10.5)
+        self.assertEqual(tic.gaia_dr3_id, 42)
+        self.assertEqual(tic.asas_id, '135715-5255.4')  # not found this time, so kept
+        self.assertEqual(list(tic.provenances.values_list('name', flat=True)), ['SPOC'])
+
+        entry = self.eb.history.get()
+        self.assertIsNone(entry.username)
+        self.assertEqual(entry.description, 'metadata refreshed: Tmag: 10.0 -> 10.5; gaia_dr3_id: none -> 42; provenances added: SPOC')
+
+        # a second refresh finds nothing new, so nothing is recorded:
+        self.assertEqual(TIC.update_meta(self.tic.tess_id)[1], [])
+        self.assertEqual(self.eb.history.count(), 1)
+        self.assertEqual(Provenance.objects.count(), 1)
+
+    @mock.patch('catalog.backend.download_meta')
+    def test_sectors_missing_from_the_sector_table_are_skipped(self, download_meta):
+        make_sector(2)
+        download_meta.return_value = meta(sectors=[1, 2, 97, 104])
+        _, changes, warnings = TIC.update_meta(self.tic.tess_id)
+
+        self.assertEqual(changes, ['sectors added: 2'])
+        self.assertEqual(warnings, ['The sector table does not have sectors 97, 104 yet, so this TIC was not linked to them.'])
+        self.assertEqual(sorted(self.tic.sectors.values_list('sector_id', flat=True)), [1, 2])
+
+    @mock.patch('catalog.backend.download_meta')
+    def test_new_tic_is_added(self, download_meta):
+        download_meta.return_value = meta(Tmag=12.0, sectors=[1], provenances=['QLP'])
+        tic, changes, _ = TIC.update_meta(111)
+        self.assertEqual(changes, ['added'])
+        self.assertEqual(tic.Tmag, 12.0)
+        self.assertEqual(list(tic.sectors.all()), [self.sector])
+        self.assertEqual(list(tic.provenances.values_list('name', flat=True)), ['QLP'])
+
+    @mock.patch('catalog.backend.download_meta')
+    def test_refresh_button_reports_changes_and_warnings(self, download_meta):
+        warning = 'SIMBAD is not responding at simbad.cds.unistra.fr and simbad.harvard.edu, so ...'
+        download_meta.return_value = meta(Tmag=10.5, warnings=[warning])
+        self.client.force_login(self.user)
+
+        # without a Referer header, the details page of the TIC is shown:
+        response = self.client.post(reverse('add_or_update_tic'), {'tess_id': self.tic.tess_id}, follow=True)
+        self.assertEqual(response.redirect_chain, [(reverse('details', kwargs={'tess_id': self.tic.tess_id}), 302)])
+        self.assertContains(response, 'class="message message-success">TIC 123456789: Tmag: 10.0 -&gt; 10.5.')
+        self.assertContains(response, 'class="message message-warning">SIMBAD is not responding')
+
+    @mock.patch('catalog.backend.download_meta')
+    def test_refresh_button_when_mast_is_down(self, download_meta):
+        download_meta.side_effect = backend.ServiceUnavailable('MAST', {'mast.stsci.edu': 'read timed out'})
+        self.client.force_login(self.user)
+        details = reverse('details', kwargs={'tess_id': self.tic.tess_id})
+
+        response = self.client.post(reverse('add_or_update_tic'), {'tess_id': self.tic.tess_id}, HTTP_REFERER=f'http://testserver{details}', follow=True)
+        self.assertEqual(response.redirect_chain, [(f'http://testserver{details}', 302)])
+        self.assertContains(response, 'class="message message-error">MAST is not responding at mast.stsci.edu, so nothing was changed; please try again later.')
+        self.tic.refresh_from_db()
+        self.assertEqual(self.tic.Tmag, 10.0)
+
+    def test_referer_of_another_site_is_not_followed(self):
+        self.client.force_login(self.user)
+        with mock.patch('catalog.backend.download_meta', return_value=meta()):
+            response = self.client.post(reverse('add_or_update_tic'), {'tess_id': self.tic.tess_id}, HTTP_REFERER='https://example.com/')
+        self.assertRedirects(response, reverse('details', kwargs={'tess_id': self.tic.tess_id}), fetch_redirect_response=False)

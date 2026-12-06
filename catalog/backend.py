@@ -1,14 +1,95 @@
+import logging
 import os
+import re
+import sqlite3
 import numpy as np
 import time
 import matplotlib.pyplot as plt
+from contextlib import closing
+from requests.adapters import HTTPAdapter
 
-from astroquery.mast import Catalogs as cat, Observations as obs, Tesscut as tc
-from astroquery.simbad import Simbad as simbad
+from astroquery.exceptions import RemoteServiceError, ResolverError
+from astroquery.mast import CatalogsClass, ObservationsClass, TesscutClass
+from astroquery.simbad import SimbadClass, conf as simbad_conf
 from astropy.io import fits
 from astropy.table import Table
+from django.conf import settings
+from pyvo.dal import DALAccessError
 
 from . import provenances
+
+logger = logging.getLogger(__name__)
+
+# Metadata lookups run while a curator waits for the page, so every request
+# gets a (connect, read) timeout instead of astroquery's default of none:
+MAST_TIMEOUT = (5, 30)
+SIMBAD_TIMEOUT = (5, 5)
+
+# errors that mean a remote service did not answer properly; requests'
+# exceptions (timeouts, refused connections, HTTP errors) are OSErrors, and
+# pyvo, astroquery's client for SIMBAD, raises DALAccessErrors:
+SERVICE_ERRORS = (OSError, RemoteServiceError, DALAccessError)
+
+
+class ServiceUnavailable(Exception):
+    """
+    Raised when a remote service does not answer on any of its servers.
+
+    Parameters
+    ----------
+    service : str
+        Name of the service, such as 'MAST' or 'SIMBAD'.
+    errors : dict
+        What went wrong, keyed by the server that was tried.
+    """
+
+    def __init__(self, service, errors):
+        self.errors = errors
+        super().__init__(f'{service} is not responding at {" and ".join(errors)}')
+
+
+class _TimeoutAdapter(HTTPAdapter):
+    """Applies a fixed timeout to every request sent through a session."""
+
+    def __init__(self, timeout, **kwargs):
+        self.timeout = timeout
+        super().__init__(**kwargs)
+
+    def send(self, request, **kwargs):
+        kwargs['timeout'] = self.timeout
+        return super().send(request, **kwargs)
+
+
+def _with_timeout(query_class, timeout):
+    """Instantiates an astroquery class whose requests all time out after `timeout`."""
+    instance = query_class()
+    adapter = _TimeoutAdapter(timeout)
+    instance._session.mount('https://', adapter)
+    instance._session.mount('http://', adapter)
+    if hasattr(instance, '_portal_api_connection'):
+        # MAST polls queries that are still executing for up to 10 minutes by default:
+        instance._portal_api_connection.TIMEOUT = 60
+    return instance
+
+
+# separate instances from astroquery's shared ones, so that the short timeouts
+# only apply to metadata lookups and not to data downloads:
+_mast_catalogs = _with_timeout(CatalogsClass, MAST_TIMEOUT)
+_mast_observations = _with_timeout(ObservationsClass, MAST_TIMEOUT)
+_mast_tesscut = _with_timeout(TesscutClass, MAST_TIMEOUT)
+
+# a SIMBAD client for each mirror that astroquery knows, in its order of preference:
+_simbad_mirrors = {server: _with_timeout(SimbadClass, SIMBAD_TIMEOUT) for server in simbad_conf.servers_list}
+for _server, _client in _simbad_mirrors.items():
+    _client.server = _server
+
+# SIMBAD identifiers of the catalogs we cross-match with; SIMBAD pads some
+# identifiers with extra spaces, and ASAS-SN names (ASASSN-V ...) are not ASAS:
+CROSS_IDS = {
+    'asas_id': (re.compile(r'^ASAS\s+J?(\S+)$'), str),  # stored without the leading J
+    'kepler_id': (re.compile(r'^KIC\s+(\d+)$'), int),
+    'gaia_dr3_id': (re.compile(r'^Gaia\s+DR3\s+(\d+)$'), int),
+}
 
 
 def bjd2phase(times, bjd0, period, pshift=0.0):
@@ -36,9 +117,87 @@ def bjd2phase(times, bjd0, period, pshift=0.0):
     return phases
 
 
+def query_simbad_ids(tess_id):
+    """
+    Looks up all identifiers that SIMBAD lists for a TIC, trying each SIMBAD
+    mirror in turn until one answers.
+
+    Parameters
+    ----------
+    tess_id : int
+        TESS ID of the target.
+
+    Returns
+    -------
+    list of str
+        SIMBAD identifiers of the target; empty if SIMBAD does not know it.
+
+    Raises
+    ------
+    ServiceUnavailable
+        If none of the mirrors answers.
+    """
+
+    errors = {}
+    for server, client in _simbad_mirrors.items():
+        try:
+            return [str(ident).strip() for ident in client.query_objectids(f'TIC {int(tess_id)}')['id']]
+        except SERVICE_ERRORS as error:
+            errors[server] = error
+
+    logger.warning('SIMBAD lookup of TIC %s failed: %s', tess_id, errors)
+    raise ServiceUnavailable('SIMBAD', errors)
+
+
+def parse_cross_ids(idents):
+    """
+    Picks the ASAS, KIC and Gaia DR3 designations from a list of SIMBAD identifiers.
+
+    Returns
+    -------
+    dict
+        The designations keyed by TIC field name; None for those not found.
+    """
+
+    cross_ids = dict.fromkeys(CROSS_IDS)
+    for ident in idents:
+        for field, (pattern, convert) in CROSS_IDS.items():
+            match = pattern.match(ident)
+            if match:
+                cross_ids[field] = convert(match.group(1))
+    return cross_ids
+
+
+def tic_gaia_dr3_id(tess_id):
+    """
+    Looks up the Gaia DR3 id of a TIC in the local TIC - Gaia DR2 - DR3
+    crossmatch, an SQLite database at settings.TIC_GAIA_XMATCH.
+
+    Returns
+    -------
+    int or None
+        The Gaia DR3 id; None if the crossmatch has none for this TIC.
+
+    Raises
+    ------
+    sqlite3.Error
+        If the crossmatch cannot be read.
+    """
+
+    # the crossmatch is never written to, so it is opened as immutable (no locking, which also suits NFS):
+    with closing(sqlite3.connect(f'file:{settings.TIC_GAIA_XMATCH}?mode=ro&immutable=1', uri=True)) as con:
+        row = con.execute('SELECT gaia_dr3_id FROM tic_gaia WHERE tess_id = ?', (int(tess_id),)).fetchone()
+    return row[0] if row else None
+
+
 def download_meta(tess_id):
     """
     Downloads metadata for a given TESS ID from MAST and SIMBAD.
+
+    MAST is required. The Gaia DR3 id comes from the local TIC - Gaia
+    crossmatch (see `tic_gaia_dr3_id`), or from SIMBAD when the crossmatch has
+    none. SIMBAD also provides the ASAS and KIC designations; if none of its
+    mirrors answers, those are None and `warnings` says why.
 
     Parameters
     ----------
@@ -48,15 +207,30 @@ def download_meta(tess_id):
     Returns
     -------
     dict
-        Dictionary with metadata
+        Dictionary with metadata, including `warnings`, a list of messages
+        about what could not be looked up.
+
+    Raises
+    ------
+    ServiceUnavailable
+        If MAST does not answer.
     """
 
-    mast_entry = cat.query_criteria(catalog='TIC', ID=tess_id)
-    if len(mast_entry) == 0:
-        return {
-            'status': 'error',
-            'message': 'No entry found in MAST database.'
-        }
+    try:
+        mast_entry = _mast_catalogs.query_criteria(catalog='TIC', ID=tess_id)
+        if len(mast_entry) == 0:
+            return {
+                'status': 'error',
+                'message': 'No entry found in MAST database.'
+            }
+
+        sectors = [int(s) for s in _mast_tesscut.get_sectors(objectname=f'TIC {tess_id}')['sector'].data]
+        provenances = [
+            str(provenance) for provenance in set(_mast_observations.query_criteria(target_name=tess_id, dataproduct_type='timeseries', project='TESS')['provenance_name'])
+        ]
+    except (*SERVICE_ERRORS, ResolverError) as error:
+        logger.warning('MAST lookup of TIC %s failed: %s', tess_id, error)
+        raise ServiceUnavailable('MAST', {'mast.stsci.edu': error}) from error
 
     def get(entry, key):
         return entry[key][0] if ~np.isnan(entry[key][0]) else None
@@ -74,34 +248,23 @@ def download_meta(tess_id):
 
     gaia_id = int(mast_entry['GAIA'][0]) if mast_entry['GAIA'].tolist()[0] is not None else None
 
-    # defaults:
-    asas_id = None
-    kepler_id = None
-    gaia_dr3_id = None
+    try:
+        gaia_dr3_id = tic_gaia_dr3_id(tess_id)
+    except sqlite3.Error as error:
+        logger.warning('TIC - Gaia crossmatch %s could not be read: %s', settings.TIC_GAIA_XMATCH, error)
+        gaia_dr3_id = None
 
-    other_ids = simbad.query_objectids(f'TIC {tess_id}')
-    if other_ids is not None:
-        # it seems that id column can be either 'id' or 'ID',
-        # depending on the version of astroquery. Let's handle that:
-        if 'id' in other_ids.colnames:
-            other_ids = other_ids['id']
-        elif 'ID' in other_ids.colnames:
-            other_ids = other_ids['ID']
-        else:
-            other_ids = []
-
-        for other_id in other_ids:
-            if 'ASAS' in other_id:
-                asas_id = other_id.split(' ')[1]
-            if 'KIC' in other_id:
-                kepler_id = other_id.split(' ')[1]
-            if 'DR3' in other_id:
-                gaia_dr3_id = other_id.split(' ')[2]
-
-    sectors = [int(s) for s in tc.get_sectors(objectname=f'TIC {tess_id}')['sector'].data]
-    provenances = [
-        str(provenance) for provenance in set(obs.query_criteria(target_name=tess_id, dataproduct_type='timeseries', project='TESS')['provenance_name'])
-    ]
+    warnings = []
+    try:
+        cross_ids = parse_cross_ids(query_simbad_ids(tess_id))
+    except ServiceUnavailable as error:
+        cross_ids = dict.fromkeys(CROSS_IDS)
+        missing = 'ASAS and KIC' if gaia_dr3_id is not None else 'ASAS, KIC and Gaia DR3'
+        warnings.append(f'{error}, so the {missing} designations could not be looked up; please try again later.')
+    asas_id = cross_ids['asas_id']
+    kepler_id = cross_ids['kepler_id']
+    if gaia_dr3_id is None:
+        gaia_dr3_id = cross_ids['gaia_dr3_id']
 
     meta = {
         'status': 'success',
@@ -121,6 +284,7 @@ def download_meta(tess_id):
         'gaia_dr3_id': gaia_dr3_id,
         'sectors': sectors,
         'provenances': provenances,
+        'warnings': warnings,
     }
 
     # convert numpy types to native for json serialization:

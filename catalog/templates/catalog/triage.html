@@ -6,26 +6,6 @@
 
 {% block content %}
 
-<style>
-.checkbox-label {
-    position: relative;
-    padding-left: 40px;  /* Just enough space for the checkbox */
-    margin-right: 1em;   /* Space between different checkboxes */
-    line-height: 1;
-}
-
-.checkbox-label input[type="checkbox"] {
-    position: absolute;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    margin: 0;
-    padding: 0;
-    width: 13px;
-    height: 13px;
-}
-</style>
-
 {% if user.is_authenticated %}
 
     <h1> TIC {{ tic.tess_id }} </h1>
