@@ -5,6 +5,7 @@ from unittest import mock
 
 import numpy as np
 import requests
+from astropy.io import fits
 from astropy.table import Table
 from astroquery.simbad import conf as simbad_conf
 from django.contrib import admin
@@ -498,3 +499,76 @@ class SearchTests(TestCase):
     def test_unknown_display_format_is_paginated_html(self):
         response, _ = self.search(display_format='xml')
         self.assertEqual(response.context['format'], 'html')
+
+
+def write_fits(path, lcs, spds=()):
+    """A syndicated FITS file with light curves for the provenances in lcs, and periodograms for those in spds."""
+    header = fits.Header()
+    header['provs'] = ','.join(lcs)
+    times = np.linspace(0.0, 10.0, 50)
+    hdus = [fits.PrimaryHDU(header=header)]
+    for provenance in lcs:
+        hdus.append(fits.table_to_hdu(Table([times, np.sin(times), np.full(50, 0.01)], names=('times', 'fluxes', 'ferrs'), meta={'extname': provenance})))
+    for provenance in spds:
+        hdus.append(fits.table_to_hdu(Table([np.linspace(0.1, 5.0, 20), np.ones(20)], names=('periods', 'powers'), meta={'extname': provenance+'-SPD'})))
+    fits.HDUList(hdus).writeto(path)
+
+
+class LightCurvePagesTests(TestCase):
+    """The ephemerides and triage pages, and syndication, with the FITS files in a temporary directory."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.tic = TIC.objects.create(tess_id=123456789)
+        cls.tic.provenances.add(Provenance.objects.create(name='SPOC'), Provenance.objects.create(name='QLP'))
+
+    def setUp(self):
+        self.data_dir = self.enterContext(tempfile.TemporaryDirectory())
+        self.fits_file = os.path.join(self.data_dir, 'tic0123456789.fits')
+        load_data = backend.load_data
+        self.enterContext(mock.patch.object(backend, 'load_data', lambda *args, **kwargs: load_data(*args, data_dir=self.data_dir, **kwargs)))
+
+    def ephem_page(self):
+        response = self.client.get(reverse('ephemeris_inspector', kwargs={'tess_id': self.tic.tess_id}))
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def test_unknown_tic_is_not_found(self):
+        self.assertEqual(self.client.get(reverse('ephemeris_inspector', kwargs={'tess_id': 5})).status_code, 404)
+        self.assertEqual(self.client.get(reverse('triage', kwargs={'tess_id': 5})).status_code, 404)
+
+    def test_ephem_page_asks_for_syndication(self):
+        self.assertContains(self.ephem_page(), 'have not been syndicated yet')
+
+    def test_ephem_page_with_every_provenance_and_periodogram(self):
+        write_fits(self.fits_file, ['SPOC', 'QLP'], spds=['SPOC', 'QLP'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('"QLP"', script)
+        self.assertIn('"SPOC"', script)
+
+    def test_ephem_page_with_a_stale_file(self):
+        # syndicated before SPOC was added to the database, and without periodograms:
+        write_fits(self.fits_file, ['QLP'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('"QLP"', script)
+        self.assertNotIn('"SPOC"', script)
+
+    def syndicate(self):
+        def fake_provenance(name):
+            provenance = mock.Mock(lc=lambda tic: [np.linspace(0.0, 1.0, 5), np.ones(5), np.full(5, 0.01)])
+            provenance.name = name
+            return provenance
+
+        with mock.patch('catalog.provenances.get_provenance', side_effect=fake_provenance) as get_provenance:
+            backend.syndicate_data(self.tic, dest_dir=self.data_dir)
+        with fits.open(self.fits_file) as hdul:
+            return get_provenance.call_count, hdul[0].header['PROVS']
+
+    def test_up_to_date_file_is_kept(self):
+        write_fits(self.fits_file, ['QLP', 'SPOC'])
+        self.assertEqual(self.syndicate(), (0, 'QLP,SPOC'))
+
+    def test_stale_file_is_syndicated_again(self):
+        write_fits(self.fits_file, ['QLP'])
+        calls, provs = self.syndicate()
+        self.assertEqual((calls, set(provs.split(','))), (2, {'SPOC', 'QLP'}))

@@ -288,20 +288,14 @@ class EphemView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         tess_id = context.get('tess_id', None)
-        signal_id = context.get('signal_id', 1)
-
-        script, div = create_ephemeris_ui(tess_id)
-
-        context['signal_id'] = signal_id
-        tic_list = TIC.objects.filter(tess_id=tess_id)
-        if tic_list.count() == 0:
-            context['tic'] = None
-        else:
-            context['tic'] = tic_list[0]
+        context['signal_id'] = context.get('signal_id', 1)
+        context['tic'] = get_object_or_404(TIC, tess_id=tess_id)
         context['list_of_ebs'] = EB.objects.filter(tic__tess_id=tess_id)
 
-        context['bokeh_script'] = script
-        context['bokeh_div'] = div
+        try:
+            context['bokeh_script'], context['bokeh_div'] = create_ephemeris_ui(tess_id)
+        except FileNotFoundError:  # the template asks for the data to be syndicated first
+            context['bokeh_script'] = context['bokeh_div'] = None
 
         return context
 
@@ -313,7 +307,7 @@ class TriageView(TemplateView):
         context = super().get_context_data(**kwargs)
         tess_id = context.get('tess_id', None)
 
-        tic = TIC.objects.get(tess_id=tess_id)
+        tic = get_object_or_404(TIC, tess_id=tess_id)
         context['tic'] = tic
         context['list_of_ebs'] = EB.objects.filter(tic__tess_id=tess_id)
 

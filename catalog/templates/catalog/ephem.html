@@ -14,7 +14,14 @@
 
 {% block content %}
 
-    {{ bokeh_div | safe }}
-    {{ bokeh_script | safe }}
+    {% if bokeh_div %}
+        {{ bokeh_div | safe }}
+        {{ bokeh_script | safe }}
+    {% else %}
+        <p class="message message-info">
+            The light curves of TIC {{ tess_id|stringformat:'010d' }} have not been syndicated yet.
+            A curator can do that with the "Syndicate data" button on <a href="{% url 'details' tess_id=tess_id %}">its page</a>.
+        </p>
+    {% endif %}
 
 {% endblock %}
