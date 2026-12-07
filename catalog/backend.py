@@ -303,7 +303,10 @@ def download_meta(tess_id):
 def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False):
     fname = f'{dest_dir}/tic{tic.tess_id:010d}.fits'
     if os.path.exists(fname) and not force_overwrite:
-        return fname
+        # the file is up to date unless provenances were added since it was syndicated:
+        with fits.open(fname) as hdul:
+            if set(tic.provenances.values_list('name', flat=True)) <= set(hdul[0].header['PROVS'].split(',')):
+                return fname
 
     # the method assumes that provenances are up to date.
     if tic.provenances.count() == 0:

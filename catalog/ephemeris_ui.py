@@ -1,8 +1,7 @@
 import numpy as np
 
-from .models import TIC, Ephemeris
+from .models import Ephemeris
 
-from . import pipeline as pl
 from . import backend
 
 from bokeh.themes import Theme
@@ -15,17 +14,10 @@ from bokeh.embed import components
 
 
 def create_ephemeris_ui(tess_id):
-    # get the TIC object:
-    tic = TIC.objects.get(tess_id=tess_id)
-
-    # get available provenances:
-    provenances = [p.name for p in tic.provenances.all()]
-
-    lcs = {}
-    for provenance in provenances:
-        lc = backend.load_data(tess_id, datatype='lc', provenance=provenance)
-        if lc is not None:
-            lcs[provenance] = lc[provenance]
+    # the light curves in the syndicated file, which can lack provenances added to
+    # the database since (raises FileNotFoundError if the TIC was never syndicated):
+    lcs = backend.load_data(tess_id, datatype='lc')
+    provenances = list(lcs)
 
     active_provenance = 'TESS-SPOC' if 'TESS-SPOC' in provenances else provenances[0]
     lc = lcs[active_provenance]
@@ -74,18 +66,16 @@ def create_ephemeris_ui(tess_id):
         'dflux': np.diff(lc['fluxes'], append=[lc['fluxes'][-1],]),
     })
 
-    # periodogram data:
-    spd = backend.load_data(tess_id, datatype='spd')
-    if spd is None:
-        pmin = 1/24  # 1 hour
-        pmax = 27.0  # TESS sector length
-        pstep = 0.0007  # 1 minute
-
-        spd = pl.run_lombscargle(lc, pmin, pmax, pstep)
+    # periodogram of the active provenance, as attached when syndicating; without
+    # one, the plot starts empty and the Lomb-Scargle button below computes it:
+    try:
+        spd = backend.load_data(tess_id, datatype='spd', provenance=active_provenance)[active_provenance]
+    except KeyError:
+        spd = {'periods': [], 'powers': []}
 
     spd_data = ColumnDataSource({
-        'period': spd[active_provenance]['periods'],
-        'power': spd[active_provenance]['powers'],
+        'period': spd['periods'],
+        'power': spd['powers'],
     })
 
     # figure definitions:
