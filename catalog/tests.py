@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 import tempfile
 from unittest import mock
@@ -17,6 +18,7 @@ from pyvo.dal import DALServiceError
 
 from . import backend
 from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Origin, Provenance, Sector
+from .views import SearchResultsView
 
 
 def make_sector(sector_id):
@@ -446,11 +448,20 @@ class SearchTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         source = EphemerisSource.objects.create(model='manual', author='A. Curator')
-        for tess_id, Tmag, periods in ((91961, 9.0, (1.5, 3.0)), (191961, 8.0, (2.0,)), (919610, 8.0, (2.5,)), (5, 7.0, (4.0,))):
+        sectors = {sector_id: make_sector(sector_id) for sector_id in (1, 2, 3, 97)}
+        # TESS ID, Tmag, periods, sectors the TIC was observed in, sectors stored with its EBs:
+        for tess_id, Tmag, periods, observed, ingested in (
+            (91961, 9.0, (1.5, 3.0), (1, 2, 97), ()),
+            (191961, 8.0, (2.0,), (3,), (1,)),
+            (919610, 8.0, (2.5,), (), (97,)),
+            (5, 7.0, (4.0,), (2,), ()),
+        ):
             tic = TIC.objects.create(tess_id=tess_id, Tmag=Tmag)
+            tic.sectors.add(*(sectors[s] for s in observed))
             for signal_id, period in enumerate(periods, start=1):
                 ephemeris = Ephemeris.objects.create(tic=tic, source=source, bjd0=1000.0, period=period)
-                EB.objects.create(tic=tic, signal_id=signal_id, in_catalog=True, ephemeris=ephemeris)
+                eb = EB.objects.create(tic=tic, signal_id=signal_id, in_catalog=True, ephemeris=ephemeris)
+                eb.sectors.add(*(sectors[s] for s in ingested))
 
     def search(self, **params):
         response = self.client.get(reverse('search_results'), params)
@@ -489,6 +500,32 @@ class SearchTests(TestCase):
     def test_filters(self):
         _, found = self.search(order_by='tic__tess_id', **{'tic__Tmag_min': '7.5', 'ephemeris__period_max': '2.5'})
         self.assertEqual(found, [(91961, 1), (191961, 1), (919610, 1)])
+
+    def test_every_form_field_is_a_filter(self):
+        response = self.client.get(reverse('search'))
+        names = set(re.findall(r'name="(\w+)_(?:min|max)"', response.content.decode()))
+        self.assertIn('tic__sectors__sector_id', names)
+        self.assertLessEqual(names, set(SearchResultsView.filters))
+        self.assertContains(response, 'max="97"', count=4)  # sector IDs and number of sectors, up to the latest sector
+
+    def test_sector_filters_use_the_observed_sectors(self):
+        _, found = self.search(tic__sectors__sector_id_min='97')
+        self.assertEqual(found, [(91961, 1), (91961, 2)])  # not 919610, whose EB alone lists sector 97
+        _, found = self.search(tic__sectors__sector_id_min='2', tic__sectors__sector_id_max='3')
+        self.assertEqual(found, [(5, 1), (91961, 1), (91961, 2), (191961, 1)])
+        _, found = self.search(nsectors_min='2')
+        self.assertEqual(found, [(91961, 1), (91961, 2)])
+        # TIC 91961 matches the sector filter in three sectors, which must not inflate its count of three:
+        _, found = self.search(tic__sectors__sector_id_min='1', nsectors_min='3', nsectors_max='3')
+        self.assertEqual(found, [(91961, 1), (91961, 2)])
+
+    def test_signal_filter(self):
+        _, found = self.search(signal_id_min='2')
+        self.assertEqual(found, [(91961, 2)])
+
+    def test_csv_lists_the_observed_sectors(self):
+        response, _ = self.search(display_format='csv', c=['tic__tess_id', 'sectors'], tic__tess_id_min='191961', tic__tess_id_max='191961')
+        self.assertRegex(response.content.decode(), r'0000191961,\s*3,')
 
     def test_bad_numbers_are_a_bad_request(self):
         for value in ('abc', 'nan', 'inf', '1e999'):
