@@ -53,12 +53,12 @@ def create_ephemeris_ui(tess_id):
 
     original_data = {provenance: ColumnDataSource({
         'time': lcs[provenance]['times'],
-        'phase': backend.bjd2phase(lcs[provenance]['times'], 0, 1),
         'flux': lcs[provenance]['fluxes'],
         'dflux': np.diff(lcs[provenance]['fluxes'], append=[lcs[provenance]['fluxes'][-1],]),
     }) for provenance in provenances}
 
-    # data that will be displayed:
+    # data that will be displayed: the selected provenance, thinned and phased with
+    # the ephemeris in the widgets (see update_display below):
     displayed_data = ColumnDataSource({
         'time': lc['times'],
         'phase': backend.bjd2phase(lc['times'], 0, 1),
@@ -141,10 +141,15 @@ def create_ephemeris_ui(tess_id):
         )
         return callback
 
-    def rephase(args):
+    def update_display(args):
+        # every thinning-th point of the selected provenance, phased with the
+        # ephemeris in the widgets, as in backend.bjd2phase; the widgets are read
+        # when it runs, so a change to any one of them keeps the others' values:
         callback = CustomJS(
             args=args,
             code="""
+                const full = original[provenance_widget.value].data;
+                const step = thinning_widget.value;
                 const t0 = t0_widget.value;
                 const P = period_widget.value;
 
@@ -152,11 +157,14 @@ def create_ephemeris_ui(tess_id):
                     return ((n % m) + m) % m;
                 }
 
-                sources.forEach(source => {
-                    const phase = source.data['time'].map(t => -0.5 + mod(t - t0 - 0.5 * P, P) / P);
-                    source.data['phase'] = phase;
-                    source.change.emit();
-                });
+                const time = [], phase = [], flux = [], dflux = [];
+                for (let i = 0; i < full.time.length; i += step) {
+                    time.push(full.time[i]);
+                    phase.push(-0.5 + mod(full.time[i] - t0 - 0.5 * P, P) / P);
+                    flux.push(full.flux[i]);
+                    dflux.push(full.dflux[i]);
+                }
+                displayed.data = {time, phase, flux, dflux};
             """
         )
         return callback
@@ -167,29 +175,6 @@ def create_ephemeris_ui(tess_id):
             code="""
                 t0_widget.value = t0;
                 period_widget.value = period;
-            """
-        )
-        return callback
-
-    def thin_data(args):
-        callback = CustomJS(
-            args=args,
-            code="""
-                const thinning = cb_obj.value;
-                const full = full_data[provenance].data;
-                const display = displayed_data.data;
-
-                Object.keys(display).forEach(key => {
-                    display[key] = [];
-                });
-
-                for (let i = 0; i < full.time.length; i += thinning) {
-                    Object.keys(display).forEach(key => {
-                        display[key].push(full[key][i]);
-                    });
-                }
-
-                displayed_data.change.emit();
             """
         )
         return callback
@@ -269,7 +254,6 @@ def create_ephemeris_ui(tess_id):
         value=1,
         format='1',
     )
-    thinning_widget.js_on_change('value', thin_data(args={'full_data': original_data, 'displayed_data': displayed_data, 'provenance': active_provenance}))
 
     ephem_rows = []
     for ephem in Ephemeris.objects.filter(tic__tess_id=tess_id):
@@ -334,10 +318,10 @@ def create_ephemeris_ui(tess_id):
 
     run_ls_widget.js_on_click(
         CustomJS(
-            args=dict(source=displayed_data, spd=spd_data, fig=lcf, pmin=pmin_widget, pmax=pmax_widget, pstep=pstep_widget, yaxis_widget=yaxis_widget),
+            args=dict(button=run_ls_widget, source=displayed_data, spd=spd_data, fig=lcf, pmin=pmin_widget, pmax=pmax_widget, pstep=pstep_widget, yaxis_widget=yaxis_widget),
             code="""
             // disable the button while the calculation is running:
-            cb_obj.disabled = true;
+            button.disabled = true;
 
             // allow switching between fluxes and flux differences:
             const yaxis = yaxis_widget.value === 'flux' ? 'flux' : 'dflux';
@@ -392,7 +376,7 @@ def create_ephemeris_ui(tess_id):
                 console.error('Error:', error);
             })
             .finally(() => {
-                cb_obj.disabled = false;
+                button.disabled = false;
             });
             """
             )
@@ -450,6 +434,7 @@ def create_ephemeris_ui(tess_id):
 
     commit_button.js_on_click(CustomJS(
         args=dict(
+            button=commit_button,
             dialog=dialog,
             tess_id=tess_id,
             t0_widget=t0_widget,
@@ -460,7 +445,8 @@ def create_ephemeris_ui(tess_id):
             ephem_attribution_widget=ephem_attribution_widget
         ),
         code="""
-            console.log('hiding the dialog');
+            // one commit at a time, so that a double click does not send it twice:
+            button.disabled = true;
 
             fetch('/api/ephem/add', {
                 method: 'POST',
@@ -479,28 +465,28 @@ def create_ephemeris_ui(tess_id):
                     'attribution': ephem_attribution_widget.value,
                 }),
             })
-            .then(response => {
-                if (!response.ok) {
-                    console.log(response)
-                    throw new Error('Failed to parse API response.');
-                }
-                return response.json();
-            })
+            .then(response => response.json().catch(() => {
+                // not the API's answer, say a login page after the session expired:
+                return {error: `unexpected response from the server (${response.status} ${response.statusText})`};
+            }))
             .then(data => {
                 if (data.status === 'success') {
-                    console.log('Ephemeris added to the database.');
-
-                    // reload the window:
+                    if (data.warning) {
+                        alert(data.warning);
+                    }
+                    // reload the page, which lists the new ephemeris:
+                    dialog.visible = false;
                     window.location.reload();
                 } else {
-                    console.log('Failed to add ephemeris to the database.');
+                    // the dialog stays open, so the values can be corrected:
+                    alert(`The ephemeris was not added: ${data.error || 'unknown error'}`);
                 }
             })
             .catch(error => {
-                console.error('Error:', error);
+                alert(`The ephemeris was not added: ${error}`);
             })
             .finally(() => {
-                dialog.visible = false;
+                button.disabled = false;
             });
         """
     ))
@@ -565,43 +551,18 @@ def create_ephemeris_ui(tess_id):
     ph_plot = phf.scatter('phase', 'flux', size=2, color='blue', nonselection_alpha=0.1, source=displayed_data)
 
     # Attach callbacks:
-    provenance_widget.js_on_change(
-        'value',
-        CustomJS(
-            args=dict(
-                original=original_data,
-                displayed=displayed_data,
-            ),
-            code="""
-                const new_provenance = cb_obj.value;
-                const data = original[new_provenance].data;
-                const used = displayed.data;
-                console.log('Switching to provenance:', new_provenance);
-
-                Object.keys(used).forEach(key => {
-                    used[key] = [];
-                });
-
-                for (let i = 0; i < data.time.length; i++) {
-                    Object.keys(used).forEach(key => {
-                        used[key].push(data[key][i]);
-                    });
-                }
-
-                displayed.change.emit();
-            """
-        )
-    )
+    display_callback = update_display(args={
+        'original': original_data,
+        'displayed': displayed_data,
+        'provenance_widget': provenance_widget,
+        'thinning_widget': thinning_widget,
+        't0_widget': t0_widget,
+        'period_widget': period_widget,
+    })
+    for widget in (provenance_widget, thinning_widget, t0_widget, period_widget):
+        widget.js_on_change('value', display_callback)
 
     yaxis_widget.js_on_change('value', switch_yaxis(args={'plots': [lc_plot, ph_plot], 'source': displayed_data}))
-    t0_widget.js_on_change(
-        'value',
-        rephase(args={'plot': ph_plot, 'sources': [original_data[active_provenance], displayed_data], 't0_widget': t0_widget, 'period_widget': period_widget})
-    )
-    period_widget.js_on_change(
-        'value',
-        rephase(args={'plot': ph_plot, 'sources': [original_data[active_provenance], displayed_data], 't0_widget': t0_widget, 'period_widget': period_widget})
-    )
 
     # UI layout:
     layout = row(

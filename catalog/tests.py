@@ -1,3 +1,4 @@
+import contextlib
 import os
 import re
 import sqlite3
@@ -558,6 +559,7 @@ class LightCurvePagesTests(TestCase):
     def setUpTestData(cls):
         cls.tic = TIC.objects.create(tess_id=123456789)
         cls.tic.provenances.add(Provenance.objects.create(name='SPOC'), Provenance.objects.create(name='QLP'))
+        cls.user = User.objects.create_user('curator', first_name='Ann', last_name='Curator')
 
     def setUp(self):
         self.data_dir = self.enterContext(tempfile.TemporaryDirectory())
@@ -589,6 +591,42 @@ class LightCurvePagesTests(TestCase):
         script = self.ephem_page().context['bokeh_script']
         self.assertIn('"QLP"', script)
         self.assertNotIn('"SPOC"', script)
+
+    def add_ephem(self, tess_id=123456789):
+        """Commits an ephemeris as the ephemerides page does; plots go to the temporary directory."""
+        self.enterContext(contextlib.chdir(self.data_dir))
+        self.client.force_login(self.user)
+        response = self.client.post(reverse('add_ephemeris'), {
+            'tess_id': tess_id, 't0': 1325.5, 'period': 2.25, 'model': 'manual',
+            'version': 'n/a', 'reference': 'none', 'attribution': 'self',
+        }, content_type='application/json')
+        return response.status_code, response.json()
+
+    def test_ephem_add_with_one_provenance(self):
+        # the plot used to fail for a single provenance, after the ephemeris was stored:
+        write_fits(self.fits_file, ['QLP'])
+        self.assertEqual(self.add_ephem(), (200, {'status': 'success', 'created': True}))
+        ephem = Ephemeris.objects.get(tic=self.tic)
+        self.assertEqual((ephem.bjd0, ephem.period, ephem.source.author), (1325.5, 2.25, 'Ann Curator'))
+        self.assertTrue(os.path.exists(f'static/catalog/triage/tic0123456789.all.eph{ephem.pk:07d}.ph.png'))
+
+    def test_ephem_add_twice_stores_one(self):
+        write_fits(self.fits_file, ['QLP'])
+        self.add_ephem()
+        self.assertEqual(self.add_ephem(), (200, {'status': 'success', 'created': False}))
+        self.assertEqual(Ephemeris.objects.filter(tic=self.tic).count(), 1)
+
+    def test_ephem_add_without_a_plot(self):
+        # never syndicated, so there is nothing to plot; the ephemeris is stored all the same:
+        status, data = self.add_ephem()
+        self.assertEqual((status, data['status'], data['created']), (200, 'success', True))
+        self.assertIn('phase plot could not be made', data['warning'])
+        self.assertEqual(Ephemeris.objects.filter(tic=self.tic).count(), 1)
+
+    def test_ephem_add_for_an_unknown_tic(self):
+        status, data = self.add_ephem(tess_id=5)
+        self.assertEqual((status, data['status']), (400, 'failure'))
+        self.assertFalse(Ephemeris.objects.exists())
 
     def syndicate(self):
         def fake_provenance(name):

@@ -995,25 +995,33 @@ class Ephemeris(models.Model):
             provenances will be used.
         force_overwrite : bool, optional, default False
             If True, the method will overwrite existing files.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the TIC's data have not been syndicated.
+        ValueError
+            If the syndicated file has no light curves, or not the requested provenance.
         """
 
         bjd0 = self.bjd0 or 0.0
         period = self.period or 1.0
 
-        data = backend.load_data(self.tic.tess_id, provenance=provenance)
-        if len(data) <= 1:
-            raise ValueError(f'no lightcurve data found for TIC {self.tic.tess_id:010d}.')
-
         fname = f'{static_dir}/triage/tic{self.tic.tess_id:010d}.{provenance or "all"}.eph{self.pk:07d}.ph.png'
         if os.path.exists(fname) and not force_overwrite:
             return
 
+        data = backend.load_data(self.tic.tess_id, provenance=provenance)
+        if not data:
+            raise ValueError(f'no lightcurve data found for TIC {self.tic.tess_id:010d}.')
+
+        os.makedirs(os.path.dirname(fname), exist_ok=True)
         backend.plot_plc(
             filename=fname,
             data=data,
             bjd0=bjd0,
             period=period,
-            title=f'TIC {self.tic.tess_id:010d}, period {self.period:0.4f} days',
+            title=f'TIC {self.tic.tess_id:010d}, period {period:0.4f} days',
             xlabel='Phase',
             ylabel='Normalized PDC flux'
         )
