@@ -574,6 +574,10 @@ class ApiTicAddView(View):
 
 @method_decorator(login_required, name='dispatch')
 class ApiEphemAddView(View):
+    """
+    Adds an ephemeris from the ephemerides page. Duplicates are ignored.
+    """
+
     def post(self, request):
         try:
             data = json.loads(request.body.decode('utf-8'))
@@ -589,30 +593,27 @@ class ApiEphemAddView(View):
             if model == 'manual' and attribution == 'self':
                 attribution = f'{request.user.first_name} {request.user.last_name}'
 
-            eph_source, created = EphemerisSource.objects.get_or_create(author=attribution, model=model, version=version, reference=reference)
-            if created:
-                eph_source.save()
-
+            eph_source, _ = EphemerisSource.objects.get_or_create(author=attribution, model=model, version=version, reference=reference)
             tic = TIC.objects.get(tess_id=tess_id)
-            ephem = Ephemeris(tic=tic, source=eph_source, bjd0=t0, period=period)
-            ephem.save()
 
-            if data.get('generate_plots', True):
-                ephem.generate_plots()
-
-            return JsonResponse({
-                'status': 'success',
-            })
+            # a repeated commit (a double click, or a retry) finds the stored ephemeris:
+            ephem = Ephemeris.objects.filter(tic=tic, source=eph_source, bjd0=t0, period=period).first()
+            created = ephem is None
+            if created:
+                ephem = Ephemeris.objects.create(tic=tic, source=eph_source, bjd0=t0, period=period)
         except Exception as e:
             return JsonResponse({
                 'status': 'failure',
                 'error': str(e)
             }, status=400)
 
-
-
-
-
+        response = {'status': 'success', 'created': created}
+        if created and data.get('generate_plots', True):
+            try:
+                ephem.generate_plots()
+            except Exception as e:
+                response['warning'] = f'The ephemeris was added, but its phase plot could not be made: {e}'
+        return JsonResponse(response)
 
 
 def profile(request):
