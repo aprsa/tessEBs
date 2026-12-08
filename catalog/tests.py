@@ -623,6 +623,12 @@ class LightCurvePagesTests(TestCase):
         self.assertIn('phase plot could not be made', data['warning'])
         self.assertEqual(Ephemeris.objects.filter(tic=self.tic).count(), 1)
 
+        # once syndicated, committing it again makes the missing plot:
+        write_fits(self.fits_file, ['QLP'])
+        self.assertEqual(self.add_ephem(), (200, {'status': 'success', 'created': False}))
+        ephem = Ephemeris.objects.get(tic=self.tic)
+        self.assertTrue(os.path.exists(f'static/catalog/triage/tic0123456789.all.eph{ephem.pk:07d}.ph.png'))
+
     def test_ephem_add_for_an_unknown_tic(self):
         status, data = self.add_ephem(tess_id=5)
         self.assertEqual((status, data['status']), (400, 'failure'))
