@@ -17,7 +17,7 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.csrf import csrf_exempt
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q, Count, Prefetch
+from django.db.models import Q, Count, Exists, Max, OuterRef, Prefetch
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.urls import reverse, reverse_lazy
@@ -33,7 +33,7 @@ from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
 from . import backend
 from . import pipeline as pl
 from .ephemeris_ui import create_ephemeris_ui
-from .models import EB, TIC, Ephemeris, EphemerisSource, Comment, HistoryEntry
+from .models import EB, TIC, Ephemeris, EphemerisSource, Comment, HistoryEntry, Sector
 from .forms import ChangeForm
 
 import json
@@ -176,6 +176,12 @@ class MASTExport(CSVExportView):
 class SearchView(TemplateView):
     template_name = 'catalog/search.html'
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # the sector fields go up to the latest sector in the sector table:
+        context['max_sector'] = Sector.objects.aggregate(Max('sector_id'))['sector_id__max'] or ''
+        return context
+
 
 class SearchResultsView(ListView):
     model = EB
@@ -185,6 +191,26 @@ class SearchResultsView(ListView):
     orderings = [
         'tic__tess_id', 'ephemeris__period', 'morph_coeff', 'tic__ra', 'tic__dec', 'tic__glon', 'tic__glat',
         'tic__teff', 'tic__logg', 'tic__abun', 'tic__Tmag',
+    ]
+
+    # the fields that the search form filters on, as <field>_min and <field>_max; sectors
+    # are the ones the target was observed in, as shown in the results and on its page:
+    filters = [
+        'tic__tess_id',
+        'ephemeris__bjd0',
+        'ephemeris__period',
+        'morph_coeff',
+        'tic__ra',
+        'tic__dec',
+        'tic__glon',
+        'tic__glat',
+        'tic__teff',
+        'tic__logg',
+        'tic__abun',
+        'tic__Tmag',
+        'tic__sectors__sector_id',
+        'nsectors',
+        'signal_id',
     ]
 
     @staticmethod
@@ -199,33 +225,28 @@ class SearchResultsView(ListView):
         return number
 
     def filter(self):
-        self.fields = [
-            'tic__tess_id',
-            'ephemeris__bjd0',
-            'ephemeris__period',
-            'morph_coeff',
-            'tic__ra',
-            'tic__dec',
-            'tic__glon',
-            'tic__glat',
-            'tic__teff',
-            'tic__logg',
-            'tic__abun',
-            'tic__Tmag',
-            'sectors__sector_id',
-            'nsectors',
-            'signal_id'
-        ]
-
+        """The form's <field>_min and <field>_max as filter() arguments: a list of conditions and a dict of lookups."""
         filter_list = {}
-        for field in self.fields:
+        for field in self.filters:
             ll = self.request.GET.get(field+'_min', None)
             ul = self.request.GET.get(field+'_max', None)
             if ll is not None and ll != '':
                 filter_list[f'{field}__gte'] = self.number(field+'_min', ll)
             if ul is not None and ul != '':
                 filter_list[f'{field}__lte'] = self.number(field+'_max', ul)
-        return filter_list
+
+        # observed sectors are matched with a subquery on the ids of the sectors in range;
+        # joining the TIC sectors instead takes seconds and multiplies the nsectors count:
+        conditions = []
+        sector_range = {
+            lookup.removeprefix('tic__sectors__'): filter_list.pop(lookup)
+            for lookup in list(filter_list) if lookup.startswith('tic__sectors__')
+        }
+        if sector_range:
+            sector_ids = list(Sector.objects.filter(**sector_range).values_list('id', flat=True))
+            conditions.append(Exists(TIC.sectors.through.objects.filter(tic_id=OuterRef('tic_id'), sector_id__in=sector_ids)))
+
+        return conditions, filter_list
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -266,13 +287,15 @@ class SearchResultsView(ListView):
                 if field in self.orderings
             ] + ['tic__tess_id', 'signal_id']
 
-            filter_list = self.filter()
+            conditions, filter_list = self.filter()
 
             incat_only = self.request.GET.get('incat_only')
             if incat_only == 'on':
                 filter_list['in_catalog'] = True
 
-            self.object_list = EB.objects.annotate(nsectors=Count('sectors')).filter(**filter_list).order_by(*ordering)
+            self.object_list = (
+                EB.objects.annotate(nsectors=Count('tic__sectors')).filter(*conditions, **filter_list).order_by(*ordering)
+            )
 
         self.ebno = self.object_list.count()
         self.paginator = Paginator(self.object_list, 100)
