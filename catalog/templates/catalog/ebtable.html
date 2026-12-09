@@ -1,4 +1,4 @@
-{% if ebno > 101 %}
+{% if ebs.paginator.num_pages > 1 %}
     <div class="pagination_top">
         <span class="step-links">
             {% if ebs.has_previous %}
@@ -87,7 +87,7 @@
     </tbody>
 </table>
 
-{% if ebno > 101 %}
+{% if ebs.paginator.num_pages > 1 %}
     <br>
     <div class="pagination_top">
         <span class="step-links">
