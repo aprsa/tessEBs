@@ -1,6 +1,5 @@
 import matplotlib
 matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 import os
 import re
 import csv
@@ -14,10 +13,9 @@ from django.http import JsonResponse, FileResponse
 from django.core.exceptions import BadRequest
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
-from django.views.decorators.csrf import csrf_exempt
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q, Count, Exists, Max, OuterRef, Prefetch
+from django.db.models import Count, Exists, Max, OuterRef, Prefetch
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.urls import reverse, reverse_lazy
@@ -33,13 +31,7 @@ from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
 from . import backend
 from . import pipeline as pl
 from .ephemeris_ui import create_ephemeris_ui
-from .models import EB, TIC, Ephemeris, EphemerisSource, Comment, HistoryEntry, Sector
-from .forms import ChangeForm
-
-import json
-from scipy.signal import find_peaks
-from random import randint
-from datetime import datetime
+from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Sector
 
 
 class MainView(ListView):
@@ -213,6 +205,15 @@ class SearchResultsView(ListView):
         'signal_id',
     ]
 
+    # the columns that the search form offers, in the order that the results table and
+    # the csv rows have them, so that the csv header lines up with its rows:
+    columns = [
+        'in_catalog', 'tic__tess_id', 'date_added', 'date_modified', 'sectors', 'tic__provenances',
+        'tic__ra', 'tic__dec', 'tic__Tmag', 'tic__glon', 'tic__glat', 'tic__pmra', 'tic__pmdec',
+        'bjd0', 'bjd0_uncert', 'period', 'period_uncert', 'morph_coeff', 'tic__teff', 'tic__logg',
+        'tic__abun', 'source', 'flags',
+    ]
+
     @staticmethod
     def number(name, value):
         """The value of a numeric search field; anything but a finite number is a bad request (400)."""
@@ -258,10 +259,11 @@ class SearchResultsView(ListView):
         else:
             context['page_of_EBs'] = self.object_list
         context['link'] = re.sub('&page=[0-9]+', '', self.search_criteria)
-        context['fields'] = self.request.GET.getlist('c')
+        selected = self.request.GET.getlist('c')
         # if quicksearch is used, no fields will be selected; fall back:
-        if len(context['fields']) == 0:
-            context['fields'] = ['tic__tess_id', 'sectors', 'bjd0', 'bjd0_uncert', 'period', 'period_uncert', 'morph_coeff', 'source', 'flags']
+        if not selected:
+            selected = ['tic__tess_id', 'sectors', 'bjd0', 'bjd0_uncert', 'period', 'period_uncert', 'morph_coeff', 'source', 'flags']
+        context['fields'] = [column for column in self.columns if column in selected]
 
         return context
 
@@ -443,45 +445,34 @@ class ApiTestErrorView(View):
         raise ValueError("This is a test error for the API.")
 
 
-@method_decorator(login_required, name='dispatch')
-class ApiTicDownloadMetaView(View):
+def redirect_back(request, tess_id):
     """
-    Downloads metadata for a given TIC ID from MAST and SIMBAD.
+    Goes back to the page the request came from, if it is on this site; without
+    a Referer (say, under a strict referrer policy), to the TIC's page, or to the
+    main page if the TIC is not in the database.
     """
 
-    def post(self, request):
-        data = request.POST
-
-        tess_id = data.get('tess_id', None)
-        if tess_id is None:
-            return JsonResponse({
-                'status': 'failure',
-                'error': 'tess_id not provided'
-            }, status=400)
-
-        meta = backend.download_meta(int(tess_id))
-
-        return JsonResponse({
-            'status': 'success',
-            **meta
-        })
+    referer = request.META.get('HTTP_REFERER')
+    if url_has_allowed_host_and_scheme(referer, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(referer)
+    if TIC.objects.filter(tess_id=tess_id).exists():
+        return redirect(reverse('details', kwargs={'tess_id': tess_id}))
+    return redirect('main')
 
 
 @method_decorator(login_required, name='dispatch')
 class ApiSyndicateDataView(View):
     """
-    Syndicate data for a given TIC ID.
+    Syndicates the light curves of a TIC and attaches their periodograms, then goes
+    back to the page the request came from, with a message that says how it went.
 
     POST parameters:
     ----------------
     tess_id: int
         TIC ID to syndicate data for.
-    force_overwrite: bool
-        If True, overwrite existing data.
-
-    Returns:
-    --------
-    JsonResponse
+    force_overwrite: str, optional
+        'true', 'on', 'yes' or '1' (in any case) to syndicate the data again even if
+        the syndicated file is up to date.
     """
 
     def post(self, request):
@@ -496,20 +487,24 @@ class ApiSyndicateDataView(View):
 
         try:
             tic = TIC.objects.get(tess_id=tess_id)
-        except TIC.DoesNotExist:
+        except (TIC.DoesNotExist, ValueError):
             return JsonResponse({
                 'status': 'failure',
                 'error': f'tess_id {tess_id} not found'
             }, status=400)
 
-        force_overwrite = data.get('force_overwrite', False)
-        tic.syndicate_data(force_overwrite=force_overwrite)
-        tic.attach_spds_to_data()
+        force_overwrite = data.get('force_overwrite', '').strip().lower() in ('true', 'on', 'yes', '1')
+        try:
+            tic.syndicate_data(force_overwrite=force_overwrite)
+            tic.attach_spds_to_data()
+        except backend.SERVICE_ERRORS as error:
+            messages.error(request, f'TIC {tic.tess_id}: MAST did not deliver the light curves ({error}); please try again later.')
+        except ValueError as error:  # the TIC has no provenances
+            messages.error(request, f'TIC {tic.tess_id}: {error}.')
+        else:
+            messages.success(request, f'TIC {tic.tess_id}: data syndicated.')
 
-        return redirect(request.META.get('HTTP_REFERER'))
-        return JsonResponse({
-            'status': 'success',
-        })
+        return redirect_back(request, tic.tess_id)
 
 
 @method_decorator(login_required, name='dispatch')
@@ -564,12 +559,7 @@ class ApiTicAddView(View):
             for warning in warnings:
                 messages.warning(request, warning)
 
-        referer = request.META.get('HTTP_REFERER')
-        if url_has_allowed_host_and_scheme(referer, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
-            return redirect(referer)
-        if TIC.objects.filter(tess_id=tess_id).exists():
-            return redirect(reverse('details', kwargs={'tess_id': tess_id}))
-        return redirect('main')
+        return redirect_back(request, tess_id)
 
 
 @method_decorator(login_required, name='dispatch')
@@ -621,208 +611,3 @@ class ApiEphemAddView(View):
 def profile(request):
     context = {}
     return render(request, 'registration/profile.html', context)
-
-
-def get_changes(request):
-    if request.method == 'POST':
-        form = ChangeForm(request.POST)
-        if form.is_valid():
-            # do something
-            return HttpResponseRedirect('/thanks/')
-    else:
-        form = ChangeForm()
-
-
-def _get_random_ephem_triage():
-    # TODO: filter by triage status instead of all
-    ephems_triage = Ephemeris.objects.filter(triage_status='triage', tic__datatype='LCF')
-    if ephems_triage.count() <= 1:
-        return None
-
-    return ephems_triage[randint(0, ephems_triage.count()-1)]
-
-
-########## REACT VIEWS #############
-
-def react_triage(request, tess_id=None):
-    if tess_id is None:
-        triage_entry = _get_random_ephem_triage()
-        if triage_entry is None:
-            return redirect('/triage_done')
-        # tess_id = triage_entry.eb.tic.tess_id
-        tess_id = triage_entry.tic.tess_id
-        return redirect('/triage/{}'.format(tess_id))
-    if request.user.is_authenticated:
-        return render(request, "react/index.html", {'username': request.user.username})
-    else:
-        return redirect('/admin/login/?next=/triage/{}'.format(tess_id))
-
-
-########## API VIEWS ###############
-
-def api_triage_next(request):
-    return JsonResponse({'tic': _get_random_ephem_triage().eb.tic.tess_id})
-
-
-def _api_phase_up(t, t0=0, P=1):
-    return (t-t0) % P / P
-
-
-def _api_ephem(tess_id, username=None):
-    def _ephem_dict(ephem, i):
-        source = ephem.source.all()[0]
-        return {
-            'pk': ephem.pk,
-            'i': i,
-            'source': source.model if len(source.model) else source.author,
-            'period': ephem.period,
-            'bjd0': ephem.bjd0,
-            'triage_status': ephem.triage_status,
-            'triage_period': ephem.triage_period,
-            'comments': [{'author': comment.author, 'text': comment.text} for comment in ephem.comments.all()]
-        }
-
-    tic = TIC.objects.get(tess_id=tess_id)
-    ephems = tic.ephemerides.all()
-
-    # eb = EB.objects.get(tic__tess_id=tess_id, signal_id=1)
-    # ephems = eb.ephemerides.all()
-
-    all_ephems = Ephemeris.objects.all()
-    ephem_triage_total = all_ephems.count()
-    ephem_triage_done = all_ephems.exclude(triage_status='triage').count()
-    if username:
-        ephem_triage_user = all_ephems.filter(triage_username=username).exclude(triage_status='triage').count()
-    else:
-        ephem_triage_user = 0
-
-    return {
-        'tic': tess_id,
-        'ephems': [_ephem_dict(ephem, i+1) for i, ephem in enumerate(ephems)],
-        'ephem_triage_total': ephem_triage_total,
-        'ephem_triage_done': ephem_triage_done,
-        'ephem_triage_user': ephem_triage_user
-    }
-
-
-def api_triage_ephem(request, tess_id, username=None):
-    return JsonResponse(_api_ephem(tess_id, username))
-
-
-def api_triage_user(request, username):
-    ephems = Ephemeris.objects.filter(triage_username=username).order_by('-triage_timestamp')
-    triaged = []
-    tics = []
-    for e in ephems:
-        # if e.eb.tic.tess_id not in tics:
-        #     tics.append(e.eb.tic.tess_id)
-        #     triaged.append({'tic': e.eb.tic.tess_id, 'timestamp': e.triage_timestamp.strftime('%Y-%m-%d %H:%M')})
-        if e.tic.tess_id not in tics:
-            tics.append(e.tic.tess_id)
-            triaged.append({'tic': e.tic.tess_id, 'timestamp': e.triage_timestamp.strftime('%Y-%m-%d %H:%M')})
-
-    comments = []
-    for c in Comment.objects.filter(author=username).order_by('-timestamp'):
-        if c.ephem is not None:
-            # comments.append({'tic': c.ephem.eb.tic.tess_id, 'comment': c.text, 'timestamp': c.timestamp.strftime('%Y-%m-%d %H:%M')})
-            comments.append({'tic': c.ephem.tic.tess_id, 'comment': c.text, 'timestamp': c.timestamp.strftime('%Y-%m-%d %H:%M')})
-
-    return JsonResponse({'triaged': triaged, 'comments': comments})
-
-
-@csrf_exempt
-def api_triage_save(request):
-    if request.method != 'POST':
-        return JsonResponse({'success': False, 'msg': 'only accepts POST'})
-
-    r = json.loads(request.body.decode('utf-8'))
-    username = r.get('username')
-    tess_id = r.get('tic')
-    changes = r.get('changes', {})
-    # TODO: remove this (or manually add usernames/permissions) once done with testing
-    # if username not in ['kconroy', 'aprsa', 'andrej', 'TEST-USER']:
-    #    return JsonResponse({'success': False, 'msg': 'not authorized to save changes (please report this if you think you should have permissions)', 'username': username})
-    if tess_id is None:
-        return JsonResponse({'success': False, 'msg': 'tess_id not provided', 'username': username})
-
-    tess_id = int(float(tess_id))
-    for ephem_pk, ephem_changes in changes.items():
-        if not len(ephem_changes.keys()):
-            # probably shouldn't be in the changes dictionary,
-            # but let's make sure we don't waste time in case there is a blank entry
-            continue
-
-        if ephem_pk == "NEW":
-            es, created = EphemerisSource.objects.get_or_create(author=username, version='(triage)', model='')
-            # eb = EB.objects.get(tic__tess_id=tess_id, signal_id=1)
-            tic = TIC.objects.get(tess_id=tess_id)
-            e = Ephemeris(tic=tic, date_added=datetime.now())
-            e.save()
-            e.source.set([es])
-            ephem_pk = e.pk
-
-            period = float(ephem_changes.get('period', 1.0))
-            bjd0 = float(ephem_changes.get('bjd0', 0.0))
-
-            # need to create phase plots for this new entry
-            times, fluxes = np.loadtxt('./static/catalog/lc_data/tic%010d.norm.lc' % (tess_id), usecols=(0, 1), unpack=True)
-            for period_str, period_mult in zip(['half', 'period', 'double'], [0.5, 1, 2]):
-                phases = _api_phase_up(times, t0=bjd0, P=period*period_mult)
-
-                plt.clf()
-                plt.xlabel('Phase')
-                plt.ylabel('Normalized flux')
-                plt.title('TIC %010d, period %0.8f days' % (tess_id, period*period_mult))
-                plt.plot(phases, fluxes, 'b.')
-                plt.plot(phases[phases > 0.9]-1.0, fluxes[phases > 0.9], 'c.')
-                plt.plot(phases[phases < 0.1]+1.0, fluxes[phases < 0.1], 'c.')
-                plt.savefig('./static/catalog/triage/tic%010d.%d.%s.phase.png' % (tess_id, ephem_pk, period_str))
-
-        else:
-            e = Ephemeris.objects.get(pk=int(float(ephem_pk)))
-
-        for k, v in ephem_changes.items():
-            if k == 'new_comment':
-                c = Comment(ephem=e, author=username, text=v, timestamp=datetime.now())
-                c.save()
-            else:
-                setattr(e, k, v)
-
-        e.triage_timestamp = datetime.now()
-        e.triage_username = username
-        e.save()
-
-    # return the new dictionary so changes can be confirmed and new manual entries will show static plots
-    j = _api_ephem(tess_id, username)
-    # also return success so react knows everything went well and to not show the error message
-    j['success'] = True
-    j['username'] = username
-    j['msg'] = 'save succesfull! (except for comments)'
-    return JsonResponse(j)
-
-
-def api_data_lc(request, tess_id):
-
-    times, fluxes = np.loadtxt('catalog/static/catalog/lc_data/tic%010d.norm.lc' % (tess_id), usecols=(0, 1), unpack=True)
-
-    return JsonResponse({'times': times.tolist(), 'fluxes': fluxes.tolist(), 'fluxes_min': fluxes.min(), 'fluxes_max': fluxes.max()})
-
-
-def api_data_periodogram(request, tess_id):
-    # TODO: optimize this by downsampling the original files so we can just load and serve
-    freq, lsamp, lsfap = np.loadtxt('catalog/static/catalog/spd_data/tic%010d.ls.spd' % (tess_id), unpack=True)
-
-    # distance may need to be changed if the input is downsampled, its in units of the freq step
-    peaks_inds, props = find_peaks(lsamp, height=0.001, distance=10)
-    peaks_amps = lsamp[peaks_inds]
-    peaks_inds_sorted = peaks_inds[peaks_amps.argsort()][::-1]
-    peak_periods = 1./freq[peaks_inds_sorted]
-    # peak_periods = np.linspace(0.1, 10, 101).tolist()
-
-    # downsample if file is over 80k lines
-    if len(freq) > 80000:
-        freq = freq[::int(len(freq)/40000)]
-        lsamp = lsamp[::int(len(lsamp)/40000)]
-    periods = 1./freq
-
-    return JsonResponse({'periods': periods.tolist(), 'powers': lsamp.tolist(), 'peak_periods': peak_periods.tolist()})

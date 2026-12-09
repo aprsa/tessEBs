@@ -18,6 +18,10 @@ scipy==1.18.1
 matplotlib==3.11.2
 astropy==8.0.3
 astroquery==0.4.11
+# astroquery brings these in, but catalog/backend.py also uses them directly
+# (the request timeouts and SIMBAD's error type), so they are pinned too:
+requests==2.34.2
+pyvo==1.10.0
 
 # interactive plots on the ephemeris page; the page loads the matching BokehJS
 # from the installed package (see the uWSGI command in docker-compose.yaml):

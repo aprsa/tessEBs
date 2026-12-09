@@ -32,21 +32,8 @@ urlpatterns = [
     # api views:
     path('api/test', views.ApiTestView.as_view(), name='test'),
     path('api/test_error', views.ApiTestErrorView.as_view(), name='test_error'),
-    path('api/tic/download_meta', views.ApiTicDownloadMetaView.as_view(), name='fetch_from_online_databases'),
     path('api/tic/syndicate_data', views.ApiSyndicateDataView.as_view(), name='syndicate_data'),
     path('api/tic/add', views.ApiTicAddView.as_view(), name='add_or_update_tic'),
     path('api/ephem/add', views.ApiEphemAddView.as_view(), name='add_ephemeris'),
     path('api/lombscargle', views.ApiLombScargleView.as_view(), name='lombscargle'),
-
-    # path('api/triage/next', views.api_triage_next),
-    # path('api/triage/ephem/<int:tess_id>/<str:username>', views.api_triage_ephem),
-    # path('api/triage/ephem/<int:tess_id>', views.api_triage_ephem),
-    # path('api/triage/save', views.api_triage_save),
-    # path('api/triage/user/<str:username>', views.api_triage_user),
-    # path('api/data/lc/<int:tess_id>', views.api_data_lc),
-    # path('api/data/periodogram/<int:tess_id>', views.api_data_periodogram),
-    # path('triage', views.react_triage),
-    # path('triage/<int:tess_id>', views.react_triage),
-    # path('triage_done', TemplateView.as_view(template_name='static/triage_done.html'), name='triage_done'),
-
 ]

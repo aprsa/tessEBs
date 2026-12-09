@@ -9,10 +9,14 @@ import numpy as np
 import requests
 from astropy.io import fits
 from astropy.table import Table
+from astroquery.exceptions import TimeoutError as AstroqueryTimeout
 from astroquery.simbad import conf as simbad_conf
 from django.contrib import admin
 from django.contrib.auth.models import User
+from django.contrib.messages import get_messages
+from django.core.paginator import Paginator
 from django.forms.models import model_to_dict
+from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import resolve, reverse
 from pyvo.dal import DALServiceError
@@ -346,6 +350,12 @@ class DownloadMetaTests(SimpleTestCase):
         with self.simbad(SIMBAD_DOWN):
             self.assertIn('the ASAS, KIC and Gaia DR3 designations', backend.download_meta(5)['warnings'][0])
 
+    def test_mast_portal_timeout(self):
+        # astroquery raises its own TimeoutError when MAST keeps a catalog query pending:
+        backend._mast_catalogs.query_criteria.side_effect = AstroqueryTimeout('Timeout limit of 60 exceeded.')
+        with self.assertRaises(backend.ServiceUnavailable), self.assertLogs('catalog.backend', 'WARNING'):
+            backend.download_meta(123456789)
+
     def test_unreadable_crossmatch_falls_back_to_simbad(self):
         with override_settings(TIC_GAIA_XMATCH='/nonexistent/tic_gaia.sqlite'), self.simbad(['Gaia DR3 222']):
             with self.assertLogs('catalog.backend', 'WARNING'):
@@ -528,6 +538,25 @@ class SearchTests(TestCase):
         response, _ = self.search(display_format='csv', c=['tic__tess_id', 'sectors'], tic__tess_id_min='191961', tic__tess_id_max='191961')
         self.assertRegex(response.content.decode(), r'0000191961,\s*3,')
 
+    def test_csv_header_lines_up_with_the_rows(self):
+        TIC.objects.filter(tess_id=191961).update(glon=10.0, glat=-20.0)
+        # selected in another order than the columns, as the search form lists latitude first:
+        response, _ = self.search(
+            display_format='csv', c=['tic__glat', 'tic__glon', 'date_modified', 'tic__tess_id'],
+            tic__tess_id_min='191961', tic__tess_id_max='191961',
+        )
+        self.assertContains(response, 'tic__tess_id,date_modified,tic__glon,tic__glat <br>')
+        self.assertRegex(response.content.decode(), r'0000191961,\s*\d{4}-\d\d-\d\d \d+:\d\d:\d\d,\s*10\.000000,\s*-20\.000000,')
+
+    def test_pagination_shows_with_more_than_one_page(self):
+        eb = EB.objects.first()
+        for count, shown in ((100, False), (101, True)):
+            with self.subTest(count=count):
+                html = render_to_string('catalog/ebtable.html', {
+                    'ebs': Paginator([eb] * count, 100).get_page(1), 'ebno': count, 'fields': ['tic__tess_id'], 'link': '?',
+                })
+                self.assertEqual('Page 1 of 2' in html, shown)
+
     def test_bad_numbers_are_a_bad_request(self):
         for value in ('abc', 'nan', 'inf', '1e999'):
             with self.subTest(value=value):
@@ -633,6 +662,35 @@ class LightCurvePagesTests(TestCase):
         status, data = self.add_ephem(tess_id=5)
         self.assertEqual((status, data['status']), (400, 'failure'))
         self.assertFalse(Ephemeris.objects.exists())
+
+    def post_syndicate(self, **data):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse('syndicate_data'), {'tess_id': self.tic.tess_id, **data})
+        return response, [(m.level_tag, m.message) for m in get_messages(response.wsgi_request)]
+
+    @mock.patch.object(TIC, 'attach_spds_to_data')
+    @mock.patch.object(TIC, 'syndicate_data')
+    def test_syndicate_button_without_a_referer(self, syndicate_data, attach_spds_to_data):
+        response, messages = self.post_syndicate(force_overwrite='False')
+        self.assertRedirects(response, reverse('details', kwargs={'tess_id': self.tic.tess_id}), fetch_redirect_response=False)
+        self.assertEqual(messages, [('success', 'TIC 123456789: data syndicated.')])
+        self.assertEqual(syndicate_data.call_args, mock.call(force_overwrite=False))
+
+        self.post_syndicate(force_overwrite='true')
+        self.assertEqual(syndicate_data.call_args, mock.call(force_overwrite=True))
+
+    @mock.patch.object(TIC, 'syndicate_data', side_effect=AstroqueryTimeout('Timeout limit of 60 exceeded.'))
+    def test_syndicate_button_when_mast_does_not_answer(self, syndicate_data):
+        response, messages = self.post_syndicate()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(messages, [('error', 'TIC 123456789: MAST did not deliver the light curves (Timeout limit of 60 exceeded.); please try again later.')])
+
+    def test_triage_page_hides_the_unwired_controls(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('triage', kwargs={'tess_id': self.tic.tess_id}))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Add to catalog')
+        self.assertNotContains(response, 'flag_ambiguous')
 
     def syndicate(self):
         def fake_provenance(name):
