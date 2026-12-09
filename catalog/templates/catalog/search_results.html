@@ -11,7 +11,7 @@
         {% if 'in_catalog' in fields %}       {{ eb.in_catalog }},                      {% endif %}
         {% if 'tic__tess_id' in fields %}     {{ eb.tic.tess_id|stringformat:"010d" }}, {% endif %}
         {% if 'date_added' in fields %}       {{ eb.date_added|date:"o-m-d G:i:s" }},   {% endif %}
-        {% if 'date_modified' in fields %}    {{ eb.date_modified|date:"o-m-d G:i:s" }}, {% endif %}
+        {% if 'date_modified' in fields %}    {{ eb.date_modified|date:"Y-m-d G:i:s" }}, {% endif %}
         {% if 'sectors' in fields %}          {{ eb.tic.sectors.all|join:";" }},        {% endif %}
         {% if 'tic__provenances' in fields %} {{ eb.tic.provenances.all|join:";" }},    {% endif %}
         {% if 'tic__ra' in fields %}          {{ eb.tic.ra|stringformat:"6.6f" }},      {% endif %}
