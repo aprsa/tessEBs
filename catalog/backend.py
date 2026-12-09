@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 from contextlib import closing
 from requests.adapters import HTTPAdapter
 
-from astroquery.exceptions import RemoteServiceError
+from astroquery.exceptions import RemoteServiceError, TimeoutError as AstroqueryTimeout
 from astroquery.mast import CatalogsClass, ObservationsClass, TesscutClass
 from astroquery.simbad import SimbadClass, conf as simbad_conf
 from astropy.coordinates import SkyCoord
@@ -27,9 +27,11 @@ MAST_TIMEOUT = (5, 30)
 SIMBAD_TIMEOUT = (5, 5)
 
 # errors that mean a remote service did not answer properly; requests'
-# exceptions (timeouts, refused connections, HTTP errors) are OSErrors, and
-# pyvo, astroquery's client for SIMBAD, raises DALAccessErrors:
-SERVICE_ERRORS = (OSError, RemoteServiceError, DALAccessError)
+# exceptions (timeouts, refused connections, HTTP errors) are OSErrors,
+# astroquery raises its own TimeoutError when MAST's portal keeps a query
+# pending for too long, and pyvo, astroquery's client for SIMBAD, raises
+# DALAccessErrors:
+SERVICE_ERRORS = (OSError, RemoteServiceError, AstroqueryTimeout, DALAccessError)
 
 
 class ServiceUnavailable(Exception):

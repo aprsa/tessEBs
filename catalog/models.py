@@ -1,6 +1,6 @@
 from django.db import models, transaction
 from . import backend
-from .pipeline import run_lombscargle, run_bls
+from .pipeline import run_lombscargle
 from .provenances import get_provenance
 
 import logging
@@ -298,33 +298,6 @@ class TIC(models.Model):
             provenance will default to the first one in the list.
         """
         return backend.load_data(self.tess_id, datatype='spd', provenance=provenance)
-
-    def run_bls(self, pmin=0.5, pmax=10.0, duration=0.5, min_eclipses=3):
-        times, fluxes, ferrs = self.get_lightcurve()
-        if times is None:
-            raise ValueError(f'no fits data found for TIC {self.tess_id:010d}.')
-
-        # run BLS:
-        periodogram, stats = run_bls(times, fluxes, ferrs, pmin, duration)
-
-        # find the time of the first eclipse:
-        # bjd0 = times[0] + period*(times[0]-times[0]//period)
-
-        # find the log-likelihood for the first eclipse:
-        # bls_logp = logfaps[max_power_idx]
-
-        # instantiate the BLS_run instance:
-        # bls_run = BLS_run(
-        #     tic=self,
-        #     duration=duration,
-        #     min_eclipses=min_eclipses,
-        #     pmin=pmin, pmax=pmax,
-        #     bjd0=bjd0, period=period,
-        #     max_power=max_power,
-        #     bls_logp=bls_logp)
-        # bls_run.save()
-
-        # return bls_run
 
     @classmethod
     def add_to_triage(cls, tess_id, ephemeris, source):
