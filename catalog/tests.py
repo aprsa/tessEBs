@@ -620,6 +620,32 @@ class LightCurvePagesTests(TestCase):
         script = self.ephem_page().context['bokeh_script']
         self.assertIn('"QLP"', script)
         self.assertNotIn('"SPOC"', script)
+        self.assertIn('TIC 123456789 periodogram (QLP: none stored, run Lomb-Scargle)', script)
+
+    def test_ephem_page_loads_the_periodogram_on_switching(self):
+        # only the first provenance's periodogram comes with the page; the others are fetched:
+        write_fits(self.fits_file, ['SPOC', 'QLP'], spds=['SPOC', 'QLP'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('TIC 123456789 periodogram (SPOC)', script)
+        self.assertIn('/api/tic/123456789/periodogram/PROVENANCE', script)
+
+    def periodogram(self, provenance, tess_id=123456789):
+        response = self.client.get(reverse('periodogram', kwargs={'tess_id': tess_id, 'provenance': provenance}))
+        return response.status_code, response.json()
+
+    def test_periodogram_endpoint(self):
+        write_fits(self.fits_file, ['SPOC', 'QLP'], spds=['SPOC'])
+        status, data = self.periodogram('SPOC')
+        self.assertEqual((status, list(data)), (200, ['period', 'power']))
+        np.testing.assert_allclose(data['period'], np.linspace(0.1, 5.0, 20))
+        self.assertEqual(data['power'], [1.0] * 20)
+
+        # no periodogram stored, a provenance the file lacks, a TIC never syndicated:
+        for provenance, tess_id in (('QLP', 123456789), ('TGLC', 123456789), ('SPOC', 5)):
+            with self.subTest(provenance=provenance, tess_id=tess_id):
+                status, data = self.periodogram(provenance, tess_id)
+                self.assertEqual(status, 404)
+                self.assertEqual(data['error'], f'TIC {tess_id} has no stored {provenance} periodogram')
 
     def add_ephem(self, tess_id=123456789):
         """Commits an ephemeris as the ephemerides page does; plots go to the temporary directory."""
