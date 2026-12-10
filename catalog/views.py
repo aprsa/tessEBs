@@ -535,6 +535,23 @@ class ApiLombScargleView(View):
             return JsonResponse({'error': str(e)}, status=400)
 
 
+class ApiPeriodogramView(View):
+    """
+    The periodogram attached to the syndicated light curve of one provenance of a TIC,
+    as {'period': [...], 'power': [...]}, for the ephemerides page to load when the
+    provenance is switched; 404 if the TIC has not been syndicated or has no
+    periodogram for that provenance. Public, as the syndicated files themselves are.
+    """
+
+    def get(self, request, tess_id, provenance):
+        try:
+            spd = backend.load_data(tess_id, datatype='spd', provenance=provenance)[provenance]
+        except (FileNotFoundError, KeyError, ValueError):
+            return JsonResponse({'error': f'TIC {tess_id} has no stored {provenance} periodogram'}, status=404)
+
+        return JsonResponse({'period': spd['periods'].tolist(), 'power': spd['powers'].tolist()})
+
+
 @method_decorator(login_required, name='dispatch')
 class ApiTicAddView(View):
     """
