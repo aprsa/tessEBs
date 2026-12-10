@@ -68,7 +68,7 @@ def create_ephemeris_ui(tess_id):
     })
 
     # periodogram of the active provenance, as attached when syndicating; the other
-    # provenances' are loaded when the provenance is switched (see below), as sending
+    # provenances are loaded when the provenance is switched (see below), as sending
     # them all with the page would nearly double its size. Without one, the plot
     # starts empty and the Lomb-Scargle button below computes it:
     try:
