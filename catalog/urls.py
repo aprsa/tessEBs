@@ -36,4 +36,5 @@ urlpatterns = [
     path('api/tic/add', views.ApiTicAddView.as_view(), name='add_or_update_tic'),
     path('api/ephem/add', views.ApiEphemAddView.as_view(), name='add_ephemeris'),
     path('api/lombscargle', views.ApiLombScargleView.as_view(), name='lombscargle'),
+    path('api/tic/<int:tess_id>/periodogram/<str:provenance>', views.ApiPeriodogramView.as_view(), name='periodogram'),
 ]

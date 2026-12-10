@@ -1,4 +1,5 @@
 import numpy as np
+from django.urls import reverse
 
 from .models import Ephemeris
 
@@ -66,12 +67,16 @@ def create_ephemeris_ui(tess_id):
         'dflux': np.diff(lc['fluxes'], append=[lc['fluxes'][-1],]),
     })
 
-    # periodogram of the active provenance, as attached when syndicating; without
-    # one, the plot starts empty and the Lomb-Scargle button below computes it:
+    # periodogram of the active provenance, as attached when syndicating; the other
+    # provenances are loaded when the provenance is switched (see below), as sending
+    # them all with the page would nearly double its size. Without one, the plot
+    # starts empty and the Lomb-Scargle button below computes it:
     try:
         spd = backend.load_data(tess_id, datatype='spd', provenance=active_provenance)[active_provenance]
+        spd_title = f'TIC {tess_id} periodogram ({active_provenance})'
     except KeyError:
         spd = {'periods': [], 'powers': []}
+        spd_title = f'TIC {tess_id} periodogram ({active_provenance}: none stored, run Lomb-Scargle)'
 
     spd_data = ColumnDataSource({
         'period': spd['periods'],
@@ -99,7 +104,7 @@ def create_ephemeris_ui(tess_id):
     spdf = figure(
         tools='crosshair,pan,box_zoom,reset',
         active_drag='box_zoom',
-        title=f'TIC {tess_id} periodogram',
+        title=spd_title,
         x_axis_label='Period [days]',
         y_axis_label='Power',
         sizing_mode='stretch_width',
@@ -318,10 +323,17 @@ def create_ephemeris_ui(tess_id):
 
     run_ls_widget.js_on_click(
         CustomJS(
-            args=dict(button=run_ls_widget, source=displayed_data, spd=spd_data, fig=lcf, pmin=pmin_widget, pmax=pmax_widget, pstep=pstep_widget, yaxis_widget=yaxis_widget),
+            args=dict(
+                button=run_ls_widget, source=displayed_data, spd=spd_data, fig=lcf, spd_fig=spdf, tess_id=tess_id,
+                provenance_widget=provenance_widget, pmin=pmin_widget, pmax=pmax_widget, pstep=pstep_widget, yaxis_widget=yaxis_widget,
+            ),
             code="""
             // disable the button while the calculation is running:
             button.disabled = true;
+
+            // the provenance whose data it runs on; a result that comes back after
+            // the provenance was switched is not shown:
+            const provenance = provenance_widget.value;
 
             // allow switching between fluxes and flux differences:
             const yaxis = yaxis_widget.value === 'flux' ? 'flux' : 'dflux';
@@ -365,9 +377,12 @@ def create_ephemeris_ui(tess_id):
                 return response.json();
             })
             .then(data => {
-                if (data.period && data.power) {
+                if (provenance_widget.value !== provenance) {
+                    console.log(`Lomb-Scargle of ${provenance} not shown: the provenance was switched.`);
+                } else if (data.period && data.power) {
                     spd.data = data;
                     spd.change.emit();
+                    spd_fig.title.text = `TIC ${tess_id} periodogram (${provenance}, Lomb-Scargle)`;
                 } else {
                     console.log('Failed to assign data to the periodogram.');
                 }
@@ -561,6 +576,41 @@ def create_ephemeris_ui(tess_id):
     })
     for widget in (provenance_widget, thinning_widget, t0_widget, period_widget):
         widget.js_on_change('value', display_callback)
+
+    # the periodogram follows the provenance: its stored one is loaded on switching,
+    # and one computed with the Lomb-Scargle button goes, as it was of the other data:
+    provenance_widget.js_on_change('value', CustomJS(
+        args=dict(
+            spd=spd_data, fig=spdf, tess_id=tess_id,
+            url=reverse('periodogram', kwargs={'tess_id': tess_id, 'provenance': 'PROVENANCE'}),
+        ),
+        code="""
+            const provenance = cb_obj.value;
+            const title = note => { fig.title.text = `TIC ${tess_id} periodogram (${provenance}${note})`; };
+
+            spd.data = {period: [], power: []};
+            title(': loading');
+            fetch(url.replace('PROVENANCE', encodeURIComponent(provenance)), {headers: {'Accept': 'application/json'}})
+                .then(response => response.ok ? response.json() : null)
+                .then(data => {
+                    if (cb_obj.value !== provenance) {
+                        return;  // switched again meanwhile; that switch loads its own
+                    }
+                    if (data) {
+                        spd.data = data;
+                        title('');
+                    } else {
+                        title(': none stored, run Lomb-Scargle');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    if (cb_obj.value === provenance) {
+                        title(': could not be loaded');
+                    }
+                });
+        """,
+    ))
 
     yaxis_widget.js_on_change('value', switch_yaxis(args={'plots': [lc_plot, ph_plot], 'source': displayed_data}))
 
