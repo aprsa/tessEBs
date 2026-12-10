@@ -9,6 +9,7 @@ from bokeh.themes import Theme
 from bokeh import events
 from bokeh.plotting import figure
 from bokeh.models import ColumnDataSource, Div, Spinner, Select, Button, HelpButton, InlineStyleSheet, Tooltip, Dialog, TextInput
+from bokeh.models import BoxZoomTool, CrosshairTool, PanTool, ResetTool
 from bokeh.models.callbacks import CustomJS
 from bokeh.layouts import row, column
 from bokeh.embed import components
@@ -101,9 +102,12 @@ def create_ephemeris_ui(tess_id):
     lcf.toolbar.active_inspect = None
     lcf.toolbar.logo = None
 
+    # the periodogram's drag tools are kept at hand: with neither selected, dragging
+    # across the periodogram sets the period instead (see below):
+    spd_pan, spd_zoom = PanTool(), BoxZoomTool()
     spdf = figure(
-        tools='crosshair,pan,box_zoom,reset',
-        active_drag='box_zoom',
+        tools=[CrosshairTool(), spd_pan, spd_zoom, ResetTool()],
+        active_drag=spd_zoom,
         title=spd_title,
         x_axis_label='Period [days]',
         y_axis_label='Power',
@@ -524,12 +528,22 @@ def create_ephemeris_ui(tess_id):
         """
     ))
 
-    spdf.js_on_event(events.Tap, CustomJS(
-        args=dict(period=period_widget),
+    # clicking on the periodogram sets the period to the one under the cursor, and so
+    # does dragging across it while neither pan nor box zoom is selected in its toolbar;
+    # the phase plot follows the period as it changes:
+    set_period = CustomJS(
+        args=dict(period=period_widget, drag_tools=[spd_pan, spd_zoom]),
         code="""
-            period.value = cb_obj.x;
+            if (cb_obj.event_name !== 'tap' && drag_tools.some(tool => tool.active)) {
+                return;  // the drag pans or zooms
+            }
+            if (cb_obj.x > 0) {
+                period.value = cb_obj.x;
+            }
         """
-    ))
+    )
+    for event in (events.Tap, events.PanStart, events.Pan):
+        spdf.js_on_event(event, set_period)
 
     go_back_button = Button(
         label='Go back',

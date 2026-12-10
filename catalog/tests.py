@@ -629,6 +629,14 @@ class LightCurvePagesTests(TestCase):
         self.assertIn('TIC 123456789 periodogram (SPOC)', script)
         self.assertIn('/api/tic/123456789/periodogram/PROVENANCE', script)
 
+    def test_ephem_page_sets_the_period_from_the_periodogram(self):
+        # a click, or a drag while neither pan nor box zoom is selected, sets the period:
+        write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
+        script = self.ephem_page().context['bokeh_script']
+        for event in ('"tap"', '"panstart"', '"pan"'):
+            self.assertIn(event, script)
+        self.assertIn('drag_tools.some(tool', script)  # the script escapes the arrow's '>'
+
     def periodogram(self, provenance, tess_id=123456789):
         response = self.client.get(reverse('periodogram', kwargs={'tess_id': tess_id, 'provenance': provenance}))
         return response.status_code, response.json()
