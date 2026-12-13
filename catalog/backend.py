@@ -6,32 +6,20 @@ import numpy as np
 import time
 import matplotlib.pyplot as plt
 from contextlib import closing
-from requests.adapters import HTTPAdapter
 
-from astroquery.exceptions import RemoteServiceError, TimeoutError as AstroqueryTimeout
+from astroquery.exceptions import RemoteServiceError
 from astroquery.mast import CatalogsClass, ObservationsClass, TesscutClass
 from astroquery.simbad import SimbadClass, conf as simbad_conf
 from astropy.coordinates import SkyCoord
 from astropy.io import fits
 from astropy.table import Table
 from django.conf import settings
-from pyvo.dal import DALAccessError
 
 from . import provenances
+from .progress import Progress
+from .remote import SERVICE_ERRORS, with_timeout as _with_timeout
 
 logger = logging.getLogger(__name__)
-
-# Metadata lookups run while a curator waits for the page, so every request
-# gets a (connect, read) timeout instead of astroquery's default of none:
-MAST_TIMEOUT = (5, 30)
-SIMBAD_TIMEOUT = (5, 5)
-
-# errors that mean a remote service did not answer properly; requests'
-# exceptions (timeouts, refused connections, HTTP errors) are OSErrors,
-# astroquery raises its own TimeoutError when MAST's portal keeps a query
-# pending for too long, and pyvo, astroquery's client for SIMBAD, raises
-# DALAccessErrors:
-SERVICE_ERRORS = (OSError, RemoteServiceError, AstroqueryTimeout, DALAccessError)
 
 
 class ServiceUnavailable(Exception):
@@ -51,38 +39,16 @@ class ServiceUnavailable(Exception):
         super().__init__(f'{service} is not responding at {" and ".join(errors)}')
 
 
-class _TimeoutAdapter(HTTPAdapter):
-    """Applies a fixed timeout to every request sent through a session."""
-
-    def __init__(self, timeout, **kwargs):
-        self.timeout = timeout
-        super().__init__(**kwargs)
-
-    def send(self, request, **kwargs):
-        kwargs['timeout'] = self.timeout
-        return super().send(request, **kwargs)
-
-
-def _with_timeout(query_class, timeout):
-    """Instantiates an astroquery class whose requests all time out after `timeout`."""
-    instance = query_class()
-    adapter = _TimeoutAdapter(timeout)
-    instance._session.mount('https://', adapter)
-    instance._session.mount('http://', adapter)
-    if hasattr(instance, '_portal_api_connection'):
-        # MAST polls queries that are still executing for up to 10 minutes by default:
-        instance._portal_api_connection.TIMEOUT = 60
-    return instance
-
-
-# separate instances from astroquery's shared ones, so that the short timeouts
-# only apply to metadata lookups and not to data downloads:
-_mast_catalogs = _with_timeout(CatalogsClass, MAST_TIMEOUT)
-_mast_observations = _with_timeout(ObservationsClass, MAST_TIMEOUT)
-_mast_tesscut = _with_timeout(TesscutClass, MAST_TIMEOUT)
+# Metadata lookups run while the user waits for the page, so every request gets
+# a (connect, read) timeout instead of astroquery's default of none. These are
+# separate instances from astroquery's shared ones, and from the ones that download
+# light curves (provenances.py), so that the short timeouts only apply to lookups:
+_mast_catalogs = _with_timeout(CatalogsClass, settings.MAST_LOOKUP_TIMEOUT)
+_mast_observations = _with_timeout(ObservationsClass, settings.MAST_LOOKUP_TIMEOUT)
+_mast_tesscut = _with_timeout(TesscutClass, settings.MAST_LOOKUP_TIMEOUT)
 
 # a SIMBAD client for each mirror that astroquery knows, in its order of preference:
-_simbad_mirrors = {server: _with_timeout(SimbadClass, SIMBAD_TIMEOUT) for server in simbad_conf.servers_list}
+_simbad_mirrors = {server: _with_timeout(SimbadClass, settings.SIMBAD_TIMEOUT) for server in simbad_conf.servers_list}
 for _server, _client in _simbad_mirrors.items():
     _client.server = _server
 
@@ -208,7 +174,7 @@ def _tic_value(entry, column):
     return value
 
 
-def download_meta(tess_id):
+def download_meta(tess_id, progress=None):
     """
     Downloads metadata for a given TESS ID from MAST and SIMBAD.
 
@@ -226,6 +192,8 @@ def download_meta(tess_id):
     ----------
     tess_id : int
         TESS ID of the target.
+    progress : progress.Progress, optional
+        Where to report each lookup as it starts.
 
     Returns
     -------
@@ -254,7 +222,9 @@ def download_meta(tess_id):
         'gaia_id': 'GAIA',
     }
 
+    progress = progress or Progress()
     try:
+        progress.step('Looking up the TIC at MAST')
         mast_entry = _mast_catalogs.query_criteria(catalog='TIC', ID=tess_id)
         if len(mast_entry) == 0:
             return {
@@ -270,7 +240,9 @@ def download_meta(tess_id):
         # skips astroquery's name resolver, which has no timeout and would return
         # these same coordinates anyway:
         coordinates = SkyCoord(values['ra'], values['dec'], unit='deg')
+        progress.step('Finding the TESS sectors that observed it')
         sectors = [int(s) for s in _mast_tesscut.get_sectors(coordinates=coordinates)['sector'].data]
+        progress.step('Listing its light curve provenances at MAST')
         provenances = [
             str(provenance) for provenance in set(_mast_observations.query_criteria(target_name=tess_id, dataproduct_type='timeseries', project='TESS')['provenance_name'])
         ]
@@ -292,12 +264,14 @@ def download_meta(tess_id):
             'not updated; please try again later.'
         )
 
+    progress.step('Looking up its Gaia DR3 ID in the TIC - Gaia crossmatch')
     try:
         gaia_dr3_id = tic_gaia_dr3_id(tess_id)
     except sqlite3.Error as error:
         logger.warning('TIC - Gaia crossmatch %s could not be read: %s', settings.TIC_GAIA_XMATCH, error)
         gaia_dr3_id = None
 
+    progress.step('Looking up its other designations at SIMBAD')
     try:
         cross_ids = parse_cross_ids(query_simbad_ids(tess_id))
     except ServiceUnavailable as error:
@@ -368,22 +342,41 @@ def provenances_to_syndicate(tic, dest_dir='static/catalog/lc_data'):
     return [name for name in tic.provenances.values_list('name', flat=True) if name not in tables]
 
 
-def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False):
+def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False, progress=None):
     """
     Syndicates the light curves of every provenance of a TIC into a single FITS
-    file, one table per provenance, downloading them from MAST. A provenance that
-    MAST has nothing usable for gets an empty table.
+    file, one table per provenance, downloading them from MAST (files that were
+    downloaded before are kept). A provenance that MAST has nothing usable for
+    gets an empty table.
 
     An existing file keeps the light curves it already has, and their periodograms:
     only the provenances that provenances_to_syndicate() lists are downloaded and
     read again, so syndicating again also repairs files written by older versions.
     With `force_overwrite`, all of them are.
+
+    The new file replaces the old one only once it is complete, so a download
+    that fails leaves the old file as it was.
+
+    Returns
+    -------
+    str
+        Path to the syndicated file.
+
+    Raises
+    ------
+    ValueError
+        If the TIC has no provenances.
+    provenances.DownloadError
+        If MAST does not deliver a light curve (an OSError, so one of SERVICE_ERRORS).
     """
+
+    progress = progress or Progress()
     fname = f'{dest_dir}/tic{tic.tess_id:010d}.fits'
     names = list(tic.provenances.values_list('name', flat=True))
     kept = {} if force_overwrite else _syndicated_tables(fname)
     if not force_overwrite and os.path.exists(fname) and set(names) <= set(kept):
-        return fname  # up to date
+        progress.step('The syndicated file is up to date: it has the light curves of all the provenances')
+        return fname
 
     # the method assumes that provenances are up to date.
     if not names:
@@ -395,7 +388,8 @@ def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False
             lc, spd = kept[name]
         else:
             provenance = provenances.get_provenance(name)
-            provenance.download(tess_id=tic.tess_id)
+            provenance.download(tess_id=tic.tess_id, progress=progress)
+            progress.step(f'Reading the {name} light curves')
             data = np.array(provenance.lc(tic=tic), dtype=np.float64).T
             lc, spd = fits.table_to_hdu(Table(data, names=('times', 'fluxes', 'ferrs'), meta={'extname': name})), None
         lcs.append(lc)
@@ -405,7 +399,11 @@ def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False
     header = fits.Header()
     header['timestmp'] = time.ctime()  # for versioning purposes
     header['provs'] = ','.join(names)
-    fits.HDUList([fits.PrimaryHDU(header=header), *lcs, *spds]).writeto(fname, overwrite=True)
+
+    progress.step('Writing the syndicated file')
+    partial = f'{fname}.part'
+    fits.HDUList([fits.PrimaryHDU(header=header), *lcs, *spds]).writeto(partial, overwrite=True)
+    os.replace(partial, fname)
 
     return fname
 

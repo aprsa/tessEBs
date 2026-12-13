@@ -13,8 +13,11 @@ dbdata/
 dbinit/
 
 # Data and figures that the portal downloads and generates (static/catalog is
-# a tracked symlink to this directory):
-catalog/static/catalog/
+# a tracked symlink to this directory), next to the site's own files:
+catalog/static/catalog/*
+!catalog/static/catalog/banner.png
+!catalog/static/catalog/jobs.js
+!catalog/static/catalog/styles.css
 
 # Python and Jupyter caches, virtual environments made inside the checkout:
 __pycache__/

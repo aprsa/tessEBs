@@ -3,6 +3,7 @@ import os
 import re
 import sqlite3
 import tempfile
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest import mock
 
@@ -13,19 +14,25 @@ from astropy.table import MaskedColumn, Table
 from astroquery.exceptions import TimeoutError as AstroqueryTimeout
 from astroquery.simbad import conf as simbad_conf
 from bokeh.util.paths import bokehjs_path
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
+from django.core.exceptions import ImproperlyConfigured
 from django.core.paginator import Paginator
 from django.forms.models import model_to_dict
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import resolve, reverse
+from django.utils import timezone
 from pyvo.dal import DALServiceError
 from scipy.signal import lombscargle
 
-from . import backend, pipeline, provenances
-from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Origin, Provenance, Sector
+from tessEBs import settings as project_settings
+
+from . import backend, jobs, pipeline, provenances
+from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Job, Origin, Provenance, Sector
+from .progress import Progress
 from .views import SearchResultsView
 
 
@@ -280,7 +287,7 @@ class SimbadLookupTests(SimpleTestCase):
         self.assertEqual(list(backend._simbad_mirrors), simbad_conf.servers_list)
         for server, client in backend._simbad_mirrors.items():
             self.assertEqual(client.server, server)
-            self.assertEqual(client._session.get_adapter(f'https://{server}').timeout, backend.SIMBAD_TIMEOUT)
+            self.assertEqual(client._session.get_adapter(f'https://{server}').timeout, settings.SIMBAD_TIMEOUT)
 
     def test_second_mirror_is_tried_when_first_is_down(self):
         with simbad_mirrors(DALServiceError('not found'), Table({'id': ['TIC 123456789', 'KIC  10001167 ']})):
@@ -525,6 +532,27 @@ class TICUpdateMetaTests(TestCase):
         with mock.patch('catalog.backend.download_meta', return_value=meta()):
             response = self.client.post(reverse('add_or_update_tic'), {'tess_id': self.tic.tess_id}, HTTP_REFERER='https://example.com/')
         self.assertRedirects(response, reverse('details', kwargs={'tess_id': self.tic.tess_id}), fetch_redirect_response=False)
+
+
+class FromMastTests(SimpleTestCase):
+    """TIC.from_mast, with the metadata lookup and the syndication mocked."""
+
+    def from_mast(self, **kwargs):
+        tic = mock.Mock()
+        tic.provenances.values_list.return_value = []
+        with mock.patch.object(TIC, 'update_meta', return_value=(tic, [], [])):
+            self.assertIs(TIC.from_mast(123456789, **kwargs), tic)
+        return tic
+
+    def test_periodograms_are_not_recomputed_by_default(self):
+        tic = self.from_mast()
+        tic.syndicate_data.assert_called_once_with(force_overwrite=False)
+        tic.attach_spds_to_data.assert_called_once_with(force_overwrite=False)
+
+    def test_overwriting_recomputes_the_periodograms(self):
+        tic = self.from_mast(overwrite_static_files=True)
+        tic.syndicate_data.assert_called_once_with(force_overwrite=True)
+        tic.attach_spds_to_data.assert_called_once_with(force_overwrite=True)
 
 
 class SearchTests(TestCase):
@@ -978,10 +1006,10 @@ class LightCurvePagesTests(TestCase):
         response, messages = self.post_syndicate(force_overwrite='False')
         self.assertRedirects(response, reverse('details', kwargs={'tess_id': self.tic.tess_id}), fetch_redirect_response=False)
         self.assertEqual(messages, [('success', 'TIC 123456789: data syndicated.')])
-        self.assertEqual(syndicate_data.call_args, mock.call(force_overwrite=False))
+        self.assertEqual(syndicate_data.call_args.kwargs['force_overwrite'], False)
 
         self.post_syndicate(force_overwrite='true')
-        self.assertEqual(syndicate_data.call_args, mock.call(force_overwrite=True))
+        self.assertEqual(syndicate_data.call_args.kwargs['force_overwrite'], True)
 
     @mock.patch.object(TIC, 'attach_spds_to_data')
     @mock.patch.object(TIC, 'syndicate_data')
@@ -1019,7 +1047,10 @@ class LightCurvePagesTests(TestCase):
     def test_syndicate_button_when_mast_does_not_answer(self, syndicate_data):
         response, messages = self.post_syndicate()
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(messages, [('error', 'TIC 123456789: MAST did not deliver the light curves (Timeout limit of 60 exceeded.); please try again later.')])
+        self.assertEqual(messages, [('error', (
+            'TIC 123456789: MAST did not deliver the light curves (Timeout limit of 60 exceeded.). '
+            'The files downloaded so far are kept, so syndicating again later continues where this stopped.'
+        ))])
 
     def test_triage_page_hides_the_unwired_controls(self):
         self.client.force_login(self.user)
@@ -1044,6 +1075,7 @@ class LightCurvePagesTests(TestCase):
         self.assertEqual(self.syndicate(), (['SPOC'], {'QLP': 50, 'SPOC': 5, 'QLP-SPD': 20}))
         with fits.open(self.fits_file) as hdul:
             self.assertEqual(set(hdul[0].header['PROVS'].split(',')), {'QLP', 'SPOC'})
+        self.assertEqual(os.listdir(self.data_dir), ['tic0123456789.fits'])  # written aside, then moved into place
 
     def test_placeholders_and_missing_light_curves_are_read_again(self):
         # versions before 1.1.3 syndicated a light curve they could not read as a row of NaNs,
@@ -1091,3 +1123,237 @@ class LightCurvePagesTests(TestCase):
         response = self.ephem_page()
         self.assertIsNone(response.context['bokeh_script'])
         self.assertContains(response, 'None of the light curves that MAST has for TIC 0123456789 has any data to show.')
+
+
+@override_settings(MAST_DOWNLOAD_ATTEMPTS=3, MAST_RETRY_DELAY=5)
+class ProvenanceDownloadTests(SimpleTestCase):
+    """Light curve downloads (provenances.Provenance.download), with MAST mocked."""
+
+    def setUp(self):
+        self.mast = self.enterContext(mock.patch.object(provenances, '_mast'))
+        self.mast.query_criteria.return_value = Table({'obsid': [1]})
+        self.mast.get_product_list.return_value = Table({
+            'dataURI': ['mast:a_lc.fits', 'mast:b_lc.fits', 'mast:c_tp.fits'],
+            'productFilename': ['a_lc.fits', 'b_lc.fits', 'c_tp.fits'],
+        })
+        self.mast.filter_products.side_effect = lambda products, **filters: products
+        self.sleep = self.enterContext(mock.patch.object(provenances.time, 'sleep'))
+        self.progress = mock.Mock(spec=Progress)
+
+    @staticmethod
+    def manifest(status='COMPLETE', message=None):
+        return Table({'Local Path': ['x'], 'Status': [status], 'Message': [message], 'URL': [None]})
+
+    def download(self):
+        return provenances.get_provenance('SPOC').download(tess_id=123456789, progress=self.progress)
+
+    def downloaded(self):
+        return [call.args[0]['productFilename'][0] for call in self.mast.download_products.call_args_list]
+
+    def test_light_curves_are_downloaded_one_at_a_time(self):
+        self.mast.download_products.return_value = self.manifest()
+        self.assertEqual(self.download(), 2)
+        self.assertEqual(self.downloaded(), ['a_lc.fits', 'b_lc.fits'])  # not the target pixel file
+        self.assertEqual(self.progress.mock_calls, [
+            mock.call.step('Looking up the SPOC light curves at MAST'),
+            mock.call.step('Downloading the SPOC light curves', total=2),
+            mock.call.advance(0), mock.call.advance(1), mock.call.advance(2),
+        ])
+
+    def test_a_file_that_times_out_is_tried_again(self):
+        self.mast.download_products.side_effect = [
+            requests.ReadTimeout('Read timed out.'), self.manifest('ERROR', 'HTTPError: 503'), self.manifest(), self.manifest(),
+        ]
+        with self.assertLogs('catalog.provenances', 'WARNING'):
+            self.assertEqual(self.download(), 2)
+        self.assertEqual(self.downloaded(), ['a_lc.fits'] * 3 + ['b_lc.fits'])
+        self.assertIn(mock.call.note('warning', 'MAST did not deliver a_lc.fits (Read timed out.); trying again.'), self.progress.mock_calls)
+        self.assertIn(mock.call.note('warning', 'MAST did not deliver a_lc.fits (HTTPError: 503); trying again.'), self.progress.mock_calls)
+
+    def test_a_file_that_never_arrives_stops_the_download(self):
+        self.mast.download_products.side_effect = requests.ReadTimeout('Read timed out.')
+        with self.assertLogs('catalog.provenances', 'WARNING'), self.assertRaises(provenances.DownloadError) as raised:
+            self.download()
+        self.assertEqual(str(raised.exception), 'MAST did not deliver a_lc.fits in 3 attempts; the last error was: Read timed out.')
+        self.assertIsInstance(raised.exception, backend.SERVICE_ERRORS)
+        self.assertEqual(self.downloaded(), ['a_lc.fits'] * 3)
+        self.assertEqual(self.sleep.call_args_list, [mock.call(5)] * 2)
+
+    @override_settings(MAST_DOWNLOAD_ATTEMPTS=1)
+    def test_the_number_of_attempts_is_a_setting(self):
+        self.mast.download_products.side_effect = requests.ReadTimeout('Read timed out.')
+        with self.assertLogs('catalog.provenances', 'WARNING'), self.assertRaises(provenances.DownloadError):
+            self.download()
+        self.assertEqual(self.downloaded(), ['a_lc.fits'])
+        self.sleep.assert_not_called()
+
+    def test_nothing_to_download(self):
+        self.mast.query_criteria.return_value = Table({'obsid': []})
+        self.assertEqual(self.download(), 0)
+        self.mast.download_products.assert_not_called()
+
+
+class SettingsTests(SimpleTestCase):
+    """Settings read from the environment (tessEBs/settings.py)."""
+
+    def env_ints(self, value, default=(5, 30)):
+        with mock.patch.dict(os.environ, {'SOME_TIMEOUT': value}):
+            return project_settings.env_ints('SOME_TIMEOUT', default)
+
+    def test_numbers_are_read_from_the_environment(self):
+        self.assertEqual(self.env_ints('10 60'), (10, 60))
+        self.assertEqual(self.env_ints(' 7 ', default=(3,)), (7,))
+
+    def test_an_unset_or_empty_variable_means_the_default(self):
+        # docker compose passes variables that are not in .env as empty
+        self.assertEqual(self.env_ints(''), (5, 30))
+        with mock.patch.dict(os.environ, clear=True):
+            self.assertEqual(project_settings.env_int('SOME_TIMEOUT', 3), 3)
+
+    def test_a_bad_value_is_refused(self):
+        for value in ('10', '10 60 90', '10 sixty', '10 0', '-5 30', '1.5 30'):
+            with self.subTest(value=value), self.assertRaisesMessage(ImproperlyConfigured, 'SOME_TIMEOUT must be 2 positive whole numbers'):
+                self.env_ints(value)
+        with self.assertRaisesMessage(ImproperlyConfigured, 'SOME_TIMEOUT must be a positive whole number'):
+            self.env_ints('0', default=(3,))
+
+
+class JobTests(TestCase):
+    """The TIC page's buttons as jobs (jobs.py), which run in the test's thread here."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user('curator')
+        cls.tic = TIC.objects.create(tess_id=123456789, Tmag=10.0)
+        cls.tic.provenances.add(Provenance.objects.create(name='SPOC'))
+
+    def setUp(self):
+        self.enterContext(mock.patch.object(jobs, '_run_in_background', lambda function, *args: function(*args)))
+        self.client.force_login(self.user)
+
+    def start(self, url_name, **data):
+        response = self.client.post(reverse(url_name), {'tess_id': self.tic.tess_id, **data}, HTTP_ACCEPT='application/json')
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(list(get_messages(response.wsgi_request)), [])  # the dialog shows them instead
+        return response.json()
+
+    def poll(self, job):
+        response = self.client.get(job['url'])
+        self.assertEqual(response.status_code, 200)
+        job = response.json()
+        return {key: job[key] for key in ('kind', 'title', 'tess_id', 'state', 'steps', 'items_done', 'items_total', 'messages')}
+
+    @mock.patch.object(TIC, 'create_static_files')
+    @mock.patch.object(TIC, 'attach_spds_to_data')
+    @mock.patch.object(TIC, 'syndicate_data')
+    def test_syndicate_job(self, syndicate_data, attach_spds_to_data, create_static_files):
+        def syndicate(force_overwrite, progress):
+            progress.step('Downloading the SPOC light curves', total=2)
+            progress.advance(1)
+            progress.note('warning', 'MAST did not deliver a_lc.fits (Read timed out.); trying again.')
+            progress.advance(2)
+        syndicate_data.side_effect = syndicate
+        # the downloads' count, as the job recorded it before it went on to the plots:
+        counts = []
+        attach_spds_to_data.side_effect = lambda progress: counts.append(Job.objects.values_list('items_done', 'items_total').get())
+
+        job = self.start('syndicate_data', force_overwrite='on')
+        self.assertEqual(syndicate_data.call_args.kwargs['force_overwrite'], True)
+        create_static_files.assert_called_once_with(force_overwrite=True)
+        self.assertEqual(counts, [(2, 2)])
+        self.assertEqual(Job.objects.get().username, 'curator')
+        self.assertEqual(self.poll(job), {
+            'kind': 'syndicate',
+            'title': 'Syndicating the data of TIC 123456789',
+            'tess_id': 123456789,
+            'state': 'done',
+            'steps': ['Downloading the SPOC light curves', 'Making the plots'],
+            'items_done': None,
+            'items_total': None,
+            'messages': [
+                ['warning', 'MAST did not deliver a_lc.fits (Read timed out.); trying again.'],
+                ['success', 'TIC 123456789: data syndicated.'],
+            ],
+        })
+
+    @mock.patch.object(TIC, 'syndicate_data', side_effect=provenances.DownloadError('MAST did not deliver a_lc.fits in 3 attempts'))
+    def test_syndicate_job_when_mast_does_not_deliver(self, syndicate_data):
+        job = self.poll(self.start('syndicate_data'))
+        self.assertEqual(job['state'], 'failed')
+        self.assertEqual(job['messages'], [['error', (
+            'TIC 123456789: MAST did not deliver the light curves (MAST did not deliver a_lc.fits in 3 attempts). '
+            'The files downloaded so far are kept, so syndicating again later continues where this stopped.'
+        )]])
+
+    @mock.patch.object(TIC, 'syndicate_data', side_effect=RuntimeError('out of disk space'))
+    def test_unexpected_error(self, syndicate_data):
+        with self.assertLogs('catalog.jobs', 'ERROR'):
+            job = self.poll(self.start('syndicate_data'))
+        self.assertEqual(job['state'], 'failed')
+        self.assertEqual(job['messages'], [['error', (
+            'TIC 123456789: the data syndication failed unexpectedly (out of disk space); the details are in the server log.'
+        )]])
+
+    @mock.patch('catalog.backend.download_meta', return_value=meta(Tmag=10.5))
+    def test_meta_job(self, download_meta):
+        job = self.poll(self.start('add_or_update_tic'))
+        self.assertEqual(job['title'], 'Looking up the metadata of TIC 123456789')
+        self.assertEqual((job['state'], job['steps']), ('done', ['Saving the metadata']))
+        self.assertEqual(job['messages'], [['success', 'TIC 123456789: Tmag: 10.0 -> 10.5.']])
+        self.assertIsInstance(download_meta.call_args.kwargs['progress'], jobs.JobProgress)
+
+    @mock.patch.object(TIC, 'syndicate_data')
+    def test_a_running_job_is_joined(self, syndicate_data):
+        running = Job.objects.create(kind='syndicate', tess_id=self.tic.tess_id)
+        self.assertEqual(self.start('syndicate_data')['id'], str(running.pk))
+        syndicate_data.assert_not_called()
+
+    @mock.patch.object(TIC, 'create_static_files')
+    @mock.patch.object(TIC, 'attach_spds_to_data')
+    @mock.patch.object(TIC, 'syndicate_data')
+    def test_an_interrupted_job_is_started_again(self, syndicate_data, attach_spds_to_data, create_static_files):
+        stale = Job.objects.create(kind='syndicate', tess_id=self.tic.tess_id, steps=['Downloading the SPOC light curves'])
+        Job.objects.filter(pk=stale.pk).update(updated=timezone.now() - settings.JOB_STALE_AFTER - timedelta(seconds=1))
+        job = self.poll({'url': reverse('job', kwargs={'job_id': stale.pk})})
+        self.assertEqual(job['state'], 'interrupted')
+        self.assertIn('most likely interrupted', job['messages'][0][1])
+
+        self.assertNotEqual(self.start('syndicate_data')['id'], str(stale.pk))
+        syndicate_data.assert_called_once()
+
+    @mock.patch.object(TIC, 'create_static_files')
+    @mock.patch.object(TIC, 'attach_spds_to_data')
+    @mock.patch.object(TIC, 'syndicate_data')
+    def test_old_jobs_are_cleared(self, syndicate_data, attach_spds_to_data, create_static_files):
+        old = Job.objects.create(kind='syndicate', tess_id=self.tic.tess_id, state='done')
+        Job.objects.filter(pk=old.pk).update(updated=timezone.now() - settings.JOB_KEEP_FOR - timedelta(days=1))
+        self.start('syndicate_data')
+        self.assertFalse(Job.objects.filter(pk=old.pk).exists())
+        self.assertEqual(Job.objects.count(), 1)
+
+    def test_job_view_needs_a_login_and_a_job(self):
+        job = Job.objects.create(kind='meta', tess_id=self.tic.tess_id)
+        url = reverse('job', kwargs={'job_id': job.pk})
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse('job', kwargs={'job_id': '00000000-0000-0000-0000-000000000000'})).status_code, 404)
+
+    def test_details_page_shows_the_dialog_and_running_jobs(self):
+        job = Job.objects.create(kind='syndicate', tess_id=self.tic.tess_id, steps=['Downloading the SPOC light curves'])
+        Job.objects.create(kind='meta', tess_id=self.tic.tess_id, state='done')
+        stale = Job.objects.create(kind='meta', tess_id=self.tic.tess_id)
+        Job.objects.filter(pk=stale.pk).update(updated=timezone.now() - settings.JOB_STALE_AFTER - timedelta(seconds=1))
+        response = self.client.get(reverse('details', kwargs={'tess_id': self.tic.tess_id}))
+        self.assertContains(response, 'data-job-title="Syndicating the data of TIC 123456789"')
+        self.assertContains(response, 'data-loading="Opening the ephemerides of TIC 123456789"')
+        self.assertContains(response, '<dialog id="job-dialog"')
+        self.assertEqual([j['id'] for j in response.context['running_jobs']], [str(job.pk)])
+        self.assertContains(response, f'"id": "{job.pk}"')
+
+        # visitors have no buttons, so no dialog either:
+        self.client.logout()
+        response = self.client.get(reverse('details', kwargs={'tess_id': self.tic.tess_id}))
+        self.assertNotContains(response, '<dialog id="job-dialog"')
+        self.assertEqual(response.context['running_jobs'], [])

@@ -1,11 +1,25 @@
 import glob
+import logging
 import os
 import string
+import time
 
 import numpy as np
 
-from astroquery.mast import Observations
+from astroquery.mast import ObservationsClass
 from astropy.io import fits
+from django.conf import settings
+
+from .progress import Progress
+from .remote import SERVICE_ERRORS, with_timeout
+
+logger = logging.getLogger(__name__)
+
+# A light curve download times out when MAST sends nothing for a while (a file may
+# take longer than that as a whole), and a file that MAST does not deliver is tried
+# again, a few seconds later, before the syndication gives up on it; see the timeouts
+# in settings.py. astroquery's shared Observations instance has no timeout for downloads:
+_mast = with_timeout(ObservationsClass, settings.MAST_DOWNLOAD_TIMEOUT)
 
 
 # TESS quality bits (SDPDD Table 32) that MAST lists as "likely of lesser quality":
@@ -20,6 +34,10 @@ TESS_DEFAULT_BITMASK = 21183
 # 2 manual exclude, 4 sigma clipped, 8-64 jump corrected, 128 interpolated,
 # 256 rejected. The TASOC pipeline default masks only 1 and 2.
 TASOC_DEFAULT_BITMASK = 3
+
+
+class DownloadError(OSError):
+    """Raised when MAST does not deliver a light curve file; an OSError, as requests' errors are."""
 
 
 class Header(str):
@@ -66,21 +84,69 @@ class Provenance:
     def __init__(self):
         pass
 
-    def download(self, tess_id, download_dir='static/catalog'):
-        obs = Observations.query_criteria(target_name=tess_id, **self.query_filter)
-        if len(obs) == 0:
-            return None
+    def download(self, tess_id, download_dir='static/catalog', progress=None):
+        """
+        Downloads this provenance's light curves of a TIC from MAST into
+        `download_dir`/mastDownload, one file at a time, so that `progress` can
+        follow them and a file that times out can be tried again on its own.
+        Files that were downloaded before are kept (astroquery compares their
+        sizes with MAST's), so a download that failed continues where it stopped.
 
-        product_list = Observations.get_product_list(obs)
+        Returns
+        -------
+        int
+            The number of light curve files.
+
+        Raises
+        ------
+        DownloadError
+            If MAST does not deliver a file after settings.MAST_DOWNLOAD_ATTEMPTS attempts.
+        """
+
+        progress = progress or Progress()
+        progress.step(f'Looking up the {self.name} light curves at MAST')
+        obs = _mast.query_criteria(target_name=tess_id, **self.query_filter)
+        if len(obs) == 0:
+            return 0
+
+        product_list = _mast.get_product_list(obs)
 
         # remove non-LC products:
         non_lc = [i for i, fn in enumerate(product_list['dataURI']) if self.suffix not in fn]
         product_list.remove_rows(non_lc)
         if len(product_list) == 0:
-            return None
+            return 0
+        product_list = _mast.filter_products(product_list, **self.data_filter)
 
-        data = Observations.download_products(product_list, download_dir=download_dir, **self.data_filter)
-        return data
+        total = len(product_list)
+        progress.step(f'Downloading the {self.name} light curves', total=total)
+        for done in range(total):
+            progress.advance(done)
+            self._download_file(product_list[done:done+1], download_dir, progress)
+        progress.advance(total)
+
+        return total
+
+    def _download_file(self, product, download_dir, progress):
+        """Downloads the one product in the `product` table, trying again if MAST does not deliver it."""
+
+        filename = product['productFilename'][0]
+        attempts = settings.MAST_DOWNLOAD_ATTEMPTS
+        for attempt in range(1, attempts + 1):
+            try:
+                manifest = _mast.download_products(product, download_dir=download_dir)
+                if manifest['Status'][0] == 'COMPLETE':
+                    return
+                error = manifest['Message'][0] or manifest['Status'][0]
+            except SERVICE_ERRORS as exception:
+                error = exception
+
+            logger.warning('MAST did not deliver %s (attempt %d of %d): %s', filename, attempt, attempts, error)
+            if attempt < attempts:
+                progress.note('warning', f'MAST did not deliver {filename} ({error}); trying again.')
+                time.sleep(settings.MAST_RETRY_DELAY)
+
+        raise DownloadError(f'MAST did not deliver {filename} in {attempts} attempts; the last error was: {error}')
 
     def files(self, tic, data_dir='static/catalog/mastDownload'):
         object_id = getattr(tic, self.object_id)

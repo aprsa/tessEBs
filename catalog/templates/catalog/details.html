@@ -12,7 +12,7 @@
 
     This TESS ID is not in the catalog.
     {% if user.is_authenticated %}
-        <form action="api/tic/add" method="post" class="inline">
+        <form action="api/tic/add" method="post" class="inline" data-job-title="Adding TIC {{ tess_id }}">
             {% csrf_token %}
             <input type="hidden" name="tess_id" value="{{ tess_id }}">
             <button type="submit">Add it?</button>
@@ -69,7 +69,7 @@
                 {% if user.is_authenticated %}
                     <td class="nowrap">
                         <!-- UPDATE META-DATA BUTTON -->
-                        <form method="post" action="{% url 'add_or_update_tic' %}" class="inline-block">
+                        <form method="post" action="{% url 'add_or_update_tic' %}" class="inline-block" data-job-title="Refreshing the metadata of TIC {{ tess_id }}">
                             <div class="tooltip">
                                 {% csrf_token %}
                                 <input type="hidden" id="tess_id" name="tess_id" value="{{tess_id}}">
@@ -79,7 +79,7 @@
                         </form>
 
                         <!-- DATA SYNDICATION BUTTON -->
-                        <form method="post" action="{% url 'syndicate_data' %}" class="inline-block">
+                        <form method="post" action="{% url 'syndicate_data' %}" class="inline-block" data-job-title="Syndicating the data of TIC {{ tess_id }}">
                             <div class="tooltip">
                                 {% csrf_token %}
                                 <input type="hidden" id="tess_id" name="tess_id" value="{{tess_id}}">
@@ -89,7 +89,7 @@
                         </form>
 
                         <!-- EPHEMERIDES BUTTON -->
-                        <form action="ephem/{{tess_id}}" class="inline-block">
+                        <form action="ephem/{{tess_id}}" class="inline-block" data-loading="Opening the ephemerides of TIC {{ tess_id }}">
                             <div class="tooltip">
                                 <button class="ephem-button" id="ephem"></button>
                                 <span class="tooltiptext">Ephemerides</span>
@@ -97,7 +97,7 @@
                         </form>
 
                         <!-- TRIAGE BUTTON -->
-                        <form action="triage/{{tess_id}}" class="inline-block">
+                        <form action="triage/{{tess_id}}" class="inline-block" data-loading="Opening the triage of TIC {{ tess_id }}">
                             <div class="tooltip">
                                 <button class="triage-button" id="triage"></button>
                                 <span class="tooltiptext">Triage</span>
@@ -225,6 +225,21 @@
 
     {% endif %}
 
+{% endif %}
+
+{% if user.is_authenticated %}
+    {% load static %}
+    <!-- the progress of what the buttons above start (see jobs.js): -->
+    <dialog id="job-dialog" class="job-dialog" aria-labelledby="job-title">
+        <div id="job-title" class="job-title"></div>
+        <ol class="job-steps"></ol>
+        <progress class="job-bar"></progress>
+        <div class="job-status"></div>
+        <ul class="messages job-messages"></ul>
+        <div class="job-buttons"><button type="button" class="job-close">Hide</button></div>
+    </dialog>
+    {{ running_jobs|json_script:"running-jobs" }}
+    <script src="{% static 'catalog/jobs.js' %}?v=1.2" defer></script>
 {% endif %}
 
 {% endblock %}

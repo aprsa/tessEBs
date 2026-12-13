@@ -78,6 +78,19 @@ docker compose reads `.env` automatically, and so does django when it runs outsi
 | `TESSEBS_REF` | `main` | branch (or tag) that docker builds |
 | `TESSEBS_DBDATA` | `dbdata` (a docker volume) | where mariadb keeps the database files: a docker volume, or a directory on the host, such as `./dbdata` |
 
+The timeouts are optional. Remote services get two timeouts in seconds, separated by a space: how long to wait for a connection, and how long the server may then send nothing (not how long a request may take as a whole).
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `MAST_LOOKUP_TIMEOUT` | `5 30` | timeouts of metadata lookups at MAST, which run while a curator waits for the page |
+| `SIMBAD_TIMEOUT` | `5 5` | timeouts of metadata lookups at SIMBAD (each mirror) |
+| `MAST_DOWNLOAD_TIMEOUT` | `10 60` | timeouts of light curve downloads from MAST |
+| `MAST_DOWNLOAD_ATTEMPTS` | `3` | how often a file that MAST does not deliver is tried before the syndication gives up on it |
+| `MAST_RETRY_DELAY` | `5` | seconds between those attempts |
+| `MAST_QUERY_TIMEOUT` | `60` | seconds that astroquery waits for a MAST query that is still executing (astroquery's own default is 600) |
+| `JOB_STALE_MINUTES` | `5` | minutes after which a running background job that has not reported its progress counts as interrupted; keep it well above the read timeout of `MAST_DOWNLOAD_TIMEOUT` |
+| `JOB_KEEP_DAYS` | `30` | days that finished background jobs are kept for the record |
+
 ## Running a server:
 
 The current development setup is using django's own server; to run, do (as regular user):
