@@ -17,6 +17,10 @@
     {% if bokeh_div %}
         {{ bokeh_div | safe }}
         {{ bokeh_script | safe }}
+    {% elif no_data %}
+        <p class="message message-info">
+            None of the light curves that MAST has for TIC {{ tess_id|stringformat:'010d' }} has any data to show.
+        </p>
     {% else %}
         <p class="message message-info">
             The light curves of TIC {{ tess_id|stringformat:'010d' }} have not been syndicated yet.
