@@ -56,7 +56,7 @@ def refresh_meta(job, progress):
     """Adds the TIC, or refreshes its metadata; see TIC.update_meta."""
 
     try:
-        _, changes, warnings = TIC.update_meta(job.tess_id, progress=progress)
+        _, changes, warnings = TIC.update_meta(job.tess_id, progress=progress, username=job.username or None)
     except backend.ServiceUnavailable as error:
         progress.note('error', f'{error}, so nothing was changed; please try again later.')
         return False

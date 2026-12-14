@@ -1296,11 +1296,22 @@ class JobTests(TestCase):
 
     @mock.patch('catalog.backend.download_meta', return_value=meta(Tmag=10.5))
     def test_meta_job(self, download_meta):
+        eb = EB.objects.create(tic=self.tic, in_catalog=True)
         job = self.poll(self.start('add_or_update_tic'))
         self.assertEqual(job['title'], 'Looking up the metadata of TIC 123456789')
         self.assertEqual((job['state'], job['steps']), ('done', ['Saving the metadata']))
         self.assertEqual(job['messages'], [['success', 'TIC 123456789: Tmag: 10.0 -> 10.5.']])
         self.assertIsInstance(download_meta.call_args.kwargs['progress'], jobs.JobProgress)
+
+        # the changes are recorded in the EB's history as made by the curator who started the job:
+        entry = eb.history.get()
+        self.assertEqual((entry.username, entry.description), ('curator', 'metadata refreshed: Tmag: 10.0 -> 10.5'))
+
+    @mock.patch('catalog.backend.download_meta', return_value=meta(Tmag=10.5))
+    def test_meta_job_started_without_a_user_records_a_script(self, download_meta):
+        eb = EB.objects.create(tic=self.tic, in_catalog=True)
+        jobs.start('meta', self.tic.tess_id, background=False)
+        self.assertIsNone(eb.history.get().username)
 
     @mock.patch.object(TIC, 'syndicate_data')
     def test_a_running_job_is_joined(self, syndicate_data):

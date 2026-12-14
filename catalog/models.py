@@ -111,7 +111,7 @@ class TIC(models.Model):
         verbose_name_plural = 'TICs'
 
     @classmethod
-    def update_meta(cls, tess_id, progress=None):
+    def update_meta(cls, tess_id, progress=None, username=None):
         """
         Looks up the metadata of a TIC at MAST, SIMBAD and the local TIC - Gaia
         crossmatch, and adds the TIC to the database or updates the stored one.
@@ -130,6 +130,9 @@ class TIC(models.Model):
             TESS ID of the target star.
         progress : progress.Progress, optional
             Where to report each lookup as it starts.
+        username : str, optional
+            The curator who asked for the lookup, recorded with the changes in
+            the history of the TIC's EBs; None (the default) for a script.
 
         Returns
         -------
@@ -211,7 +214,7 @@ class TIC(models.Model):
 
             ebs = EB.objects.filter(tic=tic)
             if changes and ebs.exists():
-                HistoryEntry.bulk_add('metadata refreshed: ' + '; '.join(changes), ebs)
+                HistoryEntry.bulk_add('metadata refreshed: ' + '; '.join(changes), ebs, username=username)
 
         return tic, changes, warnings
 
