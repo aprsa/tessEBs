@@ -8,6 +8,14 @@ from astropy.timeseries import BoxLeastSquares as BLS
 from scipy.signal import lombscargle as LS
 from scipy.signal import find_peaks, peak_prominences
 
+# scipy's lombscargle() computes all frequencies at once, with about seven arrays of
+# (points x frequencies) floats alive at a time: 0.8 MB per light curve point for the
+# default grid of 14,900 frequencies, so over 10 GB for one sector of 2-minute cadence
+# data and hundreds of GB for a long multi-sector light curve. The power at a frequency
+# depends only on the light curve, so run_lombscargle() computes it for a block of
+# frequencies at a time, small enough to keep each of those arrays within:
+LS_BLOCK_BYTES = 64 * 2**20  # about 0.5 GB in all, however long the light curve
+
 
 def read_from_path(tess_id, provenance, data_dir='static/catalog', normalize=True, remove_nans=True):
     times, fluxes, ferrs = provenance.lc(tess_id=tess_id, data_dir=data_dir, normalize=normalize, remove_nans=remove_nans)
@@ -54,7 +62,8 @@ def run_lombscargle(data, pmin=0.1, pmax=15, pstep=0.001, npeaks=0):
 
     time = data['times']
     flux = (data['fluxes'] - np.mean(data['fluxes']))/np.std(data['fluxes'])
-    power = LS(time, flux, w, normalize=False)
+    block = max(1, LS_BLOCK_BYTES // (8 * max(1, len(time))))
+    power = np.concatenate([LS(time, flux, w[i:i+block], normalize=False) for i in range(0, len(w), block)])
     # logfap = np.log10(1.0 - exponweib.cdf(power, a=1.0, c=1.0, loc=0.0, scale=1.0))
 
     # Find peaks
