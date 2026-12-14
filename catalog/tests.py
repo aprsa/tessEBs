@@ -3,6 +3,7 @@ import os
 import re
 import sqlite3
 import tempfile
+from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
@@ -23,7 +24,7 @@ from django.urls import resolve, reverse
 from pyvo.dal import DALServiceError
 from scipy.signal import lombscargle
 
-from . import backend, pipeline
+from . import backend, pipeline, provenances
 from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Origin, Provenance, Sector
 from .views import SearchResultsView
 
@@ -570,6 +571,44 @@ class SearchTests(TestCase):
         self.assertEqual(response.context['format'], 'html')
 
 
+class ProvenanceFilesTests(SimpleTestCase):
+    """Finding a TIC's downloaded light curves, laid out as MAST downloads them."""
+
+    def setUp(self):
+        self.data_dir = self.enterContext(tempfile.TemporaryDirectory())
+        self.tic = SimpleNamespace(tess_id=25078924, gaia_dr3_id=4660000000000000000)
+
+    def download(self, collection, filename, observation=None):
+        observation = observation or filename.removesuffix('.fits')
+        path = os.path.join(self.data_dir, collection, observation, filename)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, 'w').close()
+        return path
+
+    def files(self, name):
+        return provenances.get_provenance(name).files(self.tic, data_dir=self.data_dir)
+
+    def test_files_of_the_tic_are_found_in_sector_order(self):
+        s2 = self.download('TESS', 'tess2018234235059-s0002-0000000025078924-0121-s_lc.fits', 'tess2018234235059-s0002-0000000025078924-0121-s')
+        s1 = self.download('TESS', 'tess2018206045859-s0001-0000000025078924-0120-s_lc.fits', 'tess2018206045859-s0001-0000000025078924-0120-s')
+        self.download('TESS', 'tess2018206045859-s0001-0000000025078925-0120-s_lc.fits', 'tess2018206045859-s0001-0000000025078925-0120-s')
+        self.download('HLSP', 'hlsp_qlp_tess_ffi_s0001-0000000025078924_tess_v01_llc.fits')
+        self.assertEqual(self.files('SPOC'), [s1, s2])
+
+    def test_files_named_by_gaia_id_are_found(self):
+        tglc = self.download('HLSP', 'hlsp_tglc_tess_ffi_gaiaid-4660000000000000000-s0001-cam1-ccd1_tess_v1_llc.fits')
+        self.assertEqual(self.files('TGLC'), [tglc])
+
+    def test_a_file_downloaded_twice_is_found_once(self):
+        first = self.download('HLSP', 'hlsp_qlp_tess_ffi_s0001-0000000025078924_tess_v01_llc.fits')
+        self.download('HLSP', 'hlsp_qlp_tess_ffi_s0001-0000000025078924_tess_v01_llc.fits', 'hlsp_qlp_tess_ffi_s0001-0000000025078924_tess_v01_llc-2')
+        self.assertEqual(self.files('QLP'), [first])
+
+    def test_a_tic_without_the_object_id_has_no_files(self):
+        self.tic.gaia_dr3_id = None
+        self.assertEqual(self.files('TGLC'), [])
+
+
 class PeriodogramTests(SimpleTestCase):
     """run_lombscargle() works through the frequencies a block at a time, to bound its memory."""
 
@@ -606,17 +645,41 @@ class ToolbarStyleTests(SimpleTestCase):
             self.assertIn(markup, bokehjs)
 
 
-def write_fits(path, lcs, spds=()):
-    """A syndicated FITS file with light curves for the provenances in lcs, and periodograms for those in spds."""
+def write_fits(path, lcs, spds=(), empty=(), placeholders=(), missing=()):
+    """
+    A syndicated FITS file that lists the provenances in lcs, with 50-point light curves; empty ones
+    for those in empty, the one-row placeholders of older versions for those in placeholders, and none
+    for those in missing. Periodograms are attached for the provenances in spds.
+    """
     header = fits.Header()
     header['provs'] = ','.join(lcs)
-    times = np.linspace(0.0, 10.0, 50)
     hdus = [fits.PrimaryHDU(header=header)]
     for provenance in lcs:
-        hdus.append(fits.table_to_hdu(Table([times, np.sin(times), np.full(50, 0.01)], names=('times', 'fluxes', 'ferrs'), meta={'extname': provenance})))
+        if provenance in missing:
+            continue
+        if provenance in placeholders:
+            columns = [[np.nan], [np.nan], [np.nan]]
+        else:
+            times = np.linspace(0.0, 10.0, 0 if provenance in empty else 50)
+            columns = [times, np.sin(times), np.full(len(times), 0.01)]
+        hdus.append(fits.table_to_hdu(Table(columns, names=('times', 'fluxes', 'ferrs'), meta={'extname': provenance})))
     for provenance in spds:
         hdus.append(fits.table_to_hdu(Table([np.linspace(0.1, 5.0, 20), np.ones(20)], names=('periods', 'powers'), meta={'extname': provenance+'-SPD'})))
-    fits.HDUList(hdus).writeto(path)
+    fits.HDUList(hdus).writeto(path, overwrite=True)
+
+
+def fake_provenance(name, empty=()):
+    """A provenance whose light curve has 5 points, or none if its name is in empty, without MAST."""
+    points = 0 if name in empty else 5
+    provenance = mock.Mock(lc=lambda tic: [np.linspace(0.0, 1.0, points), np.ones(points), np.full(points, 0.01)])
+    provenance.name = name
+    return provenance
+
+
+def fits_tables(path):
+    """The number of rows in each table of the FITS file at path, by extension name."""
+    with fits.open(path) as hdul:
+        return {hdu.name: len(hdu.data) for hdu in hdul[1:]}
 
 
 class LightCurvePagesTests(TestCase):
@@ -788,22 +851,66 @@ class LightCurvePagesTests(TestCase):
         self.assertNotContains(response, 'Add to catalog')
         self.assertNotContains(response, 'flag_ambiguous')
 
-    def syndicate(self):
-        def fake_provenance(name):
-            provenance = mock.Mock(lc=lambda tic: [np.linspace(0.0, 1.0, 5), np.ones(5), np.full(5, 0.01)])
-            provenance.name = name
-            return provenance
-
-        with mock.patch('catalog.provenances.get_provenance', side_effect=fake_provenance) as get_provenance:
-            backend.syndicate_data(self.tic, dest_dir=self.data_dir)
-        with fits.open(self.fits_file) as hdul:
-            return get_provenance.call_count, hdul[0].header['PROVS']
+    def syndicate(self, empty=(), force_overwrite=False):
+        """Syndicates the TIC; returns the provenances read anew, and the rows of each table in the file."""
+        with mock.patch('catalog.provenances.get_provenance', side_effect=lambda name: fake_provenance(name, empty)) as get_provenance:
+            backend.syndicate_data(self.tic, dest_dir=self.data_dir, force_overwrite=force_overwrite)
+        return sorted(call.args[0] for call in get_provenance.call_args_list), fits_tables(self.fits_file)
 
     def test_up_to_date_file_is_kept(self):
         write_fits(self.fits_file, ['QLP', 'SPOC'])
-        self.assertEqual(self.syndicate(), (0, 'QLP,SPOC'))
+        self.assertEqual(self.syndicate(), ([], {'QLP': 50, 'SPOC': 50}))
 
-    def test_stale_file_is_syndicated_again(self):
-        write_fits(self.fits_file, ['QLP'])
-        calls, provs = self.syndicate()
-        self.assertEqual((calls, set(provs.split(','))), (2, {'SPOC', 'QLP'}))
+    def test_new_provenance_is_added_to_the_file(self):
+        # only SPOC, which the file lacks, is read; QLP's light curve and periodogram are kept:
+        write_fits(self.fits_file, ['QLP'], spds=['QLP'])
+        self.assertEqual(self.syndicate(), (['SPOC'], {'QLP': 50, 'SPOC': 5, 'QLP-SPD': 20}))
+        with fits.open(self.fits_file) as hdul:
+            self.assertEqual(set(hdul[0].header['PROVS'].split(',')), {'QLP', 'SPOC'})
+
+    def test_placeholders_and_missing_light_curves_are_read_again(self):
+        # versions before 1.1.3 syndicated a light curve they could not read as a row of NaNs,
+        # with a periodogram of it; the periodogram goes, as attach_spds_to_data computes it anew:
+        write_fits(self.fits_file, ['QLP', 'SPOC'], spds=['QLP', 'SPOC'], placeholders=['SPOC'])
+        self.assertEqual(backend.provenances_to_syndicate(self.tic, dest_dir=self.data_dir), ['SPOC'])
+        self.assertEqual(self.syndicate(), (['SPOC'], {'QLP': 50, 'SPOC': 5, 'QLP-SPD': 20}))
+
+        # some older files lack light curves that they list:
+        write_fits(self.fits_file, ['QLP', 'SPOC'], missing=['QLP'])
+        self.assertEqual(self.syndicate(), (['QLP'], {'QLP': 5, 'SPOC': 50}))
+
+    def test_light_curve_without_data_is_syndicated_as_an_empty_table(self):
+        self.assertEqual(self.syndicate(empty=['SPOC']), (['QLP', 'SPOC'], {'QLP': 5, 'SPOC': 0}))
+        # it is not downloaded again, unless forced:
+        self.assertEqual(self.syndicate(), ([], {'QLP': 5, 'SPOC': 0}))
+        self.assertEqual(self.syndicate(force_overwrite=True), (['QLP', 'SPOC'], {'QLP': 5, 'SPOC': 5}))
+
+    def test_provenance_without_files_has_an_empty_light_curve(self):
+        times, fluxes, ferrs = provenances.get_provenance('SPOC').lc(tic=self.tic, data_dir=self.data_dir)
+        self.assertEqual((len(times), len(fluxes), len(ferrs)), (0, 0, 0))
+
+    def test_empty_light_curve_gets_no_periodogram(self):
+        write_fits(self.fits_file, ['QLP', 'SPOC'], spds=['SPOC'], empty=['SPOC'])
+        self.tic.attach_spds_to_data(data_dir=self.data_dir)
+        tables = fits_tables(self.fits_file)
+        self.assertIn('QLP-SPD', tables)
+        self.assertNotIn('SPOC-SPD', tables)  # and the old one went
+
+    def test_static_figures_skip_a_light_curve_without_a_periodogram(self):
+        write_fits(self.fits_file, ['SPOC', 'QLP'], spds=['QLP'], empty=['SPOC'])
+        os.makedirs(os.path.join(self.data_dir, 'spd_figs'))
+        self.tic.create_static_files(static_dir=self.data_dir, plot_lc=False)
+        self.assertEqual(os.listdir(os.path.join(self.data_dir, 'spd_figs')), ['tic0123456789.QLP.spd.png'])
+
+    def test_ephem_page_leaves_out_light_curves_without_data(self):
+        # SPOC is empty, and the file lacks TESS-SPOC, which it lists:
+        write_fits(self.fits_file, ['SPOC', 'QLP', 'TESS-SPOC'], spds=['QLP'], empty=['SPOC'], missing=['TESS-SPOC'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('"options":["QLP"]', script)
+        self.assertIn('TIC 123456789 periodogram (QLP)', script)
+
+    def test_ephem_page_without_any_light_curve_data(self):
+        write_fits(self.fits_file, ['SPOC', 'QLP'], empty=['SPOC'], placeholders=['QLP'])
+        response = self.ephem_page()
+        self.assertIsNone(response.context['bokeh_script'])
+        self.assertContains(response, 'None of the light curves that MAST has for TIC 0123456789 has any data to show.')

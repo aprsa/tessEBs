@@ -30,7 +30,7 @@ from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
 
 from . import backend
 from . import pipeline as pl
-from .ephemeris_ui import create_ephemeris_ui
+from .ephemeris_ui import NoLightCurveData, create_ephemeris_ui
 from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Sector
 
 
@@ -321,6 +321,9 @@ class EphemView(TemplateView):
             context['bokeh_script'], context['bokeh_div'] = create_ephemeris_ui(tess_id)
         except FileNotFoundError:  # the template asks for the data to be syndicated first
             context['bokeh_script'] = context['bokeh_div'] = None
+        except NoLightCurveData:  # the template says so
+            context['bokeh_script'] = context['bokeh_div'] = None
+            context['no_data'] = True
 
         return context
 

@@ -1,5 +1,6 @@
 import glob
 import os
+import string
 
 import numpy as np
 
@@ -86,8 +87,12 @@ class Provenance:
         if object_id is None:
             return []
 
+        # MAST downloads each product into <data_dir>/<collection>/<observation>/, and
+        # the observation's name holds the object id just as the file names do. Matching
+        # the directory names first spares listing every directory.
+        id_format = next(spec for _, field, spec, _ in string.Formatter().parse(self.filename) if field == 'id')
         pattern = self.filename.format(id=object_id)
-        fits_list = glob.glob(f'{data_dir}/**/{pattern}', recursive=True)
+        fits_list = glob.glob(f'{data_dir}/*/*{format(object_id, id_format)}*/{pattern}')
 
         # guard against the same product downloaded into more than one directory:
         by_name = {os.path.basename(f): f for f in sorted(fits_list)}
@@ -174,8 +179,8 @@ class Provenance:
             all_fluxes.append(fluxes)
             all_ferrs.append(ferrs)
 
-        if len(all_times) == 0:
-            return None, None, None
+        if len(all_times) == 0:  # MAST has no files of this provenance, or they could not be read
+            return np.array([]), np.array([]), np.array([])
 
         all_times = np.concatenate(all_times)
         all_fluxes = np.concatenate(all_fluxes)

@@ -260,12 +260,20 @@ class TIC(models.Model):
 
         with fits.open(f'{data_dir}/tic{self.tess_id:010d}.fits', mode='update') as hdul:
             for provenance in [p.name for p in self.provenances.all()]:
-                if provenance+'-SPD' in hdul and not force_overwrite:
-                    continue
-
                 lc_hdu = hdul[provenance]
                 if not isinstance(lc_hdu, fits.BinTableHDU):
                     raise TypeError(f'expected a FITS binary table for provenance {provenance}')
+
+                # a light curve with no data from MAST has no periodogram:
+                if lc_hdu.header['NAXIS2'] < 2:
+                    if provenance+'-SPD' in hdul:
+                        # this removes broken SPDs from old syndicated files:
+                        hdul.pop(provenance+'-SPD')
+                    continue
+
+                if provenance+'-SPD' in hdul and not force_overwrite:
+                    continue
+
                 spd = run_lombscargle(lc_hdu.data)
                 spd = np.vstack((spd['periods'], spd['powers'])).T
 
@@ -442,7 +450,10 @@ class TIC(models.Model):
                 if os.path.exists(fname) and not force_overwrite:
                     continue
 
-                data = self.get_spd(provenance=provenance)
+                try:
+                    data = self.get_spd(provenance=provenance)
+                except KeyError:  # no periodogram for this provenance
+                    continue
                 if np.all(np.isnan(data[provenance]['powers'])):
                     continue
 
