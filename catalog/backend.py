@@ -302,31 +302,84 @@ def download_meta(tess_id):
     return meta
 
 
+def is_placeholder(lc):
+    """
+    Whether the light curve table `lc` is the single row of NaNs that versions
+    before 1.1.3 syndicated for a provenance whose light curves they could not read.
+    """
+    return len(lc) == 1 and np.isnan(lc['times'][0])
+
+
+def _syndicated_tables(fname):
+    """
+    The light curve tables of the syndicated file `fname` (none if it does not exist),
+    by provenance, each with its periodogram table, or None if it has none. Left out
+    are provenances that the file lists but lacks, and placeholders (see is_placeholder).
+    """
+    tables = {}
+    if not os.path.exists(fname):
+        return tables
+
+    with fits.open(fname, memmap=False) as hdul:
+        for name in hdul[0].header['PROVS'].split(','):
+            if name not in hdul or is_placeholder(hdul[name].data):
+                continue
+            spd = hdul[name + '-SPD'] if name + '-SPD' in hdul else None
+            tables[name] = (
+                fits.BinTableHDU(hdul[name].data, hdul[name].header),
+                None if spd is None else fits.BinTableHDU(spd.data, spd.header),
+            )
+    return tables
+
+
+def provenances_to_syndicate(tic, dest_dir='static/catalog/lc_data'):
+    """
+    The provenances of a TIC that syndicate_data() would download and read again,
+    without `force_overwrite`: those its syndicated file lacks, or holds as a
+    placeholder (see is_placeholder); all of them if the TIC was never syndicated.
+    """
+    tables = _syndicated_tables(f'{dest_dir}/tic{tic.tess_id:010d}.fits')
+    return [name for name in tic.provenances.values_list('name', flat=True) if name not in tables]
+
+
 def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False):
+    """
+    Syndicates the light curves of every provenance of a TIC into a single FITS
+    file, one table per provenance, downloading them from MAST. A provenance that
+    MAST has nothing usable for gets an empty table.
+
+    An existing file keeps the light curves it already has, and their periodograms:
+    only the provenances that provenances_to_syndicate() lists are downloaded and
+    read again, so syndicating again also repairs files written by older versions.
+    With `force_overwrite`, all of them are.
+    """
     fname = f'{dest_dir}/tic{tic.tess_id:010d}.fits'
-    if os.path.exists(fname) and not force_overwrite:
-        # the file is up to date unless provenances were added since it was syndicated:
-        with fits.open(fname) as hdul:
-            if set(tic.provenances.values_list('name', flat=True)) <= set(hdul[0].header['PROVS'].split(',')):
-                return fname
+    names = list(tic.provenances.values_list('name', flat=True))
+    kept = {} if force_overwrite else _syndicated_tables(fname)
+    if not force_overwrite and os.path.exists(fname) and set(names) <= set(kept):
+        return fname  # up to date
 
     # the method assumes that provenances are up to date.
-    if tic.provenances.count() == 0:
+    if not names:
         raise ValueError(f'no provenances found for TIC {tic.tess_id:010d}')
+
+    lcs, spds = [], []
+    for name in names:
+        if name in kept:
+            lc, spd = kept[name]
+        else:
+            provenance = provenances.get_provenance(name)
+            provenance.download(tess_id=tic.tess_id)
+            data = np.array(provenance.lc(tic=tic), dtype=np.float64).T
+            lc, spd = fits.table_to_hdu(Table(data, names=('times', 'fluxes', 'ferrs'), meta={'extname': name})), None
+        lcs.append(lc)
+        if spd is not None:
+            spds.append(spd)
 
     header = fits.Header()
     header['timestmp'] = time.ctime()  # for versioning purposes
-    header['provs'] = ','.join([prov.name for prov in tic.provenances.all()])
-    hdus = [fits.PrimaryHDU(header=header),]
-
-    for provenance in tic.provenances.all():
-        provenance = provenances.get_provenance(provenance.name)
-        provenance.download(tess_id=tic.tess_id)
-        data = provenance.lc(tic=tic)
-        lc = np.array(data, dtype=np.float64).T
-        hdus.append(fits.table_to_hdu(Table(lc, names=('times', 'fluxes', 'ferrs'), meta={'extname': provenance.name})))
-
-    fits.HDUList(hdus).writeto(fname, overwrite=True)
+    header['provs'] = ','.join(names)
+    fits.HDUList([fits.PrimaryHDU(header=header), *lcs, *spds]).writeto(fname, overwrite=True)
 
     return fname
 
@@ -349,7 +402,9 @@ def load_data(tess_id, datatype='lc', provenance=None, data_dir='static/catalog/
     Returns
     -------
     data : dict
-        Dictionary containing data arrays with provenance names as keys.
+        Dictionary containing data arrays with provenance names as keys. Without
+        a provenance, a provenance that the file lists but has no data of the
+        requested type for is left out.
 
     Raises
     ------
@@ -383,11 +438,13 @@ def load_data(tess_id, datatype='lc', provenance=None, data_dir='static/catalog/
         else:
             for prov in provenances:
                 if datatype == 'lc':
-                    result[prov] = hdul[prov].data
+                    extname = prov
                 elif datatype == 'spd':
-                    result[prov] = hdul[prov+'-SPD'].data
+                    extname = prov+'-SPD'
                 else:
                     raise ValueError(f'load_data(): data type {datatype} not recognized.')
+                if extname in hdul:  # an empty light curve has no periodogram, and older files can lack light curves
+                    result[prov] = hdul[extname].data
 
         return result
 
@@ -430,6 +487,8 @@ def plot_plc(filename, data, bjd0, period, pshift=0.0, title=None, xlabel='Phase
     colors = prop_cycle.by_key()['color']
 
     for i, (provenance, prov_data) in enumerate(data.items()):
+        if len(prov_data) == 0:  # MAST has no usable data of this provenance
+            continue
         color = colors[i % len(colors)]
         times, fluxes = prov_data['times'], prov_data['fluxes']
         phases = bjd2phase(times, bjd0, period, pshift=pshift)

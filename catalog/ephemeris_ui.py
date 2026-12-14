@@ -145,10 +145,18 @@ def _on_drag(fig, tool, args, start, drag):
         fig.js_on_event(event, callback)
 
 
+class NoLightCurveData(Exception):
+    """None of the syndicated light curves of a TIC has data to show."""
+
+
 def create_ephemeris_ui(tess_id):
     # the light curves in the syndicated file, which can lack provenances added to
-    # the database since (raises FileNotFoundError if the TIC was never syndicated):
-    lcs = backend.load_data(tess_id, datatype='lc')
+    # the database since (raises FileNotFoundError if the TIC was never syndicated);
+    # those without data to show are left out, as MAST has nothing usable for them
+    # (or an older version syndicated a placeholder, see backend.is_placeholder):
+    lcs = {provenance: lc for provenance, lc in backend.load_data(tess_id, datatype='lc').items() if len(lc) > 1}
+    if not lcs:
+        raise NoLightCurveData(f'none of the syndicated light curves of TIC {tess_id} has data')
     provenances = list(lcs)
 
     active_provenance = 'TESS-SPOC' if 'TESS-SPOC' in provenances else provenances[0]
