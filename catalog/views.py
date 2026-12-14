@@ -466,8 +466,9 @@ def redirect_back(request, tess_id):
 @method_decorator(login_required, name='dispatch')
 class ApiSyndicateDataView(View):
     """
-    Syndicates the light curves of a TIC and attaches their periodograms, then goes
-    back to the page the request came from, with a message that says how it went.
+    Syndicates the light curves of a TIC, attaches their periodograms and makes the
+    plots of the TIC's pages that are missing, then goes back to the page the request
+    came from, with a message that says how it went.
 
     POST parameters:
     ----------------
@@ -475,7 +476,7 @@ class ApiSyndicateDataView(View):
         TIC ID to syndicate data for.
     force_overwrite: str, optional
         'true', 'on', 'yes' or '1' (in any case) to syndicate the data again even if
-        the syndicated file is up to date.
+        the syndicated file is up to date, and to draw all the plots anew.
     """
 
     def post(self, request):
@@ -500,6 +501,9 @@ class ApiSyndicateDataView(View):
         try:
             tic.syndicate_data(force_overwrite=force_overwrite)
             tic.attach_spds_to_data()
+            tic.create_static_files(force_overwrite=force_overwrite)
+            for eb in EB.objects.filter(tic=tic):
+                eb.create_static_files(force_overwrite=force_overwrite)
         except backend.SERVICE_ERRORS as error:
             messages.error(request, f'TIC {tic.tess_id}: MAST did not deliver the light curves ({error}); please try again later.')
         except ValueError as error:  # the TIC has no provenances
