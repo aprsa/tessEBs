@@ -11,6 +11,7 @@ from astropy.io import fits
 from astropy.table import Table
 from astroquery.exceptions import TimeoutError as AstroqueryTimeout
 from astroquery.simbad import conf as simbad_conf
+from bokeh.util.paths import bokehjs_path
 from django.contrib import admin
 from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
@@ -20,8 +21,9 @@ from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import resolve, reverse
 from pyvo.dal import DALServiceError
+from scipy.signal import lombscargle
 
-from . import backend
+from . import backend, pipeline
 from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Origin, Provenance, Sector
 from .views import SearchResultsView
 
@@ -568,6 +570,42 @@ class SearchTests(TestCase):
         self.assertEqual(response.context['format'], 'html')
 
 
+class PeriodogramTests(SimpleTestCase):
+    """run_lombscargle() works through the frequencies a block at a time, to bound its memory."""
+
+    def test_blocks_give_the_periodogram_of_all_frequencies_at_once(self):
+        rng = np.random.default_rng(1)
+        times = np.sort(rng.uniform(0.0, 27.0, 500))
+        fluxes = 1.0 + 0.1*np.sin(2*np.pi*times/1.7) + 0.01*rng.standard_normal(500)
+
+        blocks = []
+        def counting_lombscargle(time, flux, freqs, **kwargs):
+            blocks.append(len(freqs))
+            return lombscargle(time, flux, freqs, **kwargs)
+
+        # room for 1,000 of the default grid's 14,900 frequencies at a time:
+        with mock.patch.object(pipeline, 'LS_BLOCK_BYTES', 8 * 500 * 1000), mock.patch.object(pipeline, 'LS', counting_lombscargle):
+            spd = pipeline.run_lombscargle({'times': times, 'fluxes': fluxes})
+
+        self.assertEqual(sum(blocks), len(spd['freqs']))
+        self.assertEqual(max(blocks), 1000)
+        flux = (fluxes - np.mean(fluxes))/np.std(fluxes)
+        np.testing.assert_allclose(spd['powers'], lombscargle(times, flux, spd['freqs'], normalize=False), rtol=1e-10)
+        self.assertAlmostEqual(spd['periods'][np.argmax(spd['powers'])], 1.7, delta=0.01)
+
+
+class ToolbarStyleTests(SimpleTestCase):
+    """The ephemerides page's toolbar style relies on BokehJS's markup, which a Bokeh upgrade can change."""
+
+    def test_bokehjs_still_has_the_markup_the_toolbar_style_relies_on(self):
+        with open(os.path.join(bokehjs_path(), 'js', 'bokeh.min.js')) as f:
+            bokehjs = f.read()
+        # the toolbar's buttons are .bk-OnOffButton and .bk-ClickButton elements, .bk-active when
+        # selected, with their icons drawn in --bokeh-icon-color and offset by --button-border:
+        for markup in ('"OnOffButton"', '"ClickButton"', '"bk-active"', '--bokeh-icon-color', '--button-border'):
+            self.assertIn(markup, bokehjs)
+
+
 def write_fits(path, lcs, spds=()):
     """A syndicated FITS file with light curves for the provenances in lcs, and periodograms for those in spds."""
     header = fits.Header()
@@ -630,12 +668,36 @@ class LightCurvePagesTests(TestCase):
         self.assertIn('/api/tic/123456789/periodogram/PROVENANCE', script)
 
     def test_ephem_page_sets_the_period_from_the_periodogram(self):
-        # a click, or a drag while neither pan nor box zoom is selected, sets the period:
+        # a click, or a drag with Set period selected (box zoom is, to begin with), sets the period;
+        # a drag can start at once, or after the mouse is held still:
         write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
         script = self.ephem_page().context['bokeh_script']
-        for event in ('"tap"', '"panstart"', '"pan"'):
+        for event in ('"tap"', '"panstart"', '"pan"', '"press"', '"mousemove"', '"pressup"', '"mouseleave"'):
             self.assertIn(event, script)
-        self.assertIn('drag_tools.some(tool', script)  # the script escapes the arrow's '>'
+        self.assertIn('Set period: drag across the periodogram', script)
+        self.assertIn('period.value = cb_obj.x', script)
+
+    def test_ephem_page_pans_the_periodogram_to_half_and_double_the_period(self):
+        # the buttons change the period, and pan a zoomed-in periodogram to it, keeping its zoom:
+        write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('period.value *= factor', script)
+        self.assertIn('fig.x_range.setv({start: start, end: start + width})', script)
+
+    def test_ephem_page_shifts_t0_by_dragging_the_phase_plot(self):
+        # a drag with Shift t0 selected (as it is to begin with) slides the light curve, and t0 with it:
+        write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('Shift t0: drag the light curve sideways', script)
+        self.assertIn('tool.tags = [cb_obj.event_name, ...([cb_obj.x, t0.value])]', script)
+        self.assertIn('let value = start - (cb_obj.x - phase) * P', script)
+
+    def test_ephem_page_styles_every_toolbar(self):
+        write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('.bk-active, .bk-active:hover', script)
+        for tooltip in ('Pan: drag', 'Box zoom: drag', 'Wheel zoom: scroll', 'Save the plot', 'Reset the view', 'Hover: show', 'Crosshair: draw'):
+            self.assertIn(tooltip, script)
 
     def periodogram(self, provenance, tess_id=123456789):
         response = self.client.get(reverse('periodogram', kwargs={'tess_id': tess_id, 'provenance': provenance}))
