@@ -21,8 +21,9 @@ from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import resolve, reverse
 from pyvo.dal import DALServiceError
+from scipy.signal import lombscargle
 
-from . import backend
+from . import backend, pipeline
 from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Origin, Provenance, Sector
 from .views import SearchResultsView
 
@@ -567,6 +568,30 @@ class SearchTests(TestCase):
     def test_unknown_display_format_is_paginated_html(self):
         response, _ = self.search(display_format='xml')
         self.assertEqual(response.context['format'], 'html')
+
+
+class PeriodogramTests(SimpleTestCase):
+    """run_lombscargle() works through the frequencies a block at a time, to bound its memory."""
+
+    def test_blocks_give_the_periodogram_of_all_frequencies_at_once(self):
+        rng = np.random.default_rng(1)
+        times = np.sort(rng.uniform(0.0, 27.0, 500))
+        fluxes = 1.0 + 0.1*np.sin(2*np.pi*times/1.7) + 0.01*rng.standard_normal(500)
+
+        blocks = []
+        def counting_lombscargle(time, flux, freqs, **kwargs):
+            blocks.append(len(freqs))
+            return lombscargle(time, flux, freqs, **kwargs)
+
+        # room for 1,000 of the default grid's 14,900 frequencies at a time:
+        with mock.patch.object(pipeline, 'LS_BLOCK_BYTES', 8 * 500 * 1000), mock.patch.object(pipeline, 'LS', counting_lombscargle):
+            spd = pipeline.run_lombscargle({'times': times, 'fluxes': fluxes})
+
+        self.assertEqual(sum(blocks), len(spd['freqs']))
+        self.assertEqual(max(blocks), 1000)
+        flux = (fluxes - np.mean(fluxes))/np.std(fluxes)
+        np.testing.assert_allclose(spd['powers'], lombscargle(times, flux, spd['freqs'], normalize=False), rtol=1e-10)
+        self.assertAlmostEqual(spd['periods'][np.argmax(spd['powers'])], 1.7, delta=0.01)
 
 
 class ToolbarStyleTests(SimpleTestCase):
