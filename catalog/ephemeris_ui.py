@@ -1,3 +1,6 @@
+from string import Template
+from urllib.parse import quote
+
 import numpy as np
 from django.urls import reverse
 
@@ -9,10 +12,137 @@ from bokeh.themes import Theme
 from bokeh import events
 from bokeh.plotting import figure
 from bokeh.models import ColumnDataSource, Div, Spinner, Select, Button, HelpButton, InlineStyleSheet, Tooltip, Dialog, TextInput
-from bokeh.models import BoxZoomTool, CrosshairTool, PanTool, ResetTool
+from bokeh.models import BoxAnnotation, BoxSelectTool, BoxZoomTool, CrosshairTool, HoverTool, PanTool, ResetTool, SaveTool, WheelZoomTool
 from bokeh.models.callbacks import CustomJS
 from bokeh.layouts import row, column
 from bokeh.embed import components
+
+
+def _icon(path, color):
+    """A 24x24 line drawing of the SVG `path`, as a CSS url()."""
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' "
+        f"stroke='{color}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='{path}'/></svg>"
+    )
+    return f'url("data:image/svg+xml,{quote(svg)}")'
+
+
+# icons for our own drag tools: a periodogram peak and an eclipse, each above a
+# left-right arrow; gray like Bokeh's icons, and blue when the tool is selected:
+SIDEWAYS = 'M3 19H21M6 16L3 19L6 22M18 16L21 19L18 22'
+SET_PERIOD_ICON = 'M2 13H7L8.5 10L10 13H10.5L12 2L13.5 13H15L16 11L17 13H22' + SIDEWAYS
+SHIFT_T0_ICON = 'M2 3H7C9 3 10 12 12 12C14 12 15 3 17 3H22' + SIDEWAYS
+ICON_COLOR, ACTIVE_COLOR = '#747679', '#267bb6'
+
+# Bokeh marks the selected tool by no more than a thin line along its button, so the
+# toolbars look like rows of toggle buttons instead: a selected tool's button is
+# filled in, with its icon in blue. This styles Bokeh's own markup (the toolbar's
+# .bk-OnOffButton and .bk-ClickButton buttons, .bk-active when selected), which
+# a Bokeh upgrade can change; ToolbarStyleTests checks that it is still there. It's
+# CSS text rather than an InlineStyleSheet, which could serve only one page's plots:
+TOOLBAR_CSS = f"""
+    :host {{
+        gap: 2px;
+        --tessebs-set-period-icon: {_icon(SET_PERIOD_ICON, ICON_COLOR)};
+        --tessebs-shift-t0-icon: {_icon(SHIFT_T0_ICON, ICON_COLOR)};
+    }}
+    .bk-OnOffButton, .bk-ClickButton {{
+        --button-border: 0px;  /* no line, and no room kept for it */
+        border: none;
+        border-radius: 6px;
+    }}
+    .bk-OnOffButton:hover, .bk-ClickButton:hover {{
+        background-color: #ebebeb;
+    }}
+    .bk-active, .bk-active:hover {{
+        background-color: #c3dbeb;
+        box-shadow: inset 0 0 0 1px #65a2cb;
+        --bokeh-icon-color: {ACTIVE_COLOR};
+        --tessebs-set-period-icon: {_icon(SET_PERIOD_ICON, ACTIVE_COLOR)};
+        --tessebs-shift-t0-icon: {_icon(SHIFT_T0_ICON, ACTIVE_COLOR)};
+    }}
+    .bk-divider {{
+        margin: 3px 0;
+    }}
+"""
+
+# the tooltips of Bokeh's tools:
+TOOL_DESCRIPTIONS = {
+    PanTool: 'Pan: drag to move the plot',
+    BoxZoomTool: 'Box zoom: drag a box to zoom in',
+    WheelZoomTool: 'Wheel zoom: scroll to zoom in and out',
+    SaveTool: 'Save the plot as a PNG image',
+    ResetTool: 'Reset the view',
+    HoverTool: 'Hover: show the values under the mouse',
+    CrosshairTool: 'Crosshair: draw lines through the mouse',
+}
+
+
+def _style_toolbar(fig):
+    """Gives the toolbar of figure `fig` the style and tooltips above, and drops Bokeh's logo."""
+    fig.toolbar.logo = None
+    fig.toolbar.stylesheets = [TOOLBAR_CSS]
+    for tool in fig.toolbar.tools:
+        if tool.description is None:
+            tool.description = TOOL_DESCRIPTIONS.get(type(tool))
+
+
+def _drag_tool(icon, description):
+    """A toolbar button for a drag of our own (see _on_drag()), with the `icon` variable of TOOLBAR_CSS.
+
+    Bokeh has no custom drag tools, so the button is a box select tool that selects
+    nothing and draws no box: like any drag tool, selecting it deselects pan and box
+    zoom, and the other way around.
+    """
+    return BoxSelectTool(renderers=[], overlay=BoxAnnotation(visible=False), icon=icon, description=description)
+
+
+def _on_drag(fig, tool, args, start, drag):
+    """Runs the JS code `drag` while the mouse drags across figure `fig` with `tool` selected.
+
+    The code finds the mouse's x in data coordinates in cb_obj.x, the objects in `args`
+    under their names, and in `grip` the list that the JS expression `start` gave at
+    the start of the drag (what the drag holds on to). Bokeh sends pan events only if
+    the mouse moves off within 300 ms of the press; held still first, the drag is a
+    press, followed by plain mouse moves and a press-up. Both kinds are followed; the
+    tool's tags keep which one is in progress, and the grip.
+    """
+    callback = CustomJS(args=dict(args, tool=tool), code=Template("""
+        const [how] = tool.tags;  // how the drag in progress started, if one is
+        switch (cb_obj.event_name) {
+            case 'panstart':
+            case 'press':
+                if (!tool.active) {
+                    return;
+                }
+                tool.tags = [cb_obj.event_name, ...($start)];
+                break;
+            case 'pan':
+            case 'panend':
+                if (how !== 'panstart') {
+                    return;
+                }
+                break;
+            case 'mousemove':
+            case 'pressup':
+                if (how !== 'press') {
+                    return;
+                }
+                break;
+            case 'mouseleave':  // a press released off the plot sends no press-up
+                if (how === 'press') {
+                    tool.tags = [];
+                }
+                return;
+        }
+        const [, ...grip] = tool.tags;
+        if (cb_obj.event_name === 'panend' || cb_obj.event_name === 'pressup') {
+            tool.tags = [];  // the drag ends where the mouse is released
+        }
+        $drag
+    """).substitute(start=start, drag=drag))
+    for event in (events.PanStart, events.Pan, events.PanEnd, events.Press, events.MouseMove, events.PressUp, events.MouseLeave):
+        fig.js_on_event(event, callback)
 
 
 def create_ephemeris_ui(tess_id):
@@ -100,25 +230,28 @@ def create_ephemeris_ui(tess_id):
         height=300,
     )
     lcf.toolbar.active_inspect = None
-    lcf.toolbar.logo = None
+    _style_toolbar(lcf)
 
-    # the periodogram's drag tools are kept at hand: with neither selected, dragging
-    # across the periodogram sets the period instead (see below):
-    spd_pan, spd_zoom = PanTool(), BoxZoomTool()
+    # dragging across the periodogram sets the period, and across the phase plot
+    # shifts t0 (see below), each with a tool of its own; the periodogram opens with
+    # box zoom selected, to zoom in on a peak first, and the phase plot with Shift t0:
+    spd_set_period = _drag_tool('--tessebs-set-period-icon', 'Set period: drag across the periodogram')
+    spd_box_zoom = BoxZoomTool(dimensions='both')
     spdf = figure(
-        tools=[CrosshairTool(), spd_pan, spd_zoom, ResetTool()],
-        active_drag=spd_zoom,
+        tools=[CrosshairTool(), spd_set_period, PanTool(), spd_box_zoom, ResetTool()],
+        active_drag=spd_box_zoom,
         title=spd_title,
         x_axis_label='Period [days]',
         y_axis_label='Power',
         sizing_mode='stretch_width',
         height=300,
     )
-    spdf.toolbar.logo = None
+    _style_toolbar(spdf)
 
+    ph_shift_t0 = _drag_tool('--tessebs-shift-t0-icon', 'Shift t0: drag the light curve sideways')
     phf = figure(
-        tools='pan,box_zoom,wheel_zoom,save,reset',
-        active_drag='box_zoom',
+        tools=[ph_shift_t0, PanTool(), BoxZoomTool(dimensions='both'), WheelZoomTool(), SaveTool(), ResetTool()],
+        active_drag=ph_shift_t0,
         title=f'TIC {tess_id} phase plot',
         x_axis_label='Phase',
         y_axis_label='Normalized flux',
@@ -127,7 +260,7 @@ def create_ephemeris_ui(tess_id):
         width=45,
         height=300,
     )
-    phf.toolbar.logo = None
+    _style_toolbar(phf)
 
     # Callback definitions:
     def switch_yaxis(args):
@@ -213,6 +346,23 @@ def create_ephemeris_ui(tess_id):
         format='1.00000000',
     )
 
+    # the half and double period buttons also pan a zoomed-in periodogram to the new
+    # period, keeping its zoom; the view is centered on it, but stays on the periodogram:
+    change_period = """
+        period.value *= factor;
+
+        let low = Infinity, high = -Infinity;
+        for (const p of spd.data.period) {
+            low = Math.min(low, p);
+            high = Math.max(high, p);
+        }
+        const width = fig.x_range.end - fig.x_range.start;
+        if (width < high - low) {  // zoomed in; a view of all of it stays as it is
+            const start = Math.min(Math.max(period.value - width / 2, low), high - width);
+            fig.x_range.setv({start: start, end: start + width});
+        }
+    """
+
     half_period_button = Button(
         label='Half period',
         button_type='default',
@@ -220,12 +370,7 @@ def create_ephemeris_ui(tess_id):
         height=35,
     )
 
-    half_period_button.js_on_click(CustomJS(
-        args=dict(period=period_widget),
-        code="""
-            period.value /= 2;
-        """
-    ))
+    half_period_button.js_on_click(CustomJS(args=dict(period=period_widget, spd=spd_data, fig=spdf, factor=0.5), code=change_period))
 
     double_period_button = Button(
         label='Double period',
@@ -234,12 +379,7 @@ def create_ephemeris_ui(tess_id):
         height=35,
     )
 
-    double_period_button.js_on_click(CustomJS(
-        args=dict(period=period_widget),
-        code="""
-            period.value *= 2;
-        """
-    ))
+    double_period_button.js_on_click(CustomJS(args=dict(period=period_widget, spd=spd_data, fig=spdf, factor=2), code=change_period))
 
     harmonic_row = row(
         children=[
@@ -528,22 +668,30 @@ def create_ephemeris_ui(tess_id):
         """
     ))
 
-    # clicking on the periodogram sets the period to the one under the cursor, and so
-    # does dragging across it while neither pan nor box zoom is selected in its toolbar;
-    # the phase plot follows the period as it changes:
-    set_period = CustomJS(
-        args=dict(period=period_widget, drag_tools=[spd_pan, spd_zoom]),
-        code="""
-            if (cb_obj.event_name !== 'tap' && drag_tools.some(tool => tool.active)) {
-                return;  // the drag pans or zooms
-            }
-            if (cb_obj.x > 0) {
-                period.value = cb_obj.x;
-            }
-        """
-    )
-    for event in (events.Tap, events.PanStart, events.Pan):
-        spdf.js_on_event(event, set_period)
+    # a click on the periodogram sets the period to the one under the mouse, whichever
+    # tool is selected, and so does dragging across it with Set period selected; the
+    # phase plot follows the period as it changes:
+    set_period = """
+        if (cb_obj.x > 0) {
+            period.value = cb_obj.x;
+        }
+    """
+    spdf.js_on_event(events.Tap, CustomJS(args=dict(period=period_widget), code=set_period))
+    _on_drag(spdf, spd_set_period, dict(period=period_widget), start='[]', drag=set_period)
+
+    # dragging across the phase plot with Shift t0 selected slides the light curve along
+    # with the mouse: t0 shifts by the period times the phase dragged across, and the
+    # phase plot follows t0 as it changes. The drag holds on to the phase it started at,
+    # and to t0 then:
+    _on_drag(phf, ph_shift_t0, dict(t0=t0_widget, period=period_widget), start='[cb_obj.x, t0.value]', drag="""
+        const [phase, start] = grip;
+        const P = period.value;
+        let value = start - (cb_obj.x - phase) * P;
+        if (value < t0.low) {
+            value += Math.ceil((t0.low - value) / P) * P;  // the same phasing, whole periods later
+        }
+        t0.value = value;
+    """)
 
     go_back_button = Button(
         label='Go back',
