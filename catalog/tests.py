@@ -632,6 +632,21 @@ class PeriodogramTests(SimpleTestCase):
         np.testing.assert_allclose(spd['powers'], lombscargle(times, flux, spd['freqs'], normalize=False), rtol=1e-10)
         self.assertAlmostEqual(spd['periods'][np.argmax(spd['powers'])], 1.7, delta=0.01)
 
+    def test_a_last_block_of_one_frequency(self):
+        # blocks of 47 leave one of the default grid's 14,900 frequencies for the last block,
+        # as they do for light curves of 174,763 to 178,481 points:
+        rng = np.random.default_rng(2)
+        times = np.sort(rng.uniform(0.0, 27.0, 100))
+        fluxes = 1.0 + 0.1*np.sin(2*np.pi*times/1.7) + 0.01*rng.standard_normal(100)
+
+        with mock.patch.object(pipeline, 'LS_BLOCK_BYTES', 8 * 100 * 47):
+            spd = pipeline.run_lombscargle({'times': times, 'fluxes': fluxes})
+
+        self.assertEqual(len(spd['freqs']) % 47, 1)
+        self.assertEqual(spd['powers'].shape, spd['freqs'].shape)
+        flux = (fluxes - np.mean(fluxes))/np.std(fluxes)
+        np.testing.assert_allclose(spd['powers'], lombscargle(times, flux, spd['freqs'], normalize=False), rtol=1e-10)
+
 
 class ToolbarStyleTests(SimpleTestCase):
     """The ephemerides page's toolbar style relies on BokehJS's markup, which a Bokeh upgrade can change."""
