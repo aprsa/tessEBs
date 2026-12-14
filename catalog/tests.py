@@ -11,6 +11,7 @@ from astropy.io import fits
 from astropy.table import Table
 from astroquery.exceptions import TimeoutError as AstroqueryTimeout
 from astroquery.simbad import conf as simbad_conf
+from bokeh.util.paths import bokehjs_path
 from django.contrib import admin
 from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
@@ -593,6 +594,18 @@ class PeriodogramTests(SimpleTestCase):
         self.assertAlmostEqual(spd['periods'][np.argmax(spd['powers'])], 1.7, delta=0.01)
 
 
+class ToolbarStyleTests(SimpleTestCase):
+    """The ephemerides page's toolbar style relies on BokehJS's markup, which a Bokeh upgrade can change."""
+
+    def test_bokehjs_still_has_the_markup_the_toolbar_style_relies_on(self):
+        with open(os.path.join(bokehjs_path(), 'js', 'bokeh.min.js')) as f:
+            bokehjs = f.read()
+        # the toolbar's buttons are .bk-OnOffButton and .bk-ClickButton elements, .bk-active when
+        # selected, with their icons drawn in --bokeh-icon-color and offset by --button-border:
+        for markup in ('"OnOffButton"', '"ClickButton"', '"bk-active"', '--bokeh-icon-color', '--button-border'):
+            self.assertIn(markup, bokehjs)
+
+
 def write_fits(path, lcs, spds=()):
     """A syndicated FITS file with light curves for the provenances in lcs, and periodograms for those in spds."""
     header = fits.Header()
@@ -655,12 +668,36 @@ class LightCurvePagesTests(TestCase):
         self.assertIn('/api/tic/123456789/periodogram/PROVENANCE', script)
 
     def test_ephem_page_sets_the_period_from_the_periodogram(self):
-        # a click, or a drag while neither pan nor box zoom is selected, sets the period:
+        # a click, or a drag with Set period selected (box zoom is, to begin with), sets the period;
+        # a drag can start at once, or after the mouse is held still:
         write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
         script = self.ephem_page().context['bokeh_script']
-        for event in ('"tap"', '"panstart"', '"pan"'):
+        for event in ('"tap"', '"panstart"', '"pan"', '"press"', '"mousemove"', '"pressup"', '"mouseleave"'):
             self.assertIn(event, script)
-        self.assertIn('drag_tools.some(tool', script)  # the script escapes the arrow's '>'
+        self.assertIn('Set period: drag across the periodogram', script)
+        self.assertIn('period.value = cb_obj.x', script)
+
+    def test_ephem_page_pans_the_periodogram_to_half_and_double_the_period(self):
+        # the buttons change the period, and pan a zoomed-in periodogram to it, keeping its zoom:
+        write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('period.value *= factor', script)
+        self.assertIn('fig.x_range.setv({start: start, end: start + width})', script)
+
+    def test_ephem_page_shifts_t0_by_dragging_the_phase_plot(self):
+        # a drag with Shift t0 selected (as it is to begin with) slides the light curve, and t0 with it:
+        write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('Shift t0: drag the light curve sideways', script)
+        self.assertIn('tool.tags = [cb_obj.event_name, ...([cb_obj.x, t0.value])]', script)
+        self.assertIn('let value = start - (cb_obj.x - phase) * P', script)
+
+    def test_ephem_page_styles_every_toolbar(self):
+        write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('.bk-active, .bk-active:hover', script)
+        for tooltip in ('Pan: drag', 'Box zoom: drag', 'Wheel zoom: scroll', 'Save the plot', 'Reset the view', 'Hover: show', 'Crosshair: draw'):
+            self.assertIn(tooltip, script)
 
     def periodogram(self, provenance, tess_id=123456789):
         response = self.client.get(reverse('periodogram', kwargs={'tess_id': tess_id, 'provenance': provenance}))
