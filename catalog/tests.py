@@ -632,6 +632,21 @@ class PeriodogramTests(SimpleTestCase):
         np.testing.assert_allclose(spd['powers'], lombscargle(times, flux, spd['freqs'], normalize=False), rtol=1e-10)
         self.assertAlmostEqual(spd['periods'][np.argmax(spd['powers'])], 1.7, delta=0.01)
 
+    def test_a_last_block_of_one_frequency(self):
+        # blocks of 47 leave one of the default grid's 14,900 frequencies for the last block,
+        # as they do for light curves of 174,763 to 178,481 points:
+        rng = np.random.default_rng(2)
+        times = np.sort(rng.uniform(0.0, 27.0, 100))
+        fluxes = 1.0 + 0.1*np.sin(2*np.pi*times/1.7) + 0.01*rng.standard_normal(100)
+
+        with mock.patch.object(pipeline, 'LS_BLOCK_BYTES', 8 * 100 * 47):
+            spd = pipeline.run_lombscargle({'times': times, 'fluxes': fluxes})
+
+        self.assertEqual(len(spd['freqs']) % 47, 1)
+        self.assertEqual(spd['powers'].shape, spd['freqs'].shape)
+        flux = (fluxes - np.mean(fluxes))/np.std(fluxes)
+        np.testing.assert_allclose(spd['powers'], lombscargle(times, flux, spd['freqs'], normalize=False), rtol=1e-10)
+
 
 class ToolbarStyleTests(SimpleTestCase):
     """The ephemerides page's toolbar style relies on BokehJS's markup, which a Bokeh upgrade can change."""
@@ -827,9 +842,10 @@ class LightCurvePagesTests(TestCase):
         response = self.client.post(reverse('syndicate_data'), {'tess_id': self.tic.tess_id, **data})
         return response, [(m.level_tag, m.message) for m in get_messages(response.wsgi_request)]
 
+    @mock.patch.object(TIC, 'create_static_files')
     @mock.patch.object(TIC, 'attach_spds_to_data')
     @mock.patch.object(TIC, 'syndicate_data')
-    def test_syndicate_button_without_a_referer(self, syndicate_data, attach_spds_to_data):
+    def test_syndicate_button_without_a_referer(self, syndicate_data, attach_spds_to_data, create_static_files):
         response, messages = self.post_syndicate(force_overwrite='False')
         self.assertRedirects(response, reverse('details', kwargs={'tess_id': self.tic.tess_id}), fetch_redirect_response=False)
         self.assertEqual(messages, [('success', 'TIC 123456789: data syndicated.')])
@@ -837,6 +853,38 @@ class LightCurvePagesTests(TestCase):
 
         self.post_syndicate(force_overwrite='true')
         self.assertEqual(syndicate_data.call_args, mock.call(force_overwrite=True))
+
+    @mock.patch.object(TIC, 'attach_spds_to_data')
+    @mock.patch.object(TIC, 'syndicate_data')
+    def test_syndicate_button_makes_the_missing_plots(self, syndicate_data, attach_spds_to_data):
+        # syndicated, with periodograms, for a TIC with one EB; plots go to the temporary directory:
+        write_fits(self.fits_file, ['SPOC', 'QLP'], spds=['SPOC', 'QLP'])
+        EB.objects.create(tic=self.tic, signal_id=1, in_catalog=True)
+        self.enterContext(contextlib.chdir(self.data_dir))
+        for figs in ('lc_figs', 'spd_figs'):
+            os.makedirs(f'static/catalog/{figs}')
+        plots = [
+            f'static/catalog/{name}' for provenance in ('SPOC', 'QLP') for name in (
+                f'lc_figs/tic0123456789.{provenance}.lc.png', f'lc_figs/tic0123456789.{provenance}.zlc.png',
+                f'spd_figs/tic0123456789.{provenance}.spd.png', f'lc_figs/tic0123456789.01.{provenance}.ph.png',
+            )
+        ]
+        # one plot made before, which is kept:
+        older = 'static/catalog/spd_figs/tic0123456789.SPOC.spd.png'
+        with open(older, 'w') as f:
+            f.write('an older plot')
+
+        response, messages = self.post_syndicate()
+        self.assertEqual(messages, [('success', 'TIC 123456789: data syndicated.')])
+        for plot in plots:
+            self.assertTrue(os.path.exists(plot), plot)
+        with open(older) as f:
+            self.assertEqual(f.read(), 'an older plot')
+
+        # syndicating anew draws all of them anew:
+        self.post_syndicate(force_overwrite='true')
+        with open(older, 'rb') as f:
+            self.assertEqual(f.read(8), b'\x89PNG\r\n\x1a\n')
 
     @mock.patch.object(TIC, 'syndicate_data', side_effect=AstroqueryTimeout('Timeout limit of 60 exceeded.'))
     def test_syndicate_button_when_mast_does_not_answer(self, syndicate_data):

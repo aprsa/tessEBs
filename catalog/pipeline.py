@@ -63,7 +63,7 @@ def run_lombscargle(data, pmin=0.1, pmax=15, pstep=0.001, npeaks=0):
     time = data['times']
     flux = (data['fluxes'] - np.mean(data['fluxes']))/np.std(data['fluxes'])
     block = max(1, LS_BLOCK_BYTES // (8 * max(1, len(time))))
-    power = np.concatenate([LS(time, flux, w[i:i+block], normalize=False) for i in range(0, len(w), block)])
+    power = np.concatenate([np.atleast_1d(LS(time, flux, w[i:i+block], normalize=False)) for i in range(0, len(w), block)])
     # logfap = np.log10(1.0 - exponweib.cdf(power, a=1.0, c=1.0, loc=0.0, scale=1.0))
 
     # Find peaks
