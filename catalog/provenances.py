@@ -445,6 +445,27 @@ class TARSProvenance(Provenance):
     }
 
 
+
+class HaloTESSProvenance(Provenance):
+    name = 'HALO-TESS'
+    filename = 'hlsp_halo-tess_tess_ffi_{id}-s????_tess_v*_lc.fits'
+    fits_extension = 1
+
+    query_filter = {
+        'dataproduct_type': 'timeseries',
+        'project': 'TESS',
+        'provenance_name': 'HALO-TESS',
+    }
+    data_filter = {
+    }
+    # HALO-TESS files have a FLUX_ERR column, but it holds only NaNs:
+    cols = {
+        'time': 'TIME',
+        'flux': 'FLUX',
+        'ferr': None,
+        'flag': {'QUALITY': TESS_DEFAULT_BITMASK},
+    }
+
 def get_provenance(name):
     all_provenances = Provenance.__subclasses__()
     for provenance in all_provenances:
