@@ -641,6 +641,31 @@ class ProvenanceFilesTests(SimpleTestCase):
         self.tic.gaia_dr3_id = None
         self.assertEqual(self.files('TGLC'), [])
 
+    def halo_tess(self, tess_id=25078924, sector=8):
+        name = f'hlsp_halo-tess_tess_ffi_{tess_id}-s{sector:04d}_tess'
+        return self.download('HLSP', f'{name}_v1_lc.fits', name)
+
+    def test_halo_tess_files_are_found_by_the_tic_without_leading_zeros(self):
+        s8 = self.halo_tess()
+        self.halo_tess(tess_id=250789240)
+        self.halo_tess(tess_id=125078924)
+        self.assertEqual(self.files('HALO-TESS'), [s8])
+
+    def test_halo_tess_light_curve(self):
+        # HALO-TESS files hold only NaNs as flux uncertainties, which must not cost the cadences;
+        # excluded cadences (128) go, and scattered light (2048) stays, as for the other TESS provenances:
+        Table({
+            'TIME': [1517.5, 1517.6, 1517.7, 1517.8],
+            'FLUX': [4000.0, 4100.0, 4200.0, np.nan],
+            'FLUX_ERR': np.full(4, np.nan),
+            'QUALITY': np.array([0, 128, 2048, 128], dtype=np.int32),
+        }).write(self.halo_tess(), format='fits', overwrite=True)
+
+        times, fluxes, ferrs = provenances.get_provenance('HALO-TESS').lc(tic=self.tic, data_dir=self.data_dir)
+        np.testing.assert_array_equal(times, [1517.5, 1517.7])
+        np.testing.assert_allclose(fluxes, [4000/4100, 4200/4100])
+        self.assertTrue(np.isnan(ferrs).all())
+
 
 class PeriodogramTests(SimpleTestCase):
     """run_lombscargle() works through the frequencies a block at a time, to bound its memory."""
