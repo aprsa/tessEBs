@@ -193,6 +193,21 @@ def tic_gaia_dr3_id(tess_id):
     return row[0] if row else None
 
 
+def _tic_value(entry, column):
+    """
+    The value of `column` in the first row of a MAST TIC query, or None if the
+    row has no value there: the column is missing, or the value is masked or NaN.
+    """
+    if column not in entry.colnames:
+        return None
+    value = entry[column][0]
+    if np.ma.is_masked(value):
+        return None
+    if isinstance(value, (float, np.floating)) and np.isnan(value):
+        return None
+    return value
+
+
 def download_meta(tess_id):
     """
     Downloads metadata for a given TESS ID from MAST and SIMBAD.
@@ -201,6 +216,11 @@ def download_meta(tess_id):
     crossmatch (see `tic_gaia_dr3_id`), or from SIMBAD when the crossmatch has
     none. SIMBAD also provides the ASAS and KIC designations; if none of its
     mirrors answers, those are None and `warnings` says why.
+
+    A value that the TIC entry lacks is None. An overloaded MAST has answered
+    with columns left out; those are None too, and `warnings` names them. An
+    answer without the coordinates counts as MAST not answering, since the
+    sectors are looked up by position.
 
     Parameters
     ----------
@@ -219,6 +239,21 @@ def download_meta(tess_id):
         If MAST does not answer.
     """
 
+    # the metadata that download_meta() takes from the MAST TIC entry, by the column it comes from:
+    TIC_COLUMNS = {
+        'ra': 'ra',
+        'dec': 'dec',
+        'glon': 'gallong',
+        'glat': 'gallat',
+        'Tmag': 'Tmag',
+        'teff': 'Teff',
+        'logg': 'logg',
+        'abun': 'MH',
+        'pmra': 'pmRA',
+        'pmdec': 'pmDEC',
+        'gaia_id': 'GAIA',
+    }
+
     try:
         mast_entry = _mast_catalogs.query_criteria(catalog='TIC', ID=tess_id)
         if len(mast_entry) == 0:
@@ -227,10 +262,14 @@ def download_meta(tess_id):
                 'message': 'No entry found in MAST database.'
             }
 
+        values = {name: _tic_value(mast_entry, column) for name, column in TIC_COLUMNS.items()}
+        if values['ra'] is None or values['dec'] is None:
+            raise RemoteServiceError('the TIC entry came without its coordinates')
+
         # TESScut finds sectors by position only; passing the TIC row's coordinates
         # skips astroquery's name resolver, which has no timeout and would return
         # these same coordinates anyway:
-        coordinates = SkyCoord(mast_entry['ra'][0], mast_entry['dec'][0], unit='deg')
+        coordinates = SkyCoord(values['ra'], values['dec'], unit='deg')
         sectors = [int(s) for s in _mast_tesscut.get_sectors(coordinates=coordinates)['sector'].data]
         provenances = [
             str(provenance) for provenance in set(_mast_observations.query_criteria(target_name=tess_id, dataproduct_type='timeseries', project='TESS')['provenance_name'])
@@ -239,21 +278,19 @@ def download_meta(tess_id):
         logger.warning('MAST lookup of TIC %s failed: %s', tess_id, error)
         raise ServiceUnavailable('MAST', {'mast.stsci.edu': error}) from error
 
-    def get(entry, key):
-        return entry[key][0] if ~np.isnan(entry[key][0]) else None
+    try:
+        values['gaia_id'] = None if values['gaia_id'] is None else int(values['gaia_id'])
+    except ValueError:  # not a number, such as an empty string
+        values['gaia_id'] = None
 
-    ra = get(mast_entry, 'ra')
-    dec = get(mast_entry, 'dec')
-    glon = get(mast_entry, 'gallong')
-    glat = get(mast_entry, 'gallat')
-    Tmag = get(mast_entry, 'Tmag')
-    teff = get(mast_entry, 'Teff')
-    logg = get(mast_entry, 'logg')
-    abun = get(mast_entry, 'MH')
-    pmra = get(mast_entry, 'pmRA')
-    pmdec = get(mast_entry, 'pmDEC')
-
-    gaia_id = int(mast_entry['GAIA'][0]) if mast_entry['GAIA'].tolist()[0] is not None else None
+    warnings = []
+    left_out = [column for column in TIC_COLUMNS.values() if column not in mast_entry.colnames]
+    if left_out:
+        logger.warning('MAST answered for TIC %s without the columns %s', tess_id, ', '.join(left_out))
+        warnings.append(
+            f'MAST left {", ".join(left_out)} out of its answer, so {"they were" if len(left_out) > 1 else "it was"} '
+            'not updated; please try again later.'
+        )
 
     try:
         gaia_dr3_id = tic_gaia_dr3_id(tess_id)
@@ -261,7 +298,6 @@ def download_meta(tess_id):
         logger.warning('TIC - Gaia crossmatch %s could not be read: %s', settings.TIC_GAIA_XMATCH, error)
         gaia_dr3_id = None
 
-    warnings = []
     try:
         cross_ids = parse_cross_ids(query_simbad_ids(tess_id))
     except ServiceUnavailable as error:
@@ -275,17 +311,7 @@ def download_meta(tess_id):
 
     meta = {
         'status': 'success',
-        'ra': ra,
-        'dec': dec,
-        'glon': glon,
-        'glat': glat,
-        'Tmag': Tmag,
-        'teff': teff,
-        'logg': logg,
-        'abun': abun,
-        'pmra': pmra,
-        'pmdec': pmdec,
-        'gaia_id': gaia_id,
+        **values,
         'asas_id': asas_id,
         'kepler_id': kepler_id,
         'gaia_dr3_id': gaia_dr3_id,
