@@ -702,6 +702,31 @@ class ProvenanceFilesTests(SimpleTestCase):
         np.testing.assert_allclose(fluxes, [4000/4100, 4200/4100])
         self.assertTrue(np.isnan(ferrs).all())
 
+    def tess_yso(self, tess_id=25078924, sector=5):
+        name = f'hlsp_tess-yso_tess_ffi_s{sector:04d}-tic{tess_id:016d}_tess'
+        return self.download('HLSP', f'{name}_v1.0_lc.fits', name)
+
+    def test_tess_yso_files_are_found_in_sector_order(self):
+        s32 = self.tess_yso(sector=32)
+        s5 = self.tess_yso()
+        self.tess_yso(tess_id=25078925)
+        self.assertEqual(self.files('TESS-YSO'), [s5, s32])
+
+    def test_tess_yso_light_curve(self):
+        # flagged cadences include placeholders (FLUX 0, FLUX_ERR 99.999), and scattered light (2048)
+        # stays, as for the other TESS provenances; a cadence without its uncertainty goes:
+        Table({
+            'TIME': [1437.99, 1438.01, 1438.03, 1438.05],
+            'FLUX': [13000.0, 0.0, 13400.0, 13200.0],
+            'FLUX_ERR': [10.0, 99.999, 11.0, np.nan],
+            'QUALITY': np.array([0, 24704, 2048, 0], dtype=np.int16),
+        }).write(self.tess_yso(), format='fits', overwrite=True)
+
+        times, fluxes, ferrs = provenances.get_provenance('TESS-YSO').lc(tic=self.tic, data_dir=self.data_dir)
+        np.testing.assert_array_equal(times, [1437.99, 1438.03])
+        np.testing.assert_allclose(fluxes, [13000/13200, 13400/13200])
+        np.testing.assert_allclose(ferrs, [10/13200, 11/13200])
+
 
 class PeriodogramTests(SimpleTestCase):
     """run_lombscargle() works through the frequencies a block at a time, to bound its memory."""
