@@ -1,7 +1,7 @@
 from django.db import models, transaction
 from . import backend
 from .pipeline import run_lombscargle
-from .provenances import get_provenance
+from .provenances import get_provenance, supported_provenances
 
 import logging
 import os
@@ -114,7 +114,11 @@ class TIC(models.Model):
 
         A value that the lookup does not return (say, because SIMBAD is down)
         leaves the stored value alone. Sectors and provenances are only ever
-        added. Changes to an existing TIC are recorded in the history of its EBs.
+        added, with two exceptions: sectors that the sector table does not have
+        yet are left out, and so are provenances that the site cannot read (see
+        provenances.supported_provenances); links to such provenances, made by
+        older versions, are removed. Changes to an existing TIC are recorded in
+        the history of its EBs.
 
         Parameters
         ----------
@@ -173,14 +177,29 @@ class TIC(models.Model):
                     f'{", ".join(str(s) for s in missing)} yet, so this TIC was not linked to {"them" if plural else "it"}.'
                 )
 
-            # add provenances that are new for this TIC:
-            known = set(tic.provenances.values_list('name', flat=True))
-            new_provenances = [name for name in sorted(provenance_names) if name not in known]
+            # add provenances that are new for this TIC, as long as the site can read them:
+            supported = supported_provenances()
+            linked = set(tic.provenances.values_list('name', flat=True))
+            new_provenances = [name for name in sorted(provenance_names) if name not in linked and name in supported]
             for name in new_provenances:
                 provenance, _ = Provenance.objects.get_or_create(name=name)
                 tic.provenances.add(provenance)
             if new_provenances and not created:
                 changes.append('provenances added: ' + ', '.join(new_provenances))
+
+            # older versions linked provenances the site cannot read, which breaks syndication:
+            unreadable = sorted(linked - supported)
+            if unreadable:
+                tic.provenances.remove(*Provenance.objects.filter(name__in=unreadable))
+                changes.append('provenances removed: ' + ', '.join(unreadable))
+
+            unsupported = sorted(set(provenance_names) - supported)
+            if unsupported:
+                plural = len(unsupported) > 1
+                warnings.append(
+                    f'The site has no reader for the {", ".join(unsupported)} provenance{"s" if plural else ""} '
+                    f'yet, so this TIC is not linked to {"them" if plural else "it"}.'
+                )
 
             ebs = EB.objects.filter(tic=tic)
             if changes and ebs.exists():

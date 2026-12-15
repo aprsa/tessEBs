@@ -452,6 +452,42 @@ class TICUpdateMetaTests(TestCase):
         self.assertEqual(sorted(self.tic.sectors.values_list('sector_id', flat=True)), [1, 2])
 
     @mock.patch('catalog.backend.download_meta')
+    def test_provenances_the_site_cannot_read_are_skipped(self, download_meta):
+        found = ['XYZ-HLSP', 'SPOC', 'ABC-HLSP']
+        download_meta.return_value = meta(provenances=found)
+        _, changes, warnings = TIC.update_meta(self.tic.tess_id)
+
+        self.assertEqual(changes, ['provenances added: SPOC'])
+        self.assertEqual(warnings, ['The site has no reader for the ABC-HLSP, XYZ-HLSP provenances yet, so this TIC is not linked to them.'])
+        self.assertEqual(list(self.tic.provenances.values_list('name', flat=True)), ['SPOC'])
+        self.assertFalse(Provenance.objects.filter(name__in=['ABC-HLSP', 'XYZ-HLSP']).exists())
+
+        # a new TIC is not linked to them either:
+        download_meta.return_value = meta(provenances=found)
+        tic, _, warnings = TIC.update_meta(111)
+        self.assertEqual(list(tic.provenances.values_list('name', flat=True)), ['SPOC'])
+        self.assertEqual(len(warnings), 1)
+
+    @mock.patch('catalog.backend.download_meta')
+    def test_links_to_provenances_the_site_cannot_read_are_removed(self, download_meta):
+        # as older versions made them:
+        self.tic.provenances.add(
+            Provenance.objects.create(name='SPOC'),
+            Provenance.objects.create(name='ABC-HLSP'),
+        )
+        download_meta.return_value = meta(provenances=['SPOC', 'ABC-HLSP'])
+        _, changes, warnings = TIC.update_meta(self.tic.tess_id)
+
+        self.assertEqual(changes, ['provenances removed: ABC-HLSP'])
+        self.assertEqual(warnings, ['The site has no reader for the ABC-HLSP provenance yet, so this TIC is not linked to it.'])
+        self.assertEqual(list(self.tic.provenances.values_list('name', flat=True)), ['SPOC'])
+        self.assertEqual(self.eb.history.get().description, 'metadata refreshed: provenances removed: ABC-HLSP')
+
+        # a second refresh finds nothing to change:
+        download_meta.return_value = meta(provenances=['SPOC', 'ABC-HLSP'])
+        self.assertEqual(TIC.update_meta(self.tic.tess_id)[1], [])
+
+    @mock.patch('catalog.backend.download_meta')
     def test_new_tic_is_added(self, download_meta):
         download_meta.return_value = meta(Tmag=12.0, sectors=[1], provenances=['QLP'])
         tic, changes, _ = TIC.update_meta(111)

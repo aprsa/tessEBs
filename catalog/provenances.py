@@ -466,6 +466,12 @@ class HaloTESSProvenance(Provenance):
         'flag': {'QUALITY': TESS_DEFAULT_BITMASK},
     }
 
+
+def supported_provenances():
+    """The names of the provenances the site can read."""
+    return {provenance.name for provenance in Provenance.__subclasses__()}
+
+
 def get_provenance(name):
     all_provenances = Provenance.__subclasses__()
     for provenance in all_provenances:
