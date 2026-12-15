@@ -13,6 +13,7 @@ from bokeh import events
 from bokeh.plotting import figure
 from bokeh.models import ColumnDataSource, Div, Spinner, Select, Button, HelpButton, InlineStyleSheet, Tooltip, Dialog, TextInput
 from bokeh.models import BoxAnnotation, BoxSelectTool, BoxZoomTool, CrosshairTool, HoverTool, PanTool, ResetTool, SaveTool, WheelZoomTool
+from bokeh.models import BooleanFilter, CDSView
 from bokeh.models.callbacks import CustomJS
 from bokeh.layouts import row, column
 from bokeh.embed import components
@@ -733,7 +734,23 @@ def create_ephemeris_ui(tess_id):
     # Plot data:
     lc_plot = lcf.scatter('time', 'flux', size=2, color='blue', nonselection_alpha=0.1, source=displayed_data)
     sp_plot = spdf.line('period', 'power', color='blue', source=spd_data)
-    ph_plot = phf.scatter('phase', 'flux', size=2, color='blue', nonselection_alpha=0.1, source=displayed_data)
+
+    # the phase plot shows only the points within the time range of the light curve
+    # plot, the data the Lomb-Scargle button runs on, so zooming in on part of the
+    # light curve phases that part alone; the filter follows the range as it changes,
+    # and the data as update_display() replaces them:
+    in_range = BooleanFilter()  # every point, until the range is first set
+    ph_plot = phf.scatter('phase', 'flux', size=2, color='blue', nonselection_alpha=0.1, source=displayed_data, view=CDSView(filter=in_range))
+    filter_callback = CustomJS(
+        args=dict(source=displayed_data, time_range=lcf.x_range, in_range=in_range),
+        code="""
+            const {start, end} = time_range;
+            in_range.booleans = Array.from(source.data.time, time => time >= start && time <= end);
+        """,
+    )
+    for bound in ('start', 'end'):
+        lcf.x_range.js_on_change(bound, filter_callback)
+    displayed_data.js_on_change('data', filter_callback)
 
     # Attach callbacks:
     display_callback = update_display(args={
