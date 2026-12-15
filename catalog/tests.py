@@ -803,6 +803,16 @@ class LightCurvePagesTests(TestCase):
         self.assertIn('tool.tags = [cb_obj.event_name, ...([cb_obj.x, t0.value])]', script)
         self.assertIn('let value = start - (cb_obj.x - phase) * P', script)
 
+    def test_ephem_page_phases_only_the_time_range_of_the_light_curve_plot(self):
+        # zooming in on part of the light curve leaves only that part in the phase plot, as in the
+        # data the Lomb-Scargle button runs on; the filter follows the range, and the data shown:
+        write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('"BooleanFilter"', script)
+        self.assertIn('in_range.booleans = Array.from(source.data.time, time', script)
+        for change in ('"change:start"', '"change:end"', '"change:data"'):
+            self.assertIn(change, script)
+
     def test_ephem_page_styles_every_toolbar(self):
         write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
         script = self.ephem_page().context['bokeh_script']
