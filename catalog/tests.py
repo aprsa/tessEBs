@@ -9,7 +9,7 @@ from unittest import mock
 import numpy as np
 import requests
 from astropy.io import fits
-from astropy.table import Table
+from astropy.table import MaskedColumn, Table
 from astroquery.exceptions import TimeoutError as AstroqueryTimeout
 from astroquery.simbad import conf as simbad_conf
 from bokeh.util.paths import bokehjs_path
@@ -359,6 +359,39 @@ class DownloadMetaTests(SimpleTestCase):
         with self.assertRaises(backend.ServiceUnavailable), self.assertLogs('catalog.backend', 'WARNING'):
             backend.download_meta(123456789)
 
+    def test_columns_left_out_of_the_answer_are_none_and_named(self):
+        # an overloaded MAST has answered with columns left out:
+        backend._mast_catalogs.query_criteria.return_value.remove_columns(['MH', 'Teff'])
+        with self.simbad([]), self.assertLogs('catalog.backend', 'WARNING'):
+            meta = backend.download_meta(123456789)
+        self.assertEqual((meta['abun'], meta['teff'], meta['Tmag'], meta['gaia_id']), (None, None, 10.0, 999))
+        self.assertEqual(meta['warnings'], ['MAST left Teff, MH out of its answer, so they were not updated; please try again later.'])
+
+        backend._mast_catalogs.query_criteria.return_value.remove_column('GAIA')
+        with self.simbad([]), self.assertLogs('catalog.backend', 'WARNING'):
+            meta = backend.download_meta(123456789)
+        self.assertIsNone(meta['gaia_id'])
+        self.assertIn('MAST left Teff, MH, GAIA out of its answer', meta['warnings'][0])
+
+    def test_masked_and_empty_values_are_none(self):
+        entry = backend._mast_catalogs.query_criteria.return_value
+        entry['Tmag'] = MaskedColumn([10.0], mask=[True])
+        entry['GAIA'] = MaskedColumn(['999'], mask=[True])
+        with self.simbad([]):
+            meta = backend.download_meta(123456789)
+        self.assertEqual((meta['Tmag'], meta['gaia_id'], meta['abun'], meta['logg']), (None, None, None, 4.0))
+        self.assertEqual(meta['warnings'], [])
+
+        entry['GAIA'] = ['']
+        with self.simbad([]):
+            self.assertIsNone(backend.download_meta(123456789)['gaia_id'])
+
+    def test_an_answer_without_coordinates_counts_as_mast_not_answering(self):
+        backend._mast_catalogs.query_criteria.return_value.remove_column('dec')
+        with self.assertRaises(backend.ServiceUnavailable), self.assertLogs('catalog.backend', 'WARNING'):
+            backend.download_meta(123456789)
+        backend._mast_tesscut.get_sectors.assert_not_called()
+
     def test_unreadable_crossmatch_falls_back_to_simbad(self):
         with override_settings(TIC_GAIA_XMATCH='/nonexistent/tic_gaia.sqlite'), self.simbad(['Gaia DR3 222']):
             with self.assertLogs('catalog.backend', 'WARNING'):
@@ -417,6 +450,42 @@ class TICUpdateMetaTests(TestCase):
         self.assertEqual(changes, ['sectors added: 2'])
         self.assertEqual(warnings, ['The sector table does not have sectors 97, 104 yet, so this TIC was not linked to them.'])
         self.assertEqual(sorted(self.tic.sectors.values_list('sector_id', flat=True)), [1, 2])
+
+    @mock.patch('catalog.backend.download_meta')
+    def test_provenances_the_site_cannot_read_are_skipped(self, download_meta):
+        found = ['XYZ-HLSP', 'SPOC', 'ABC-HLSP']
+        download_meta.return_value = meta(provenances=found)
+        _, changes, warnings = TIC.update_meta(self.tic.tess_id)
+
+        self.assertEqual(changes, ['provenances added: SPOC'])
+        self.assertEqual(warnings, ['The site has no reader for the ABC-HLSP, XYZ-HLSP provenances yet, so this TIC is not linked to them.'])
+        self.assertEqual(list(self.tic.provenances.values_list('name', flat=True)), ['SPOC'])
+        self.assertFalse(Provenance.objects.filter(name__in=['ABC-HLSP', 'XYZ-HLSP']).exists())
+
+        # a new TIC is not linked to them either:
+        download_meta.return_value = meta(provenances=found)
+        tic, _, warnings = TIC.update_meta(111)
+        self.assertEqual(list(tic.provenances.values_list('name', flat=True)), ['SPOC'])
+        self.assertEqual(len(warnings), 1)
+
+    @mock.patch('catalog.backend.download_meta')
+    def test_links_to_provenances_the_site_cannot_read_are_removed(self, download_meta):
+        # as older versions made them:
+        self.tic.provenances.add(
+            Provenance.objects.create(name='SPOC'),
+            Provenance.objects.create(name='ABC-HLSP'),
+        )
+        download_meta.return_value = meta(provenances=['SPOC', 'ABC-HLSP'])
+        _, changes, warnings = TIC.update_meta(self.tic.tess_id)
+
+        self.assertEqual(changes, ['provenances removed: ABC-HLSP'])
+        self.assertEqual(warnings, ['The site has no reader for the ABC-HLSP provenance yet, so this TIC is not linked to it.'])
+        self.assertEqual(list(self.tic.provenances.values_list('name', flat=True)), ['SPOC'])
+        self.assertEqual(self.eb.history.get().description, 'metadata refreshed: provenances removed: ABC-HLSP')
+
+        # a second refresh finds nothing to change:
+        download_meta.return_value = meta(provenances=['SPOC', 'ABC-HLSP'])
+        self.assertEqual(TIC.update_meta(self.tic.tess_id)[1], [])
 
     @mock.patch('catalog.backend.download_meta')
     def test_new_tic_is_added(self, download_meta):
@@ -608,6 +677,56 @@ class ProvenanceFilesTests(SimpleTestCase):
         self.tic.gaia_dr3_id = None
         self.assertEqual(self.files('TGLC'), [])
 
+    def halo_tess(self, tess_id=25078924, sector=8):
+        name = f'hlsp_halo-tess_tess_ffi_{tess_id}-s{sector:04d}_tess'
+        return self.download('HLSP', f'{name}_v1_lc.fits', name)
+
+    def test_halo_tess_files_are_found_by_the_tic_without_leading_zeros(self):
+        s8 = self.halo_tess()
+        self.halo_tess(tess_id=250789240)
+        self.halo_tess(tess_id=125078924)
+        self.assertEqual(self.files('HALO-TESS'), [s8])
+
+    def test_halo_tess_light_curve(self):
+        # HALO-TESS files hold only NaNs as flux uncertainties, which must not cost the cadences;
+        # excluded cadences (128) go, and scattered light (2048) stays, as for the other TESS provenances:
+        Table({
+            'TIME': [1517.5, 1517.6, 1517.7, 1517.8],
+            'FLUX': [4000.0, 4100.0, 4200.0, np.nan],
+            'FLUX_ERR': np.full(4, np.nan),
+            'QUALITY': np.array([0, 128, 2048, 128], dtype=np.int32),
+        }).write(self.halo_tess(), format='fits', overwrite=True)
+
+        times, fluxes, ferrs = provenances.get_provenance('HALO-TESS').lc(tic=self.tic, data_dir=self.data_dir)
+        np.testing.assert_array_equal(times, [1517.5, 1517.7])
+        np.testing.assert_allclose(fluxes, [4000/4100, 4200/4100])
+        self.assertTrue(np.isnan(ferrs).all())
+
+    def tess_yso(self, tess_id=25078924, sector=5):
+        name = f'hlsp_tess-yso_tess_ffi_s{sector:04d}-tic{tess_id:016d}_tess'
+        return self.download('HLSP', f'{name}_v1.0_lc.fits', name)
+
+    def test_tess_yso_files_are_found_in_sector_order(self):
+        s32 = self.tess_yso(sector=32)
+        s5 = self.tess_yso()
+        self.tess_yso(tess_id=25078925)
+        self.assertEqual(self.files('TESS-YSO'), [s5, s32])
+
+    def test_tess_yso_light_curve(self):
+        # flagged cadences include placeholders (FLUX 0, FLUX_ERR 99.999), and scattered light (2048)
+        # stays, as for the other TESS provenances; a cadence without its uncertainty goes:
+        Table({
+            'TIME': [1437.99, 1438.01, 1438.03, 1438.05],
+            'FLUX': [13000.0, 0.0, 13400.0, 13200.0],
+            'FLUX_ERR': [10.0, 99.999, 11.0, np.nan],
+            'QUALITY': np.array([0, 24704, 2048, 0], dtype=np.int16),
+        }).write(self.tess_yso(), format='fits', overwrite=True)
+
+        times, fluxes, ferrs = provenances.get_provenance('TESS-YSO').lc(tic=self.tic, data_dir=self.data_dir)
+        np.testing.assert_array_equal(times, [1437.99, 1438.03])
+        np.testing.assert_allclose(fluxes, [13000/13200, 13400/13200])
+        np.testing.assert_allclose(ferrs, [10/13200, 11/13200])
+
 
 class PeriodogramTests(SimpleTestCase):
     """run_lombscargle() works through the frequencies a block at a time, to bound its memory."""
@@ -769,6 +888,16 @@ class LightCurvePagesTests(TestCase):
         self.assertIn('Shift t0: drag the light curve sideways', script)
         self.assertIn('tool.tags = [cb_obj.event_name, ...([cb_obj.x, t0.value])]', script)
         self.assertIn('let value = start - (cb_obj.x - phase) * P', script)
+
+    def test_ephem_page_phases_only_the_time_range_of_the_light_curve_plot(self):
+        # zooming in on part of the light curve leaves only that part in the phase plot, as in the
+        # data the Lomb-Scargle button runs on; the filter follows the range, and the data shown:
+        write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
+        script = self.ephem_page().context['bokeh_script']
+        self.assertIn('"BooleanFilter"', script)
+        self.assertIn('in_range.booleans = Array.from(source.data.time, time', script)
+        for change in ('"change:start"', '"change:end"', '"change:data"'):
+            self.assertIn(change, script)
 
     def test_ephem_page_styles_every_toolbar(self):
         write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])

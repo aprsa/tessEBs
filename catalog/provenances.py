@@ -445,6 +445,54 @@ class TARSProvenance(Provenance):
     }
 
 
+
+class HaloTESSProvenance(Provenance):
+    name = 'HALO-TESS'
+    filename = 'hlsp_halo-tess_tess_ffi_{id}-s????_tess_v*_lc.fits'
+    fits_extension = 1
+
+    query_filter = {
+        'dataproduct_type': 'timeseries',
+        'project': 'TESS',
+        'provenance_name': 'HALO-TESS',
+    }
+    data_filter = {
+    }
+    # HALO-TESS files have a FLUX_ERR column, but it holds only NaNs:
+    cols = {
+        'time': 'TIME',
+        'flux': 'FLUX',
+        'ferr': None,
+        'flag': {'QUALITY': TESS_DEFAULT_BITMASK},
+    }
+
+
+class TESSYSOProvenance(Provenance):
+    name = 'TESS-YSO'
+    filename = 'hlsp_tess-yso_tess_ffi_s????-tic{id:016d}_tess_v*_lc.fits'
+    fits_extension = 1
+
+    query_filter = {
+        'dataproduct_type': 'timeseries',
+        'project': 'TESS',
+        'provenance_name': 'TESS-YSO',
+    }
+    data_filter = {
+    }
+    # QUALITY holds SPOC's bits; the cadences it flags include placeholders (FLUX 0, FLUX_ERR 99.999):
+    cols = {
+        'time': 'TIME',
+        'flux': 'FLUX',
+        'ferr': 'FLUX_ERR',
+        'flag': {'QUALITY': TESS_DEFAULT_BITMASK},
+    }
+
+
+def supported_provenances():
+    """The names of the provenances the site can read."""
+    return {provenance.name for provenance in Provenance.__subclasses__()}
+
+
 def get_provenance(name):
     all_provenances = Provenance.__subclasses__()
     for provenance in all_provenances:
