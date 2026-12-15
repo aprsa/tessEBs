@@ -9,7 +9,7 @@ from unittest import mock
 import numpy as np
 import requests
 from astropy.io import fits
-from astropy.table import Table
+from astropy.table import MaskedColumn, Table
 from astroquery.exceptions import TimeoutError as AstroqueryTimeout
 from astroquery.simbad import conf as simbad_conf
 from bokeh.util.paths import bokehjs_path
@@ -358,6 +358,39 @@ class DownloadMetaTests(SimpleTestCase):
         backend._mast_catalogs.query_criteria.side_effect = AstroqueryTimeout('Timeout limit of 60 exceeded.')
         with self.assertRaises(backend.ServiceUnavailable), self.assertLogs('catalog.backend', 'WARNING'):
             backend.download_meta(123456789)
+
+    def test_columns_left_out_of_the_answer_are_none_and_named(self):
+        # an overloaded MAST has answered with columns left out:
+        backend._mast_catalogs.query_criteria.return_value.remove_columns(['MH', 'Teff'])
+        with self.simbad([]), self.assertLogs('catalog.backend', 'WARNING'):
+            meta = backend.download_meta(123456789)
+        self.assertEqual((meta['abun'], meta['teff'], meta['Tmag'], meta['gaia_id']), (None, None, 10.0, 999))
+        self.assertEqual(meta['warnings'], ['MAST left Teff, MH out of its answer, so they were not updated; please try again later.'])
+
+        backend._mast_catalogs.query_criteria.return_value.remove_column('GAIA')
+        with self.simbad([]), self.assertLogs('catalog.backend', 'WARNING'):
+            meta = backend.download_meta(123456789)
+        self.assertIsNone(meta['gaia_id'])
+        self.assertIn('MAST left Teff, MH, GAIA out of its answer', meta['warnings'][0])
+
+    def test_masked_and_empty_values_are_none(self):
+        entry = backend._mast_catalogs.query_criteria.return_value
+        entry['Tmag'] = MaskedColumn([10.0], mask=[True])
+        entry['GAIA'] = MaskedColumn(['999'], mask=[True])
+        with self.simbad([]):
+            meta = backend.download_meta(123456789)
+        self.assertEqual((meta['Tmag'], meta['gaia_id'], meta['abun'], meta['logg']), (None, None, None, 4.0))
+        self.assertEqual(meta['warnings'], [])
+
+        entry['GAIA'] = ['']
+        with self.simbad([]):
+            self.assertIsNone(backend.download_meta(123456789)['gaia_id'])
+
+    def test_an_answer_without_coordinates_counts_as_mast_not_answering(self):
+        backend._mast_catalogs.query_criteria.return_value.remove_column('dec')
+        with self.assertRaises(backend.ServiceUnavailable), self.assertLogs('catalog.backend', 'WARNING'):
+            backend.download_meta(123456789)
+        backend._mast_tesscut.get_sectors.assert_not_called()
 
     def test_unreadable_crossmatch_falls_back_to_simbad(self):
         with override_settings(TIC_GAIA_XMATCH='/nonexistent/tic_gaia.sqlite'), self.simbad(['Gaia DR3 222']):
