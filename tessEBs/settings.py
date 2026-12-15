@@ -8,6 +8,7 @@ to the container.
 """
 
 import os
+from datetime import timedelta
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -27,6 +28,30 @@ def env(name, default=None):
     if value is None:
         raise ImproperlyConfigured(f'{name} is not set; see .env.example')
     return value
+
+
+def env_ints(name, default):
+    """
+    Returns environment variable `name`, positive whole numbers separated by spaces,
+    as a tuple of as many numbers as `default` has; `default` if the variable is not
+    set or is empty (docker compose passes the variables missing from .env as empty).
+    """
+    value = os.environ.get(name, '').strip()
+    if not value:
+        return default
+    try:
+        numbers = tuple(int(part) for part in value.split())
+    except ValueError:
+        numbers = ()
+    if len(numbers) != len(default) or min(numbers) <= 0:
+        expected = 'a positive whole number' if len(default) == 1 else f'{len(default)} positive whole numbers separated by spaces'
+        raise ImproperlyConfigured(f'{name} must be {expected}, not {value!r}; see .env.example')
+    return numbers
+
+
+def env_int(name, default):
+    """Returns environment variable `name`, a positive whole number; `default` if it is not set or is empty."""
+    return env_ints(name, (default,))[0]
 
 
 SECRET_KEY = env('DJANGO_SECRET_KEY')
@@ -162,6 +187,29 @@ STATIC_URL = '/static/'
 # the local TIC - Gaia DR2 - DR3 crossmatch (SQLite) that Gaia DR3 ids are looked up in;
 # a relative path is relative to the project root:
 TIC_GAIA_XMATCH = os.path.join(BASE_DIR, env('TIC_GAIA_XMATCH'))
+
+# Timeouts (see .env.example). Remote services get (connect, read) timeouts in
+# seconds; the read timeout is how long a server may send nothing, not how long
+# a request may take as a whole.
+
+# metadata lookups, which run while a curator waits for the page:
+MAST_LOOKUP_TIMEOUT = env_ints('MAST_LOOKUP_TIMEOUT', (5, 30))
+SIMBAD_TIMEOUT = env_ints('SIMBAD_TIMEOUT', (5, 5))
+
+# light curve downloads, and how often (and how many seconds apart) a file that
+# MAST does not deliver is tried before the syndication gives up on it:
+MAST_DOWNLOAD_TIMEOUT = env_ints('MAST_DOWNLOAD_TIMEOUT', (10, 60))
+MAST_DOWNLOAD_ATTEMPTS = env_int('MAST_DOWNLOAD_ATTEMPTS', 3)
+MAST_RETRY_DELAY = env_int('MAST_RETRY_DELAY', 5)
+
+# how many seconds astroquery keeps polling a MAST portal query that is still
+# executing (astroquery's default is 600), in lookups and downloads alike:
+MAST_QUERY_TIMEOUT = env_int('MAST_QUERY_TIMEOUT', 60)
+
+# background jobs: a running job that has not updated its row for this long was
+# interrupted, say by a restart, and finished jobs are kept for the record this long:
+JOB_STALE_AFTER = timedelta(minutes=env_int('JOB_STALE_MINUTES', 5))
+JOB_KEEP_FOR = timedelta(days=env_int('JOB_KEEP_DAYS', 30))
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_X_FORWARDED_HOST = True
