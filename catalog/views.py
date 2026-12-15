@@ -32,7 +32,7 @@ from . import backend
 from . import jobs
 from . import pipeline as pl
 from .ephemeris_ui import NoLightCurveData, create_ephemeris_ui
-from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Job, Sector
+from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Sector
 
 
 class MainView(ListView):
@@ -100,6 +100,13 @@ class DetailsView(TemplateView):
         context['ph_version'] = int(os.path.getmtime(ph_file)) if os.path.exists(ph_file) else 0
 
         return context
+
+
+class NewsView(ListView):
+    """The published news entries, newest first; they're posted in the admin."""
+    template_name = 'catalog/news.html'
+    context_object_name = 'news'
+    queryset = News.objects.filter(published=True)
 
 
 class SupportPDF(BaseDetailView):

@@ -1,9 +1,10 @@
 import contextlib
+import importlib
 import os
 import re
 import sqlite3
 import tempfile
-from datetime import timedelta
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest import mock
 
@@ -14,6 +15,7 @@ from astropy.table import MaskedColumn, Table
 from astroquery.exceptions import TimeoutError as AstroqueryTimeout
 from astroquery.simbad import conf as simbad_conf
 from bokeh.util.paths import bokehjs_path
+from django.apps import apps
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth.models import User
@@ -31,7 +33,7 @@ from scipy.signal import lombscargle
 from tessEBs import settings as project_settings
 
 from . import backend, jobs, pipeline, provenances
-from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Job, Origin, Provenance, Sector
+from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Origin, Provenance, Sector
 from .progress import Progress
 from .views import SearchResultsView
 
@@ -1368,3 +1370,55 @@ class JobTests(TestCase):
         response = self.client.get(reverse('details', kwargs={'tess_id': self.tic.tess_id}))
         self.assertNotContains(response, '<dialog id="job-dialog"')
         self.assertEqual(response.context['running_jobs'], [])
+
+
+class NewsTests(TestCase):
+    """The news page lists the published entries, newest first; the first ones come from a data migration."""
+
+    seed_migration = importlib.import_module('catalog.migrations.0056_seed_news')
+
+    def setUp(self):
+        News.objects.all().delete()  # the seeded entries, if the test database was migrated
+
+    def news_page(self):
+        response = self.client.get(reverse('news'))
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def test_news_page_lists_published_entries_newest_first(self):
+        older = News.objects.create(date=date(2026, 12, 1), text='older')
+        first = News.objects.create(date=date(2026, 12, 2), text='first of the day')
+        second = News.objects.create(date=date(2026, 12, 2), text='second of the day')
+        News.objects.create(date=date(2026, 12, 3), text='a draft', published=False)
+        response = self.news_page()
+        self.assertEqual(list(response.context['news']), [second, first, older])
+        self.assertNotContains(response, 'a draft')
+        self.assertContains(response, '2026-12-02')
+
+    def test_news_page_without_entries(self):
+        self.assertContains(self.news_page(), 'No news yet.')
+
+    def test_news_text_is_escaped_and_links_web_addresses(self):
+        News.objects.create(text='See https://example.org/page.\n<b>Second</b> line')
+        response = self.news_page()
+        self.assertContains(response, '<a href="https://example.org/page"')
+        self.assertContains(response, '<br>&lt;b&gt;Second&lt;/b&gt; line')
+
+    def test_a_new_entry_is_dated_today_and_published(self):
+        entry = News.objects.create(text='today')
+        self.assertEqual(entry.date, timezone.localdate())
+        self.assertTrue(entry.published)
+
+    def test_every_page_links_to_the_news(self):
+        self.assertContains(self.news_page(), "location.href='/news'")
+
+    def test_seeded_entries_are_oldest_first_and_can_be_removed(self):
+        # oldest first, so that entries of the same day are shown newest first:
+        days = [day for day, text in self.seed_migration.NEWS]
+        self.assertEqual(days, sorted(days))
+        self.seed_migration.seed(apps, None)
+        shown = list(self.news_page().context['news'])
+        self.assertEqual([(entry.date, entry.text) for entry in shown], self.seed_migration.NEWS[::-1])
+        News.objects.create(text='posted later')
+        self.seed_migration.unseed(apps, None)
+        self.assertEqual(list(News.objects.values_list('text', flat=True)), ['posted later'])
