@@ -29,9 +29,10 @@ from django.contrib.auth.views import LogoutView, PasswordChangeView, PasswordRe
 from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
 
 from . import backend
+from . import jobs
 from . import pipeline as pl
 from .ephemeris_ui import NoLightCurveData, create_ephemeris_ui
-from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Sector
+from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Job, Sector
 
 
 class MainView(ListView):
@@ -79,6 +80,11 @@ class DetailsView(TemplateView):
         context['history'] = HistoryEntry.objects.filter(eb_history__tic__tess_id=tess_id).distinct().prefetch_related(
             Prefetch('eb_history', queryset=EB.objects.filter(tic__tess_id=tess_id).order_by('signal_id'), to_attr='signals')
         )
+
+        # jobs still running for this TIC, for the page to show their progress (see jobs.js):
+        context['running_jobs'] = [
+            jobs.status(job) for job in Job.objects.running().filter(tess_id=tess_id)
+        ] if self.request.user.is_authenticated else []
 
         if tic is not None:
             # check if the syndicated fits file exists:
@@ -463,12 +469,39 @@ def redirect_back(request, tess_id):
     return redirect('main')
 
 
+def run_job(request, kind, tess_id, **options):
+    """
+    Runs a job for a TIC (see jobs.py). A request that accepts JSON, as the TIC page's
+    buttons send, gets the job's status as soon as it has started, and polls the job
+    for its progress. Any other request waits for the job to finish and goes back to
+    the page it came from, with messages that say how it went.
+    """
+
+    username = request.user.get_username()
+    if 'application/json' in request.headers.get('Accept', ''):
+        job = jobs.start(kind, tess_id, username, **options)
+        return JsonResponse(jobs.status(job), status=202)
+
+    job = jobs.start(kind, tess_id, username, background=False, **options)
+    levels = {'info': messages.INFO, 'success': messages.SUCCESS, 'warning': messages.WARNING, 'error': messages.ERROR}
+    for level, text in job.messages:
+        messages.add_message(request, levels[level], text)
+    return redirect_back(request, tess_id)
+
+
+@method_decorator(login_required, name='dispatch')
+class ApiJobView(View):
+    """The progress of a job (see jobs.status), for the page that started it to show."""
+
+    def get(self, request, job_id):
+        return JsonResponse(jobs.status(get_object_or_404(Job, pk=job_id)))
+
+
 @method_decorator(login_required, name='dispatch')
 class ApiSyndicateDataView(View):
     """
     Syndicates the light curves of a TIC, attaches their periodograms and makes the
-    plots of the TIC's pages that are missing, then goes back to the page the request
-    came from, with a message that says how it went.
+    plots of the TIC's pages that are missing, as a job (see run_job).
 
     POST parameters:
     ----------------
@@ -498,20 +531,7 @@ class ApiSyndicateDataView(View):
             }, status=400)
 
         force_overwrite = data.get('force_overwrite', '').strip().lower() in ('true', 'on', 'yes', '1')
-        try:
-            tic.syndicate_data(force_overwrite=force_overwrite)
-            tic.attach_spds_to_data()
-            tic.create_static_files(force_overwrite=force_overwrite)
-            for eb in EB.objects.filter(tic=tic):
-                eb.create_static_files(force_overwrite=force_overwrite)
-        except backend.SERVICE_ERRORS as error:
-            messages.error(request, f'TIC {tic.tess_id}: MAST did not deliver the light curves ({error}); please try again later.')
-        except ValueError as error:  # the TIC has no provenances
-            messages.error(request, f'TIC {tic.tess_id}: {error}.')
-        else:
-            messages.success(request, f'TIC {tic.tess_id}: data syndicated.')
-
-        return redirect_back(request, tic.tess_id)
+        return run_job(request, 'syndicate', tic.tess_id, force_overwrite=force_overwrite)
 
 
 @method_decorator(login_required, name='dispatch')
@@ -562,8 +582,8 @@ class ApiPeriodogramView(View):
 @method_decorator(login_required, name='dispatch')
 class ApiTicAddView(View):
     """
-    Adds a TIC, or refreshes the metadata of a stored one, then goes back to the
-    page the request came from, with messages that say what changed or why not.
+    Adds a TIC, or refreshes the metadata of a stored one, as a job (see run_job);
+    its messages say what changed or why not.
     """
 
     def post(self, request):
@@ -572,18 +592,7 @@ class ApiTicAddView(View):
         except ValueError:
             return JsonResponse({'status': 'failure', 'error': 'tess_id not provided'}, status=400)
 
-        try:
-            _, changes, warnings = TIC.update_meta(tess_id)
-        except backend.ServiceUnavailable as error:
-            messages.error(request, f'{error}, so nothing was changed; please try again later.')
-        except ValueError as error:  # the TIC is not in MAST
-            messages.error(request, str(error))
-        else:
-            messages.success(request, f'TIC {tess_id}: ' + ('; '.join(changes) or 'metadata is up to date') + '.')
-            for warning in warnings:
-                messages.warning(request, warning)
-
-        return redirect_back(request, tess_id)
+        return run_job(request, 'meta', tess_id)
 
 
 @method_decorator(login_required, name='dispatch')

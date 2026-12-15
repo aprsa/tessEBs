@@ -1,10 +1,14 @@
+from django.conf import settings
 from django.db import models, transaction
+from django.utils import timezone
 from . import backend
 from .pipeline import run_lombscargle
+from .progress import Progress
 from .provenances import get_provenance, supported_provenances
 
 import logging
 import os
+import uuid
 import numpy as np
 import matplotlib.pyplot as plt
 from astropy.io import fits
@@ -107,7 +111,7 @@ class TIC(models.Model):
         verbose_name_plural = 'TICs'
 
     @classmethod
-    def update_meta(cls, tess_id):
+    def update_meta(cls, tess_id, progress=None, username=None):
         """
         Looks up the metadata of a TIC at MAST, SIMBAD and the local TIC - Gaia
         crossmatch, and adds the TIC to the database or updates the stored one.
@@ -124,6 +128,11 @@ class TIC(models.Model):
         ----------
         tess_id : int, required
             TESS ID of the target star.
+        progress : progress.Progress, optional
+            Where to report each lookup as it starts.
+        username : str, optional
+            The curator who asked for the lookup, recorded with the changes in
+            the history of the TIC's EBs; None (the default) for a script.
 
         Returns
         -------
@@ -140,10 +149,12 @@ class TIC(models.Model):
             If MAST does not answer.
         """
 
-        meta = dict(backend.download_meta(tess_id))
+        progress = progress or Progress()
+        meta = dict(backend.download_meta(tess_id, progress=progress))
         if meta.pop('status') != 'success':
             raise ValueError(f'TIC {tess_id} not found in the MAST database.')
 
+        progress.step('Saving the metadata')
         sector_ids = set(meta.pop('sectors'))
         provenance_names = meta.pop('provenances')
         warnings = meta.pop('warnings')
@@ -203,7 +214,7 @@ class TIC(models.Model):
 
             ebs = EB.objects.filter(tic=tic)
             if changes and ebs.exists():
-                HistoryEntry.bulk_add('metadata refreshed: ' + '; '.join(changes), ebs)
+                HistoryEntry.bulk_add('metadata refreshed: ' + '; '.join(changes), ebs, username=username)
 
         return tic, changes, warnings
 
@@ -257,9 +268,9 @@ class TIC(models.Model):
                 provenance.download(tess_id=tess_id)
             tic.syndicate_data(force_overwrite=force_overwrite)
 
-            # attach SPD data if requested:
+            # attach SPD data if requested; light curves syndicated anew have none, so
+            # theirs are computed anyway, while those of the light curves kept are reused:
             if kwargs.get('attach_spd_data', True):
-                force_overwrite = kwargs.get('overwrite_static_files', True)
                 tic.attach_spds_to_data(force_overwrite=force_overwrite)
 
         # create static files if requested:
@@ -269,15 +280,17 @@ class TIC(models.Model):
 
         return tic
 
-    def syndicate_data(self, data_dir='static/catalog/lc_data', force_overwrite=False):
-        return backend.syndicate_data(self, dest_dir=data_dir, force_overwrite=force_overwrite)
+    def syndicate_data(self, data_dir='static/catalog/lc_data', force_overwrite=False, progress=None):
+        return backend.syndicate_data(self, dest_dir=data_dir, force_overwrite=force_overwrite, progress=progress)
 
-    def attach_spds_to_data(self, data_dir='static/catalog/lc_data', force_overwrite=False):
+    def attach_spds_to_data(self, data_dir='static/catalog/lc_data', force_overwrite=False, progress=None):
         # the method assumes that provenances are up to date.
         if self.provenances.count() == 0:
             raise ValueError(f'no provenances found for TIC {self.tess_id}')
 
+        progress = progress or Progress()
         with fits.open(f'{data_dir}/tic{self.tess_id:010d}.fits', mode='update') as hdul:
+            missing = []
             for provenance in [p.name for p in self.provenances.all()]:
                 lc_hdu = hdul[provenance]
                 if not isinstance(lc_hdu, fits.BinTableHDU):
@@ -290,10 +303,14 @@ class TIC(models.Model):
                         hdul.pop(provenance+'-SPD')
                     continue
 
-                if provenance+'-SPD' in hdul and not force_overwrite:
-                    continue
+                if force_overwrite or provenance+'-SPD' not in hdul:
+                    missing.append(provenance)
 
-                spd = run_lombscargle(lc_hdu.data)
+            if missing:
+                progress.step('Computing the periodograms', total=len(missing))
+            for done, provenance in enumerate(missing):
+                progress.advance(done)
+                spd = run_lombscargle(hdul[provenance].data)
                 spd = np.vstack((spd['periods'], spd['powers'])).T
 
                 # remove any old SPD data:
@@ -301,6 +318,7 @@ class TIC(models.Model):
                     hdul.pop(provenance+'-SPD')
 
                 hdul.append(fits.table_to_hdu(Table(spd, names=('periods', 'powers'), meta={'extname': provenance+'-SPD'})))
+            progress.advance(len(missing))
 
     def get_lightcurve(self, provenance=None):
         """
@@ -1050,4 +1068,66 @@ class Comment(models.Model):
             f"ephem={self.ephem}, "
             f"eb={self.eb}, "
             f"tic={self.tic})>"
+        )
+
+
+class JobQuerySet(models.QuerySet):
+    def running(self):
+        """The jobs that are still running, without the stale ones (see Job.is_stale)."""
+        return self.filter(state='running', updated__gte=timezone.now() - settings.JOB_STALE_AFTER)
+
+
+class Job(models.Model):
+    """
+    A task that a user starts from a TIC page and that can outlast the page request.
+    It runs in the background (see jobs.py) while the page polls it for its progress.
+    It is kept in the database so that whichever worker process answers a poll can
+    report it.
+    """
+
+    KINDS = {
+        'meta': 'metadata refresh',
+        'syndicate': 'data syndication',
+    }
+    STATES = {
+        'running': 'running',
+        'done': 'done',
+        'failed': 'failed',
+    }
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField('kind', max_length=16, choices=KINDS)
+    tess_id = models.BigIntegerField('TESS ID')  # not a TIC: adding a TIC is a job too
+    username = models.CharField('username', max_length=150, blank=True)
+    state = models.CharField('state', max_length=8, choices=STATES, default='running')
+    steps = models.JSONField('steps', default=list)  # what it has done; the last one is what it is doing
+    items_done = models.PositiveIntegerField('items done', null=True, blank=True)  # items of the last step done, if it counts them
+    items_total = models.PositiveIntegerField('items total', null=True, blank=True)  # and how many there are
+    messages = models.JSONField('messages', default=list)  # [level, text] pairs, for the user
+    started = models.DateTimeField('started', auto_now_add=True)
+    updated = models.DateTimeField('updated', auto_now=True)
+
+    objects = JobQuerySet.as_manager()
+
+    class Meta:
+        ordering = ['-started']
+
+    @property
+    def is_stale(self):
+        """
+        Whether the job is still marked as running but has not updated its row for
+        settings.JOB_STALE_AFTER. A running job updates it at every step and every
+        downloaded file, so a stale one was interrupted, say by a server restart.
+        """
+        return self.state == 'running' and self.updated < timezone.now() - settings.JOB_STALE_AFTER
+
+    def __str__(self):
+        return f'{self.get_kind_display()} of TIC {self.tess_id} ({self.state})'
+
+    def __repr__(self):
+        return (
+            f"<Job(kind='{self.kind}', "
+            f"tess_id={self.tess_id}, "
+            f"state='{self.state}', "
+            f"started={self.started})>"
         )

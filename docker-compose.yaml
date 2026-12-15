@@ -53,6 +53,16 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       TIC_GAIA_XMATCH: ${TIC_GAIA_XMATCH:?TIC_GAIA_XMATCH missing from .env, aborting.}
+      # timeouts; those that are not in .env are passed empty, which means the
+      # defaults in tessEBs/settings.py:
+      MAST_LOOKUP_TIMEOUT: ${MAST_LOOKUP_TIMEOUT:-}
+      SIMBAD_TIMEOUT: ${SIMBAD_TIMEOUT:-}
+      MAST_DOWNLOAD_TIMEOUT: ${MAST_DOWNLOAD_TIMEOUT:-}
+      MAST_DOWNLOAD_ATTEMPTS: ${MAST_DOWNLOAD_ATTEMPTS:-}
+      MAST_RETRY_DELAY: ${MAST_RETRY_DELAY:-}
+      MAST_QUERY_TIMEOUT: ${MAST_QUERY_TIMEOUT:-}
+      JOB_STALE_MINUTES: ${JOB_STALE_MINUTES:-}
+      JOB_KEEP_DAYS: ${JOB_KEEP_DAYS:-}
       PYTHONUNBUFFERED: 1
     command: sh -c "uwsgi --http :8080 --wsgi-file tessEBs/wsgi.py --master --processes 4 --threads 2 --log-x-forwarded-for --static-map /static/bokeh=/opt/bokehjs --static-map2 /static=/srv/www/tessEBs --log-5xx"
     restart: always
