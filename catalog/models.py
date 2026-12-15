@@ -1131,3 +1131,24 @@ class Job(models.Model):
             f"state='{self.state}', "
             f"started={self.started})>"
         )
+
+
+class News(models.Model):
+    """An entry of the news page, which shows the published ones, newest first; posted in the admin."""
+    date = models.DateField('date', default=timezone.localdate)
+    text = models.TextField('text', help_text='Plain text: web addresses become links, and line breaks are kept.')
+    published = models.BooleanField('published', default=True, help_text='Only published entries are shown on the news page.')
+
+    class Meta:
+        ordering = ['-date', '-pk']
+        verbose_name_plural = 'news'
+
+    def __str__(self):
+        return f'{self.date}: {self.text[:60]}'
+
+    def __repr__(self):
+        return (
+            f"<News(date={self.date}, "
+            f"published={self.published}, "
+            f"text='{self.text[:60]}')>"
+        )

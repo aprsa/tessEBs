@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import TIC, EB, Origin, Sector, Provenance, EphemerisSource, Ephemeris, Comment, BLS_run
+from .models import TIC, EB, Origin, Sector, Provenance, EphemerisSource, Ephemeris, Comment, BLS_run, News
 
 #class EBAdmin(admin.ModelAdmin):
 #    model = EB
@@ -74,6 +74,12 @@ class EBAdmin(admin.ModelAdmin):
         obj.add_history('changed in admin: ' + '; '.join(changes), username=request.user.get_username())
 
 
+class NewsAdmin(admin.ModelAdmin):
+    list_display = ('date', 'text', 'published')
+    list_filter = ('published',)
+    search_fields = ('text',)
+
+
 admin.site.register(TIC, TICAdmin)
 admin.site.register(EB, EBAdmin)
 admin.site.register(Sector)
@@ -83,3 +89,4 @@ admin.site.register(EphemerisSource)
 admin.site.register(Ephemeris)
 admin.site.register(Comment)
 admin.site.register(BLS_run)
+admin.site.register(News, NewsAdmin)

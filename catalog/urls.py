@@ -13,6 +13,7 @@ urlpatterns = [
     path('<int:tess_id>.<str:provenance_name>', views.DetailsView.as_view(), name='details'),
     path('<int:tess_id>', views.DetailsView.as_view(), name='details'),
     path('about', TemplateView.as_view(template_name='static/about.html'), name='about'),
+    path('news', views.NewsView.as_view(), name='news'),
     path('help', TemplateView.as_view(template_name='static/help.html'), name='help'),
     path('mast', views.MASTExport.as_view(), name='mast_export'),
     path('support', views.SupportPDF.as_view(), name='letter_of_support'),
