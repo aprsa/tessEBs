@@ -1,13 +1,17 @@
 import glob
 import logging
 import os
+import re
 import string
 import time
+
+from fnmatch import fnmatchcase
 
 import numpy as np
 
 from astroquery.mast import ObservationsClass
 from astropy.io import fits
+from astropy.table import Table
 from django.conf import settings
 
 from .progress import Progress
@@ -77,12 +81,19 @@ class Provenance:
     filename = None
     fits_extension = 1
     object_id = 'tess_id'
-    suffix = 'lc.fits'
     time_offset = 0.0
     flux_in_ppm = False
 
     def __init__(self):
         pass
+
+    @staticmethod
+    def current(names):
+        """
+        Those of the light curve files `names` that are in use: all of them, unless
+        the provenance keeps files that it has since replaced.
+        """
+        return list(names)
 
     def download(self, tess_id, download_dir='static/catalog', progress=None):
         """
@@ -92,10 +103,13 @@ class Provenance:
         Files that were downloaded before are kept (astroquery compares their
         sizes with MAST's), so a download that failed continues where it stopped.
 
+        Each MAST observation names its light curve file. The observations' full
+        product lists say no more about it, and take MAST 10 s or more to put together.
+
         Returns
         -------
-        int
-            The number of light curve files.
+        list of str
+            Paths of the light curve files that MAST lists, in the order of their names.
 
         Raises
         ------
@@ -106,29 +120,32 @@ class Provenance:
         progress = progress or Progress()
         progress.step(f'Looking up the {self.name} light curves at MAST')
         obs = _mast.query_criteria(target_name=tess_id, **self.query_filter)
-        if len(obs) == 0:
-            return 0
 
-        product_list = _mast.get_product_list(obs)
+        # the observations include other time series, such as 20-s light curves and data validation files:
+        pattern = re.sub(r'{id[^}]*}', '*', self.filename)
+        products = sorted(
+            (os.path.basename(uri), uri, collection, obs_id)
+            for uri, collection, obs_id in ((str(o['dataURL']), str(o['obs_collection']), str(o['obs_id'])) for o in obs)
+            if fnmatchcase(os.path.basename(uri), pattern)
+        )
+        current = self.current(name for name, *_ in products)
+        products = [product for product in products if product[0] in current]
+        if not products:
+            return []
 
-        # remove non-LC products:
-        non_lc = [i for i, fn in enumerate(product_list['dataURI']) if self.suffix not in fn]
-        product_list.remove_rows(non_lc)
-        if len(product_list) == 0:
-            return 0
-        product_list = _mast.filter_products(product_list, **self.data_filter)
-
-        total = len(product_list)
+        total = len(products)
         progress.step(f'Downloading the {self.name} light curves', total=total)
-        for done in range(total):
+        paths = []
+        for done, product in enumerate(products):
             progress.advance(done)
-            self._download_file(product_list[done:done+1], download_dir, progress)
+            product = Table(rows=[product], names=('productFilename', 'dataURI', 'obs_collection', 'obs_id'))
+            paths.append(self._download_file(product, download_dir, progress))
         progress.advance(total)
 
-        return total
+        return paths
 
     def _download_file(self, product, download_dir, progress):
-        """Downloads the one product in the `product` table, trying again if MAST does not deliver it."""
+        """Downloads the one product in the `product` table, trying again if MAST does not deliver it; returns its path."""
 
         filename = product['productFilename'][0]
         attempts = settings.MAST_DOWNLOAD_ATTEMPTS
@@ -136,7 +153,7 @@ class Provenance:
             try:
                 manifest = _mast.download_products(product, download_dir=download_dir)
                 if manifest['Status'][0] == 'COMPLETE':
-                    return
+                    return str(manifest['Local Path'][0])
                 error = manifest['Message'][0] or manifest['Status'][0]
             except SERVICE_ERRORS as exception:
                 error = exception
@@ -149,6 +166,11 @@ class Provenance:
         raise DownloadError(f'MAST did not deliver {filename} in {attempts} attempts; the last error was: {error}')
 
     def files(self, tic, data_dir='static/catalog/mastDownload'):
+        """
+        Finds a TIC's light curve files among all those ever downloaded. This lists
+        the whole of `data_dir`, which takes minutes on a network drive; prefer the
+        paths that download() returns.
+        """
         object_id = getattr(tic, self.object_id)
         if object_id is None:
             return []
@@ -162,7 +184,7 @@ class Provenance:
 
         # guard against the same product downloaded into more than one directory:
         by_name = {os.path.basename(f): f for f in sorted(fits_list)}
-        return [by_name[name] for name in sorted(by_name)]
+        return [by_name[name] for name in self.current(sorted(by_name))]
 
     @staticmethod
     def _column(data, names, fits_file):
@@ -203,13 +225,22 @@ class Provenance:
 
         return good
 
-    def lc(self, tic, data_dir='static/catalog/mastDownload', **kwargs):
+    def lc(self, tic, data_dir='static/catalog/mastDownload', files=None, **kwargs):
+        """
+        Reads a TIC's light curve from `files`, the paths that download() returned,
+        or from those that files() finds in `data_dir` if not given.
+
+        Returns
+        -------
+        tuple of ndarray
+            Times, fluxes and flux uncertainties, sorted by time.
+        """
         normalize = kwargs.get('normalize', True)
         remove_nans = kwargs.get('remove_nans', True)
 
         all_times, all_fluxes, all_ferrs = [], [], []
 
-        for fits_file in self.files(tic, data_dir=data_dir):
+        for fits_file in self.files(tic, data_dir=data_dir) if files is None else files:
             with fits.open(fits_file) as hdul:
                 try:
                     data = hdul[self.fits_extension].data
@@ -269,10 +300,6 @@ class SPOCProvenance(Provenance):
         'project': 'TESS',
         'provenance_name': 'SPOC',
     }
-    data_filter = {
-        'productSubGroupDescription': 'LC',
-        'description': 'Light curves',
-    }
     cols = {
         'time': 'TIME',
         'flux': 'SAP_FLUX',
@@ -290,9 +317,6 @@ class TESSSPOCProvenance(Provenance):
         'dataproduct_type': 'timeseries',
         'project': 'TESS',
         'provenance_name': 'TESS-SPOC',
-    }
-    data_filter = {
-        'description': 'FITS',
     }
     cols = {
         'time': 'TIME',
@@ -312,9 +336,6 @@ class QLPProvenance(Provenance):
         'project': 'TESS',
         'provenance_name': 'QLP',
     }
-    data_filter = {
-        'description': 'FITS',
-    }
     # all QLP fluxes are normalized; the only uncertainty column belongs to the
     # detrended flux (KSPSAP_* in sectors 1-55, DET_* from sector 56 on):
     cols = {
@@ -324,6 +345,14 @@ class QLPProvenance(Provenance):
         # QLP's own low-precision flag is 4096 in sectors 1-55 and 2**30 since:
         'flag': {'QUALITY': TESS_DEFAULT_BITMASK | 2**30},
     }
+
+    @staticmethod
+    def current(names):
+        # QLP has released some sectors (74-79) again; each version of a sector holds all of its
+        # cadences, so only the latest one counts:
+        version = re.compile(r'_v(\d+)_')
+        latest = {version.sub('_', name): name for name in sorted(names, key=lambda name: int(version.search(name)[1]))}
+        return sorted(latest.values())
 
 
 class GSFCEleanorLiteProvenance(Provenance):
@@ -335,8 +364,6 @@ class GSFCEleanorLiteProvenance(Provenance):
         'dataproduct_type': 'timeseries',
         'project': 'TESS',
         'provenance_name': 'GSFC-ELEANOR-LITE',
-    }
-    data_filter = {
     }
     cols = {
         'time': 'TIME',
@@ -358,8 +385,6 @@ class TGLCProvenance(Provenance):
         'project': 'TESS',
         'provenance_name': 'TGLC',
     }
-    data_filter = {
-    }
     # TGLC has no per-cadence uncertainties, only a per-file scatter of each flux:
     cols = {
         'time': 'time',
@@ -380,8 +405,6 @@ class T16Provenance(Provenance):
         'dataproduct_type': 'timeseries',
         'project': 'TESS',
         'provenance_name': 'T16',
-    }
-    data_filter = {
     }
     cols = {
         'time': 'TMID_BJD',
@@ -405,8 +428,6 @@ class CDIPSProvenance(Provenance):
         'project': 'TESS',
         'provenance_name': 'CDIPS',
     }
-    data_filter = {
-    }
     cols = {
         'time': 'TMID_BJD',
         'flux': 'IFL1',
@@ -426,8 +447,6 @@ class TASOCProvenance(Provenance):
         'dataproduct_type': 'timeseries',
         'project': 'TESS',
         'provenance_name': 'TASOC',
-    }
-    data_filter = {
     }
     cols = {
         'time': 'TIME',
@@ -459,8 +478,6 @@ class DiamanteProvenance(Provenance):
         'project': 'TESS',
         'provenance_name': 'DIAMANTE',
     }
-    data_filter = {
-    }
     cols = {
         'time': 'BTJD',
         'flux': 'LC1_AP1',
@@ -478,8 +495,6 @@ class PathosProvenance(Provenance):
         'dataproduct_type': 'timeseries',
         'project': 'TESS',
         'provenance_name': 'PATHOS',
-    }
-    data_filter = {
     }
     # PATHOS provides no flux uncertainties:
     cols = {
@@ -499,8 +514,6 @@ class TARSProvenance(Provenance):
         'dataproduct_type': 'timeseries',
         'project': 'TESS',
         'provenance_name': 'TARS',
-    }
-    data_filter = {
     }
     # TARS provides normalized flux only, without uncertainties or quality flags:
     cols = {
@@ -522,8 +535,6 @@ class HaloTESSProvenance(Provenance):
         'project': 'TESS',
         'provenance_name': 'HALO-TESS',
     }
-    data_filter = {
-    }
     # HALO-TESS files have a FLUX_ERR column, but it holds only NaNs:
     cols = {
         'time': 'TIME',
@@ -542,8 +553,6 @@ class TESSYSOProvenance(Provenance):
         'dataproduct_type': 'timeseries',
         'project': 'TESS',
         'provenance_name': 'TESS-YSO',
-    }
-    data_filter = {
     }
     # QUALITY holds SPOC's bits; the cadences it flags include placeholders (FLUX 0, FLUX_ERR 99.999):
     cols = {

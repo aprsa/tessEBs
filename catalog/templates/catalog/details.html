@@ -145,6 +145,13 @@
         {% endfor %}
     </table>
 
+    {% if hidden_ebs %}
+        <p>
+            {{ hidden_ebs|length }} other signal{{ hidden_ebs|pluralize }} of this TIC {{ hidden_ebs|pluralize:"is,are" }} not in the catalog.
+            <a href="{% url 'details' tess_id=tess_id %}?signals=all">Show all signals</a>
+        </p>
+    {% endif %}
+
     <br>
 
     <table class="details-table">

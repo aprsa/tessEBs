@@ -21,7 +21,7 @@
         <label for="ephemeris">Ephemeris:</label>
         <select id="ephemeris" name="ephemeris">
             {% for ephemeris in tic.ephemerides.all %}
-                <option value="{{ ephemeris.pk }}" {% if ephemeris.pk in ephem_ids_in_catalog %}selected{% endif %}> {{ ephemeris }}{% if ephemeris.pk in ephem_ids_in_catalog %} (in catalog){% endif %} </option>
+                <option value="{{ ephemeris.pk }}" {% if ephemeris.pk in ephem_ids_of_ebs %}selected{% endif %}> {{ ephemeris }}{% if ephemeris.pk in ephem_ids_in_catalog %} (in catalog){% endif %} </option>
             {% endfor %}
         </select>
         {% if list_of_ebs and tic.ephemerides.exists %}

@@ -4,7 +4,7 @@ from django.utils import timezone
 from . import backend
 from .pipeline import run_lombscargle
 from .progress import Progress
-from .provenances import get_provenance, supported_provenances
+from .provenances import supported_provenances
 
 import logging
 import os
@@ -258,14 +258,10 @@ class TIC(models.Model):
         tic, _, warnings = cls.update_meta(tess_id)
         for warning in warnings:
             logger.warning('TIC %s: %s', tess_id, warning)
-        provenances = tic.provenances.values_list('name', flat=True)
 
         # download and syndicate data if requested:
         if kwargs.get('syndicate_data', True):
             force_overwrite = kwargs.get('overwrite_static_files', False)
-            for provenance_name in provenances:
-                provenance = get_provenance(provenance_name)
-                provenance.download(tess_id=tess_id)
             tic.syndicate_data(force_overwrite=force_overwrite)
 
             # attach SPD data if requested; light curves syndicated anew have none, so
@@ -684,6 +680,17 @@ class HistoryEntry(models.Model):
         )
 
 
+class EBQuerySet(models.QuerySet):
+    def shown(self):
+        """
+        The EBs that the pages show by default: those in the catalog, and those of
+        TICs that have none in it. A signal outside the catalog is thus left out
+        when its TIC has another one in the catalog.
+        """
+        in_catalog = EB.objects.filter(tic=models.OuterRef('tic'), in_catalog=True)
+        return self.filter(models.Q(in_catalog=True) | ~models.Exists(in_catalog))
+
+
 class EB(models.Model):
     tic = models.ForeignKey('catalog.TIC', on_delete=models.PROTECT)
     origin = models.ManyToManyField(Origin)
@@ -705,6 +712,7 @@ class EB(models.Model):
     # recorded from more than one data source:
     ephemeris = models.ForeignKey('catalog.Ephemeris', on_delete=models.SET_NULL, null=True, blank=True, related_name='ebs')
     morph_coeff = models.FloatField('morphology coefficient', null=True, blank=True)
+    p_blend = models.FloatField('blend probability', null=True, blank=True)
 
     # eclipse properties:
     # TODO: create a new class for eclipse properties!
@@ -728,6 +736,8 @@ class EB(models.Model):
     heartbeat = models.BooleanField('heartbeat star', default=False)
     pulscomp = models.BooleanField('pulsating component', default=False)
     multi = models.BooleanField('multiperiodic system', default=False)
+
+    objects = EBQuerySet.as_manager()
 
     class Meta:
         constraints = [
