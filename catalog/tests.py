@@ -86,6 +86,45 @@ class EBHistoryTests(TestCase):
         self.eb2.delete()
         self.assertEqual(list(entry.eb_history.all()), [self.eb])
 
+    def details(self, path):
+        response = self.client.get(path)
+        return response, [eb.signal_id for eb in response.context['list_of_ebs']], response.context['signal_id']
+
+    def test_details_page_hides_a_signal_outside_the_catalog(self):
+        self.eb2.add_history('second signal found')
+        response, shown, plotted = self.details('/0123456789')
+        self.assertEqual((shown, plotted), ([1], 1))
+        self.assertContains(response, '1 other signal of this TIC is not in the catalog.')
+        self.assertContains(response, '<a href="/123456789?signals=all">')
+        self.assertNotContains(response, 'second signal found')
+
+        # unless all signals are asked for, or that one is:
+        for path, signal_id in (('/123456789?signals=all', 1), ('/0123456789.02', 2)):
+            with self.subTest(path=path):
+                response, shown, plotted = self.details(path)
+                self.assertEqual((shown, plotted), ([1, 2], signal_id))
+                self.assertNotContains(response, 'not in the catalog')
+                self.assertContains(response, 'second signal found')
+
+    def test_details_page_plots_the_signal_in_the_catalog(self):
+        EB.objects.filter(pk=self.eb.pk).update(in_catalog=False)
+        EB.objects.filter(pk=self.eb2.pk).update(in_catalog=True)
+        self.assertEqual(self.details('/0123456789')[1:], ([2], 2))
+
+    def test_details_page_of_a_tic_without_signals_in_the_catalog(self):
+        EB.objects.filter(tic=self.tic).update(in_catalog=False)
+        response, shown, plotted = self.details('/0123456789')
+        self.assertEqual((shown, plotted), ([1, 2], 1))
+        self.assertNotContains(response, 'not in the catalog')
+
+    def test_triage_marks_only_ephemerides_in_the_catalog(self):
+        self.client.force_login(self.user)
+        self.eb2.ephemeris = self.eph2
+        self.eb2.save()
+        response = self.client.get(reverse('triage', kwargs={'tess_id': self.tic.tess_id}))
+        self.assertContains(response, f'{self.eph1} (in catalog)')
+        self.assertContains(response, f'{self.eph2} </option>')
+
     def test_triage_ephemeris_change_is_recorded(self):
         self.client.force_login(self.user)
         url = reverse('triage', kwargs={'tess_id': self.tic.tess_id})
@@ -173,7 +212,7 @@ class EBHistoryTests(TestCase):
     def test_details_page_shows_history(self):
         self.eb.add_history('period doubled', username='curator')
         HistoryEntry.bulk_add('Gaia DR3 designation added', EB.objects.all())
-        url = reverse('details', kwargs={'tess_id': self.tic.tess_id})
+        url = reverse('details', kwargs={'tess_id': self.tic.tess_id}) + '?signals=all'
 
         response = self.client.get(url)
         self.assertContains(response, 'period doubled', count=1)
@@ -309,7 +348,7 @@ class DownloadMetaTests(SimpleTestCase):
     def setUp(self):
         mast_entry = Table({
             'ra': [1.0], 'dec': [2.0], 'gallong': [3.0], 'gallat': [4.0], 'Tmag': [10.0], 'Teff': [5000.0],
-            'logg': [4.0], 'MH': [np.nan], 'pmRA': [5.0], 'pmDEC': [6.0], 'GAIA': ['999'],
+            'logg': [4.0], 'MH': [np.nan], 'pmRA': [5.0], 'pmDEC': [6.0], 'GAIA': ['999'], 'KIC': [7],
         })
         for client, method, value in (
             (backend._mast_catalogs, 'query_criteria', mast_entry),
@@ -353,12 +392,24 @@ class DownloadMetaTests(SimpleTestCase):
     def test_simbad_down(self):
         with self.simbad(SIMBAD_DOWN):
             meta = backend.download_meta(123456789)
-        self.assertEqual(meta['gaia_dr3_id'], 111)
+        self.assertEqual((meta['gaia_dr3_id'], meta['kepler_id'], meta['asas_id']), (111, 7, None))
         self.assertEqual(meta['warnings'], [
             'SIMBAD is not responding at simbad.cds.unistra.fr and simbad.harvard.edu, '
-            'so the ASAS and KIC designations could not be looked up; please try again later.'
+            'so the ASAS designation could not be looked up; please try again later.'
         ])
 
+        with self.simbad(SIMBAD_DOWN):
+            self.assertIn('the ASAS and Gaia DR3 designations', backend.download_meta(5)['warnings'][0])
+
+    def test_simbad_down_and_no_kic_at_mast(self):
+        entry = backend._mast_catalogs.query_criteria.return_value
+        entry['KIC'] = MaskedColumn([7], mask=[True])  # not in the KIC
+        with self.simbad(SIMBAD_DOWN):
+            meta = backend.download_meta(123456789)
+        self.assertIsNone(meta['kepler_id'])
+        self.assertIn('so the ASAS designation could', meta['warnings'][0])
+
+        entry.remove_column('KIC')  # an overloaded MAST
         with self.simbad(SIMBAD_DOWN):
             self.assertIn('the ASAS, KIC and Gaia DR3 designations', backend.download_meta(5)['warnings'][0])
 
@@ -541,7 +592,6 @@ class FromMastTests(SimpleTestCase):
 
     def from_mast(self, **kwargs):
         tic = mock.Mock()
-        tic.provenances.values_list.return_value = []
         with mock.patch.object(TIC, 'update_meta', return_value=(tic, [], [])):
             self.assertIs(TIC.from_mast(123456789, **kwargs), tic)
         return tic
@@ -591,6 +641,11 @@ class SearchTests(TestCase):
             with self.subTest(query=query):
                 _, found = self.search(tic=query)
                 self.assertEqual(found, [(91961, 1), (91961, 2), (191961, 1), (919610, 1)])
+
+    def test_quick_search_hides_a_signal_outside_the_catalog_next_to_one_in_it(self):
+        EB.objects.filter(tic__tess_id=91961, signal_id=1).update(in_catalog=False)
+        EB.objects.filter(tic__tess_id=191961).update(in_catalog=False)  # the only signal of its TIC
+        self.assertEqual(self.search(tic='91961')[1], [(91961, 2), (191961, 1), (919610, 1)])
 
     def test_quick_search_shows_the_ephemeris(self):
         response, _ = self.search(tic='5')
@@ -702,6 +757,26 @@ class ProvenanceFilesTests(SimpleTestCase):
         first = self.download('HLSP', 'hlsp_qlp_tess_ffi_s0001-0000000025078924_tess_v01_llc.fits')
         self.download('HLSP', 'hlsp_qlp_tess_ffi_s0001-0000000025078924_tess_v01_llc.fits', 'hlsp_qlp_tess_ffi_s0001-0000000025078924_tess_v01_llc-2')
         self.assertEqual(self.files('QLP'), [first])
+
+    def test_only_the_latest_version_of_a_qlp_sector_is_used(self):
+        names = [f'hlsp_qlp_tess_ffi_{sector}-0000000025078924_tess_{version}_llc.fits' for sector, version in (
+            ('s0074', 'v01'), ('s0075', 'v02'), ('s0075', 'v01'), ('s0075', 'v10'), ('s0076', 'v01'), ('s0076', 'v02'),
+        )]
+        paths = [self.download('HLSP', name) for name in names]
+        self.assertEqual(self.files('QLP'), [paths[0], paths[3], paths[5]])
+
+    def test_a_light_curve_is_read_from_the_files_given(self):
+        # MAST replaced the first version, downloaded earlier, with the second:
+        paths = []
+        for version, flux in (('v01', 1.0), ('v02', 2.0)):
+            paths.append(self.download('HLSP', f'hlsp_qlp_tess_ffi_s0075-0000000025078924_tess_{version}_llc.fits'))
+            Table({
+                'TIME': [3340.5, 3340.6], 'SAP_FLUX': [flux, 3.0], 'DET_FLUX_ERR': [0.1, 0.1], 'QUALITY': np.zeros(2, dtype=np.int32),
+            }).write(paths[-1], format='fits', overwrite=True)
+
+        times, fluxes, _ = provenances.get_provenance('QLP').lc(tic=self.tic, data_dir=self.data_dir, files=paths[1:])
+        np.testing.assert_array_equal(times, [3340.5, 3340.6])
+        np.testing.assert_allclose(fluxes, [2.0/2.5, 3.0/2.5])
 
     def test_a_tic_without_the_object_id_has_no_files(self):
         self.tic.gaia_dr3_id = None
@@ -835,7 +910,7 @@ def write_fits(path, lcs, spds=(), empty=(), placeholders=(), missing=()):
 def fake_provenance(name, empty=()):
     """A provenance whose light curve has 5 points, or none if its name is in empty, without MAST."""
     points = 0 if name in empty else 5
-    provenance = mock.Mock(lc=lambda tic: [np.linspace(0.0, 1.0, points), np.ones(points), np.full(points, 0.01)])
+    provenance = mock.Mock(lc=lambda tic, files: [np.linspace(0.0, 1.0, points), np.ones(points), np.full(points, 0.01)])
     provenance.name = name
     return provenance
 
@@ -1067,6 +1142,14 @@ class LightCurvePagesTests(TestCase):
             backend.syndicate_data(self.tic, dest_dir=self.data_dir, force_overwrite=force_overwrite)
         return sorted(call.args[0] for call in get_provenance.call_args_list), fits_tables(self.fits_file)
 
+    def test_light_curves_are_read_from_the_files_just_downloaded(self):
+        provenance = fake_provenance('SPOC')
+        provenance.download.return_value = ['s1_lc.fits', 's2_lc.fits']
+        provenance.lc = mock.Mock(side_effect=provenance.lc)
+        with mock.patch('catalog.provenances.get_provenance', return_value=provenance):
+            backend.syndicate_data(self.tic, dest_dir=self.data_dir)
+        self.assertEqual(provenance.lc.call_args_list, [mock.call(tic=self.tic, files=['s1_lc.fits', 's2_lc.fits'])] * 2)  # SPOC and QLP
+
     def test_up_to_date_file_is_kept(self):
         write_fits(self.fits_file, ['QLP', 'SPOC'])
         self.assertEqual(self.syndicate(), ([], {'QLP': 50, 'SPOC': 50}))
@@ -1133,18 +1216,23 @@ class ProvenanceDownloadTests(SimpleTestCase):
 
     def setUp(self):
         self.mast = self.enterContext(mock.patch.object(provenances, '_mast'))
-        self.mast.query_criteria.return_value = Table({'obsid': [1]})
-        self.mast.get_product_list.return_value = Table({
-            'dataURI': ['mast:a_lc.fits', 'mast:b_lc.fits', 'mast:c_tp.fits'],
-            'productFilename': ['a_lc.fits', 'b_lc.fits', 'c_tp.fits'],
+        # as MAST lists them: two 2-min light curves, a 20-s one and a data validation time series:
+        names = [
+            'tess2018234235059-s0002-0000000123456789-0121-s', 'tess2018206045859-s0001-0000000123456789-0120-s',
+            'tess2020186164531-s0027-0000000123456789-0189-a_fast', 'tess2018206190142-s0001-s0002-0000000123456789-00106',
+        ]
+        self.mast.query_criteria.return_value = Table({
+            'obs_collection': ['TESS'] * 4,
+            'obs_id': names,
+            'dataURL': [f'mast:TESS/product/{name}{end}' for name, end in zip(names, ('_lc.fits', '_lc.fits', '-lc.fits', '_dvt.fits'))],
         })
-        self.mast.filter_products.side_effect = lambda products, **filters: products
+        self.s1, self.s2 = f'{names[1]}_lc.fits', f'{names[0]}_lc.fits'
         self.sleep = self.enterContext(mock.patch.object(provenances.time, 'sleep'))
         self.progress = mock.Mock(spec=Progress)
 
     @staticmethod
-    def manifest(status='COMPLETE', message=None):
-        return Table({'Local Path': ['x'], 'Status': [status], 'Message': [message], 'URL': [None]})
+    def manifest(status='COMPLETE', message=None, path='x'):
+        return Table({'Local Path': [path], 'Status': [status], 'Message': [message], 'URL': [None]})
 
     def download(self):
         return provenances.get_provenance('SPOC').download(tess_id=123456789, progress=self.progress)
@@ -1153,32 +1241,54 @@ class ProvenanceDownloadTests(SimpleTestCase):
         return [call.args[0]['productFilename'][0] for call in self.mast.download_products.call_args_list]
 
     def test_light_curves_are_downloaded_one_at_a_time(self):
-        self.mast.download_products.return_value = self.manifest()
-        self.assertEqual(self.download(), 2)
-        self.assertEqual(self.downloaded(), ['a_lc.fits', 'b_lc.fits'])  # not the target pixel file
+        self.mast.download_products.side_effect = [self.manifest(path='first'), self.manifest(path='second')]
+        self.assertEqual(self.download(), ['first', 'second'])
+        self.assertEqual(self.downloaded(), [self.s1, self.s2])  # only the 2-min light curves, by sector
         self.assertEqual(self.progress.mock_calls, [
             mock.call.step('Looking up the SPOC light curves at MAST'),
             mock.call.step('Downloading the SPOC light curves', total=2),
             mock.call.advance(0), mock.call.advance(1), mock.call.advance(2),
         ])
 
+    def test_files_are_taken_from_the_observations(self):
+        # MAST takes 10 s or more to list the products of an observation, which already names its light curve:
+        self.mast.download_products.return_value = self.manifest()
+        self.download()
+        self.mast.get_product_list.assert_not_called()
+        product = self.mast.download_products.call_args_list[0].args[0]
+        self.assertEqual(dict(zip(product.colnames, product[0])), {
+            'productFilename': self.s1, 'dataURI': f'mast:TESS/product/{self.s1}',
+            'obs_collection': 'TESS', 'obs_id': self.s1.removesuffix('_lc.fits'),
+        })
+
+    def test_only_the_latest_version_of_a_qlp_sector_is_downloaded(self):
+        names = [f'hlsp_qlp_tess_ffi_{end}' for end in (
+            's0075-0000000123456789_tess_v02_llc', 's0075-0000000123456789_tess_v01_llc', 's0001-0000000123456789_tess_v01_llc',
+        )]
+        self.mast.query_criteria.return_value = Table({
+            'obs_collection': ['HLSP'] * 3, 'obs_id': names, 'dataURL': [f'mast:HLSP/qlp/{name}.fits' for name in names],
+        })
+        self.mast.download_products.return_value = self.manifest()
+        provenances.get_provenance('QLP').download(tess_id=123456789, progress=self.progress)
+        self.assertEqual(self.downloaded(), [f'{names[2]}.fits', f'{names[0]}.fits'])
+
     def test_a_file_that_times_out_is_tried_again(self):
         self.mast.download_products.side_effect = [
             requests.ReadTimeout('Read timed out.'), self.manifest('ERROR', 'HTTPError: 503'), self.manifest(), self.manifest(),
         ]
         with self.assertLogs('catalog.provenances', 'WARNING'):
-            self.assertEqual(self.download(), 2)
-        self.assertEqual(self.downloaded(), ['a_lc.fits'] * 3 + ['b_lc.fits'])
-        self.assertIn(mock.call.note('warning', 'MAST did not deliver a_lc.fits (Read timed out.); trying again.'), self.progress.mock_calls)
-        self.assertIn(mock.call.note('warning', 'MAST did not deliver a_lc.fits (HTTPError: 503); trying again.'), self.progress.mock_calls)
+            self.assertEqual(len(self.download()), 2)
+        self.assertEqual(self.downloaded(), [self.s1] * 3 + [self.s2])
+        self.assertIn(mock.call.note('warning', f'MAST did not deliver {self.s1} (Read timed out.); trying again.'), self.progress.mock_calls)
+        self.assertIn(mock.call.note('warning', f'MAST did not deliver {self.s1} (HTTPError: 503); trying again.'), self.progress.mock_calls)
 
     def test_a_file_that_never_arrives_stops_the_download(self):
         self.mast.download_products.side_effect = requests.ReadTimeout('Read timed out.')
         with self.assertLogs('catalog.provenances', 'WARNING'), self.assertRaises(provenances.DownloadError) as raised:
             self.download()
-        self.assertEqual(str(raised.exception), 'MAST did not deliver a_lc.fits in 3 attempts; the last error was: Read timed out.')
+        self.assertEqual(str(raised.exception), f'MAST did not deliver {self.s1} in 3 attempts; the last error was: Read timed out.')
         self.assertIsInstance(raised.exception, backend.SERVICE_ERRORS)
-        self.assertEqual(self.downloaded(), ['a_lc.fits'] * 3)
+        self.assertEqual(self.downloaded(), [self.s1] * 3)
         self.assertEqual(self.sleep.call_args_list, [mock.call(5)] * 2)
 
     @override_settings(MAST_DOWNLOAD_ATTEMPTS=1)
@@ -1186,12 +1296,12 @@ class ProvenanceDownloadTests(SimpleTestCase):
         self.mast.download_products.side_effect = requests.ReadTimeout('Read timed out.')
         with self.assertLogs('catalog.provenances', 'WARNING'), self.assertRaises(provenances.DownloadError):
             self.download()
-        self.assertEqual(self.downloaded(), ['a_lc.fits'])
+        self.assertEqual(self.downloaded(), [self.s1])
         self.sleep.assert_not_called()
 
     def test_nothing_to_download(self):
-        self.mast.query_criteria.return_value = Table({'obsid': []})
-        self.assertEqual(self.download(), 0)
+        self.mast.query_criteria.return_value = Table({'obs_collection': [], 'obs_id': [], 'dataURL': []})
+        self.assertEqual(self.download(), [])
         self.mast.download_products.assert_not_called()
 
 

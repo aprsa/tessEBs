@@ -66,8 +66,6 @@ class DetailsView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         tess_id = context.get('tess_id', None)
-        signal_id = context.get('signal_id', 1)
-        context['signal_id'] = signal_id
 
         try:
             tic = TIC.objects.get(tess_id=tess_id)
@@ -75,10 +73,23 @@ class DetailsView(TemplateView):
             tic = None
 
         context['tic'] = tic
-        context['list_of_ebs'] = EB.objects.filter(tic__tess_id=tess_id)
-        # history entries can be shared between EBs, so each is listed once with the signals of this TIC it applies to:
-        context['history'] = HistoryEntry.objects.filter(eb_history__tic__tess_id=tess_id).distinct().prefetch_related(
-            Prefetch('eb_history', queryset=EB.objects.filter(tic__tess_id=tess_id).order_by('signal_id'), to_attr='signals')
+
+        # signals outside the catalog are hidden next to one that is in it, unless the
+        # address asks for all signals, or for one of those:
+        ebs = EB.objects.filter(tic__tess_id=tess_id).order_by('signal_id')
+        shown = ebs.shown()
+        hidden = ebs.exclude(pk__in=shown.values_list('pk', flat=True).order_by())
+        if self.request.GET.get('signals') == 'all' or hidden.filter(signal_id=context.get('signal_id')).exists():
+            shown, hidden = ebs, ebs.none()
+        context['list_of_ebs'] = shown
+        context['hidden_ebs'] = hidden
+
+        # the plots are of the first signal shown, unless the address names one:
+        signal_id = context.setdefault('signal_id', shown[0].signal_id if shown else 1)
+
+        # history entries can be shared between EBs, so each is listed once with the signals shown that it applies to:
+        context['history'] = HistoryEntry.objects.filter(eb_history__in=shown.order_by()).distinct().prefetch_related(
+            Prefetch('eb_history', queryset=shown, to_attr='signals')
         )
 
         # jobs still running for this TIC, for the page to show their progress (see jobs.js):
@@ -292,7 +303,7 @@ class SearchResultsView(ListView):
             # TESS IDs are stored as integers but shown zero-padded, and may be pasted
             # with a 'TIC' prefix; ordering by ID lists an exact match first:
             tess_id = re.sub(r'^tic\s*', '', tic_query.strip(), flags=re.IGNORECASE).lstrip('0') or '0'
-            self.object_list = EB.objects.filter(tic__tess_id__icontains=tess_id).order_by('tic__tess_id', 'signal_id')
+            self.object_list = EB.objects.shown().filter(tic__tess_id__icontains=tess_id).order_by('tic__tess_id', 'signal_id')
 
         else:
             # order by what the form offers (anything else is ignored); TESS ID and
@@ -370,7 +381,8 @@ class TriageView(TemplateView):
             context['plots'][provenance.name]['spd'] = f'catalog/spd_figs/{os.path.basename(spd_file)}' if os.path.exists(spd_file) else None
             context['plots'][provenance.name]['ph'] = f'catalog/lc_figs/{os.path.basename(ph_file)}' if os.path.exists(ph_file) else None
 
-        context['ephem_ids_in_catalog'] = set(context['list_of_ebs'].values_list('ephemeris_id', flat=True))
+        context['ephem_ids_of_ebs'] = set(context['list_of_ebs'].values_list('ephemeris_id', flat=True))
+        context['ephem_ids_in_catalog'] = set(context['list_of_ebs'].filter(in_catalog=True).values_list('ephemeris_id', flat=True))
 
         return context
 

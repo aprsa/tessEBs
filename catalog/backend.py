@@ -14,6 +14,7 @@ from astropy.coordinates import SkyCoord
 from astropy.io import fits
 from astropy.table import Table
 from django.conf import settings
+from django.utils.text import get_text_list
 
 from . import provenances
 from .progress import Progress
@@ -180,8 +181,9 @@ def download_meta(tess_id, progress=None):
 
     MAST is required. The Gaia DR3 id comes from the local TIC - Gaia
     crossmatch (see `tic_gaia_dr3_id`), or from SIMBAD when the crossmatch has
-    none. SIMBAD also provides the ASAS and KIC designations; if none of its
-    mirrors answers, those are None and `warnings` says why.
+    none. SIMBAD also provides the ASAS and KIC designations. If none of its
+    mirrors answers, the KIC designation comes from the TIC entry instead, the
+    ASAS one is None, and `warnings` says what is missing.
 
     A value that the TIC entry lacks is None. An overloaded MAST has answered
     with columns left out; those are None too, and `warnings` names them. An
@@ -275,9 +277,17 @@ def download_meta(tess_id, progress=None):
     try:
         cross_ids = parse_cross_ids(query_simbad_ids(tess_id))
     except ServiceUnavailable as error:
-        cross_ids = dict.fromkeys(CROSS_IDS)
-        missing = 'ASAS and KIC' if gaia_dr3_id is not None else 'ASAS, KIC and Gaia DR3'
-        warnings.append(f'{error}, so the {missing} designations could not be looked up; please try again later.')
+        # the TIC entry has the KIC designation too, but nothing else has all the ASAS ones:
+        cross_ids = {**dict.fromkeys(CROSS_IDS), 'kepler_id': _tic_value(mast_entry, 'KIC')}
+        missing = ['ASAS']
+        if 'KIC' not in mast_entry.colnames:
+            missing.append('KIC')
+        if gaia_dr3_id is None:
+            missing.append('Gaia DR3')
+        warnings.append(
+            f'{error}, so the {get_text_list(missing, "and")} designation{"s" if len(missing) > 1 else ""} '
+            'could not be looked up; please try again later.'
+        )
     asas_id = cross_ids['asas_id']
     kepler_id = cross_ids['kepler_id']
     if gaia_dr3_id is None:
@@ -388,9 +398,9 @@ def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False
             lc, spd = kept[name]
         else:
             provenance = provenances.get_provenance(name)
-            provenance.download(tess_id=tic.tess_id, progress=progress)
+            files = provenance.download(tess_id=tic.tess_id, progress=progress)
             progress.step(f'Reading the {name} light curves')
-            data = np.array(provenance.lc(tic=tic), dtype=np.float64).T
+            data = np.array(provenance.lc(tic=tic, files=files), dtype=np.float64).T
             lc, spd = fits.table_to_hdu(Table(data, names=('times', 'fluxes', 'ferrs'), meta={'extname': name})), None
         lcs.append(lc)
         if spd is not None:
