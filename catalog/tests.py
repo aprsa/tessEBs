@@ -937,6 +937,85 @@ def fits_tables(path):
         return {hdu.name: len(hdu.data) for hdu in hdul[1:]}
 
 
+class PlottedProvenancesTests(TestCase):
+    """The TIC and triage pages show the provenances that have plots, not all that MAST has."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.tic = TIC.objects.create(tess_id=123456789)
+        for name in ('QLP', 'T16', 'TESS-SPOC', 'VU_FFIEB'):
+            cls.tic.provenances.add(Provenance.objects.create(name=name))
+        EB.objects.create(tic=cls.tic, signal_id=1, in_catalog=True)
+        cls.user = User.objects.create_user('curator')
+
+    def setUp(self):
+        self.base_dir = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(override_settings(BASE_DIR=self.base_dir))
+        for folder in ('lc_data', 'lc_figs', 'spd_figs'):
+            os.makedirs(os.path.join(self.base_dir, 'static', 'catalog', folder))
+
+    def syndicate(self, *names):
+        """Leaves the files that the pages look for: the syndicated file, and a plot for each provenance."""
+        for name in ('lc_data/tic0123456789.fits', *(f'lc_figs/tic0123456789.{name}.lc.png' for name in names)):
+            open(os.path.join(self.base_dir, 'static', 'catalog', name), 'w').close()
+
+    def page(self, address='0123456789'):
+        """The page, the provenances it links to, and those of its plots."""
+        response = self.client.get(f'/{address}')
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        plots = re.findall(r'<img src="static/catalog/(?:lc|spd)_figs/tic0123456789\.(?:\d\d\.)?([\w-]+)\.', html)
+        return response, re.findall(r'href="0123456789\.([A-Z][\w-]+)"', html), plots
+
+    def test_only_syndicated_provenances_are_shown(self):
+        self.syndicate('VU_FFIEB')
+        _, links, plots = self.page()
+        self.assertEqual((links, plots), (['VU_FFIEB'], ['VU_FFIEB'] * 4))
+        # the others follow as they are syndicated; the page opens with the preferred one:
+        self.syndicate('QLP')
+        _, links, plots = self.page()
+        self.assertEqual((links, plots), (['VU_FFIEB', 'QLP'], ['VU_FFIEB'] * 4))
+        self.syndicate('TESS-SPOC')
+        _, links, plots = self.page()
+        self.assertEqual((links, plots), (['TESS-SPOC', 'VU_FFIEB', 'QLP'], ['TESS-SPOC'] * 4))
+        self.assertEqual(self.tic.provenances.count(), 4)  # still known, for the next syndication
+
+    def test_opens_with_whatever_there_is(self):
+        self.syndicate('T16')
+        self.assertEqual(self.page()[1:], (['T16'], ['T16'] * 4))
+
+    def test_the_address_can_name_a_provenance(self):
+        self.syndicate('VU_FFIEB', 'QLP')
+        for address in ('0123456789.QLP', '0123456789.QLP.01'):
+            with self.subTest(address=address):
+                self.assertEqual(self.page(address)[2], ['QLP'] * 4)
+        response, _, plots = self.page('0123456789.T16')
+        self.assertEqual(plots, [])
+        self.assertContains(response, 'TIC 0123456789 has no syndicated T16 light curves to show.', html=False)
+
+    def test_nothing_to_show(self):
+        response, links, plots = self.page()
+        self.assertEqual((links, plots), ([], []))
+        self.assertContains(response, 'The light curves of TIC 0123456789 have not been syndicated yet.')
+        self.syndicate()  # MAST had no usable light curves
+        self.assertContains(self.page()[0], 'TIC 0123456789 has no syndicated light curves to show.')
+
+    def test_unknown_tic(self):
+        self.assertContains(self.client.get('/0000000005'), 'This TESS ID is not in the catalog.')
+
+    def test_triage(self):
+        self.syndicate('VU_FFIEB', 'QLP')
+        self.client.force_login(self.user)
+        html = self.client.get(reverse('triage', kwargs={'tess_id': 123456789})).content.decode()
+        self.assertEqual(re.findall(r"<img src='/static/catalog/lc_figs/tic0123456789\.([\w-]+)\.lc\.png'", html), ['VU_FFIEB', 'QLP'])
+        self.assertEqual(re.findall(r'<option value="([A-Z][\w-]+)">', html), ['VU_FFIEB', 'QLP'])
+
+    def test_ephemerides_page_opens_with_the_same_one(self):
+        self.assertEqual(provenances.by_preference(['QLP', 'VU_FFIEB', 'T16']), ['VU_FFIEB', 'QLP', 'T16'])
+        self.assertEqual(provenances.by_preference(['QLP', 'VU_FFIEB', 'TESS-SPOC'])[0], 'TESS-SPOC')
+        self.assertEqual(provenances.by_preference([]), [])
+
+
 class LightCurvePagesTests(TestCase):
     """The ephemerides and triage pages, and syndication, with the FITS files in a temporary directory."""
 

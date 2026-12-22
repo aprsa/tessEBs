@@ -36,7 +36,7 @@
             <th><div class="tooltip">PM(&alpha;) [mas]<span class="tooltiptext">Proper motion in R.A.</span></div></th>
             <th><div class="tooltip">PM(&delta;) [mas]<span class="tooltiptext">Proper motion in Dec.</span></div></th>
             <th><div class="tooltip">Sectors<span class="tooltiptext">TESS sectors the target was observed in</span></div></th>
-            <th><div class="tooltip">Provenances<span class="tooltiptext">Available mission and HLSP provenances</span></div></th>
+            <th><div class="tooltip">Provenances<span class="tooltiptext">Mission and HLSP provenances whose light curves have been syndicated</span></div></th>
             <th><div class="tooltip">Syndicated data<span class="tooltiptext">All provenances in a single fits file</span></div></th>
             {% if user.is_authenticated %}
                 <th><div class="tooltip">Admin<span class="tooltiptext">Links to the administrative tasks</span></div></th>
@@ -55,8 +55,10 @@
                 <td> {{ tic.pmdec }} </td>
                 <td> {{ tic.sectors.all|join:", " }} </td>
                 <td>
-                    {% for provenance in tic.provenances.all %}
-                        <a href="{{tess_id|stringformat:'010d'}}.{{provenance.name}}">{{ provenance.name }}</a>{% if not forloop.last %}, {% endif %}
+                    {% for provenance in provenances %}
+                        <a href="{{tess_id|stringformat:'010d'}}.{{provenance}}">{{ provenance }}</a>{% if not forloop.last %}, {% endif %}
+                    {% empty %}
+                        N/A
                     {% endfor %}
                 </td>
                 <td>
@@ -213,16 +215,19 @@
     {% endif %}
 
     <div class="centered">
-        {% if provenance_name %}
+        {% if provenance_name in provenances %}
             <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{provenance_name}}.zlc.png" alt="Zoomed-in timeseries plot" width="66%">
             <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{signal_id|stringformat:'02d'}}.{{provenance_name}}.ph.png?v={{ ph_version }}" alt="Phase plot" width="33%">
             <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{provenance_name}}.lc.png" alt="Timeseries plot" width="66%">
             <img src="static/catalog/spd_figs/tic{{tess_id|stringformat:'010d'}}.{{provenance_name}}.spd.png" alt="Spectral power density plot" width="33%">
         {% else %}
-            <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.TESS-SPOC.zlc.png" alt="Zoomed-in timeseries plot" width="66%">
-            <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{signal_id|stringformat:'02d'}}.TESS-SPOC.ph.png?v={{ ph_version }}" alt="Phase plot" width="33%">
-            <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.TESS-SPOC.lc.png" alt="Timeseries plot" width="66%">
-            <img src="static/catalog/spd_figs/tic{{tess_id|stringformat:'010d'}}.TESS-SPOC.spd.png" alt="Spectral power density plot" width="33%">
+            <p class="message message-info">
+                {% if data_exist %}
+                    TIC {{ tess_id|stringformat:'010d' }} has no syndicated {% if provenance_name %}{{ provenance_name }} {% endif %}light curves to show.
+                {% else %}
+                    The light curves of TIC {{ tess_id|stringformat:'010d' }} have not been syndicated yet.
+                {% endif %}
+            </p>
         {% endif %}
     </div>
 

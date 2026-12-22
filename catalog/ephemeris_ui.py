@@ -7,6 +7,7 @@ from django.urls import reverse
 from .models import Ephemeris
 
 from . import backend
+from .provenances import by_preference
 
 from bokeh.themes import Theme
 from bokeh import events
@@ -160,7 +161,7 @@ def create_ephemeris_ui(tess_id):
         raise NoLightCurveData(f'none of the syndicated light curves of TIC {tess_id} has data')
     provenances = list(lcs)
 
-    active_provenance = 'TESS-SPOC' if 'TESS-SPOC' in provenances else provenances[0]
+    active_provenance = by_preference(provenances)[0]
     lc = lcs[active_provenance]
 
     # TODO: move this to css if possible:

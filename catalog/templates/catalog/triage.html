@@ -14,8 +14,8 @@
         {% csrf_token %}
         <label for="provenance">Provenance:</label>
         <select id="provenance" name="provenance">
-            {% for provenance in tic.provenances.all %}
-                <option value="{{ provenance.name }}"> {{ provenance.name }} </option>
+            {% for provenance in provenances %}
+                <option value="{{ provenance }}"> {{ provenance }} </option>
             {% endfor %}
         </select>
         <label for="ephemeris">Ephemeris:</label>
@@ -37,8 +37,8 @@
         {% endif %}
         <br><br>
 
-        {% for provenance in tic.provenances.all %}
-            <img src='{% static plots|get_item:provenance.name|get_item:"lc" %}' alt="lightcurve"><br>
+        {% for provenance in provenances %}
+            <img src='{% static plots|get_item:provenance|get_item:"lc" %}' alt="lightcurve"><br>
         {% endfor %}
 
         {% comment "hidden until TriageView.post handles them; until then they only got a 405" %}
