@@ -53,6 +53,7 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       TIC_GAIA_XMATCH: ${TIC_GAIA_XMATCH:?TIC_GAIA_XMATCH missing from .env, aborting.}
+      VU_FFIEB_DATA: ${VU_FFIEB_DATA:-}
       # timeouts; those that are not in .env are passed empty, which means the
       # defaults in tessEBs/settings.py:
       MAST_LOOKUP_TIMEOUT: ${MAST_LOOKUP_TIMEOUT:-}
@@ -75,6 +76,13 @@ services:
       - type: bind
         source: ${TIC_GAIA_XMATCH}
         target: ${TIC_GAIA_XMATCH}
+        read_only: true
+        bind:
+          create_host_path: false
+      # the light curves of the FFI EBs, read-only; nothing (/dev/null) if VU_FFIEB_DATA is not in .env:
+      - type: bind
+        source: ${VU_FFIEB_DATA:-/dev/null}
+        target: ${VU_FFIEB_DATA:-/opt/vu_ffieb}
         read_only: true
         bind:
           create_host_path: false

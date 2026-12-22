@@ -188,6 +188,11 @@ STATIC_URL = '/static/'
 # a relative path is relative to the project root:
 TIC_GAIA_XMATCH = os.path.join(BASE_DIR, env('TIC_GAIA_XMATCH'))
 
+# the directory with the light curves of the FFI EBs, which are not at MAST (see
+# provenances.VUFFIEBProvenance), also relative to the project root; empty if this
+# installation does not have them, and then they cannot be syndicated:
+VU_FFIEB_DATA = env('VU_FFIEB_DATA', '') and os.path.join(BASE_DIR, env('VU_FFIEB_DATA'))
+
 # Timeouts (see .env.example). Remote services get (connect, read) timeouts in
 # seconds; the read timeout is how long a server may send nothing, not how long
 # a request may take as a whole.
