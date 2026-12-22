@@ -690,6 +690,18 @@ class EBQuerySet(models.QuerySet):
         in_catalog = EB.objects.filter(tic=models.OuterRef('tic'), in_catalog=True)
         return self.filter(models.Q(in_catalog=True) | ~models.Exists(in_catalog))
 
+    def visible_to(self, user):
+        """
+        The EBs that `user` may see: all of them for users who are logged in, and
+        those that are not staged for everyone else. Every page that shows EBs
+        outside the catalog has to start from this.
+        """
+        return self.all() if user.is_authenticated else self.filter(staged=False)
+
+    def withheld_from(self, user):
+        """The EBs that `user` may not see; the others are visible_to() them."""
+        return self.none() if user.is_authenticated else self.filter(staged=True)
+
 
 class EB(models.Model):
     tic = models.ForeignKey('catalog.TIC', on_delete=models.PROTECT)
@@ -697,6 +709,12 @@ class EB(models.Model):
     sectors = models.ManyToManyField(Sector, blank=True)
     signal_id = models.IntegerField('signal id', default=1)
     in_catalog = models.BooleanField('in catalog')
+
+    # EBs that wait to be released, for example until the paper on them is out; see EBQuerySet.visible_to().
+    # The database has the default too, so that a release from before this field can still add EBs:
+    staged = models.BooleanField('staged', default=False, db_default=False, help_text='Only users who are logged in see a staged EB. It cannot be in the catalog at the same time.')
+    release_date = models.DateField('tentative release date', null=True, blank=True, help_text="Shown on the page of a staged EB to visitors who are not logged in, until it has passed.")
+
     date_added = models.DateTimeField('date added', auto_now_add=True)
     date_modified = models.DateTimeField('date modified', null=True, blank=True, auto_now=True)
     history = models.ManyToManyField(HistoryEntry, blank=True, related_name='eb_history')
@@ -741,7 +759,8 @@ class EB(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=['tic', 'signal_id'], name='eb_id')
+            models.UniqueConstraint(fields=['tic', 'signal_id'], name='eb_id'),
+            models.CheckConstraint(condition=~models.Q(in_catalog=True, staged=True), name='eb_staged_not_in_catalog', violation_error_message='An EB cannot be staged and in the catalog at the same time.'),
         ]
         verbose_name_plural = 'EBs'
 

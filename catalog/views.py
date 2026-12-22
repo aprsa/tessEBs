@@ -13,12 +13,15 @@ from django.http import JsonResponse, FileResponse
 from django.core.exceptions import BadRequest
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Exists, Max, OuterRef, Prefetch
+from django.db.models import Count, Exists, Max, Min, OuterRef, Prefetch
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from csv_export.views import CSVExportView
@@ -74,9 +77,20 @@ class DetailsView(TemplateView):
 
         context['tic'] = tic
 
+        ebs = EB.objects.visible_to(self.request.user).filter(tic__tess_id=tess_id).order_by('signal_id')
+
+        # visitors only get to know that an EB is staged, and until when; that goes for a
+        # TIC that has no other EBs, and for an address that asks for a staged signal:
+        withheld = EB.objects.withheld_from(self.request.user).filter(tic__tess_id=tess_id)
+        if ebs.exists():
+            withheld = withheld.filter(signal_id=context.get('signal_id'))
+        if withheld.exists():
+            context['staged'] = True
+            context['release_date'] = withheld.filter(release_date__gte=timezone.localdate()).aggregate(Min('release_date'))['release_date__min']
+            return context
+
         # signals outside the catalog are hidden next to one that is in it, unless the
         # address asks for all signals, or for one of those:
-        ebs = EB.objects.filter(tic__tess_id=tess_id).order_by('signal_id')
         shown = ebs.shown()
         hidden = ebs.exclude(pk__in=shown.values_list('pk', flat=True).order_by())
         if self.request.GET.get('signals') == 'all' or hidden.filter(signal_id=context.get('signal_id')).exists():
@@ -303,7 +317,10 @@ class SearchResultsView(ListView):
             # TESS IDs are stored as integers but shown zero-padded, and may be pasted
             # with a 'TIC' prefix; ordering by ID lists an exact match first:
             tess_id = re.sub(r'^tic\s*', '', tic_query.strip(), flags=re.IGNORECASE).lstrip('0') or '0'
-            self.object_list = EB.objects.shown().filter(tic__tess_id__icontains=tess_id).order_by('tic__tess_id', 'signal_id')
+            self.object_list = (
+                EB.objects.visible_to(self.request.user).shown()
+                .filter(tic__tess_id__icontains=tess_id).order_by('tic__tess_id', 'signal_id')
+            )
 
         else:
             # order by what the form offers (anything else is ignored); TESS ID and
@@ -315,12 +332,16 @@ class SearchResultsView(ListView):
 
             conditions, filter_list = self.filter()
 
-            incat_only = self.request.GET.get('incat_only')
-            if incat_only == 'on':
+            # no staged EB is in the catalog, so asking for the staged ones overrides
+            # the other box, which is ticked by default:
+            if self.request.GET.get('staged_only') == 'on':
+                filter_list['staged'] = True
+            elif self.request.GET.get('incat_only') == 'on':
                 filter_list['in_catalog'] = True
 
             self.object_list = (
-                EB.objects.annotate(nsectors=Count('tic__sectors')).filter(*conditions, **filter_list).order_by(*ordering)
+                EB.objects.visible_to(self.request.user).annotate(nsectors=Count('tic__sectors'))
+                .filter(*conditions, **filter_list).order_by(*ordering)
             )
 
         self.ebno = self.object_list.count()
@@ -331,7 +352,8 @@ class SearchResultsView(ListView):
         return self.object_list
 
 
-class EphemView(TemplateView):
+class EphemView(LoginRequiredMixin, TemplateView):
+    # a curators' page: it lists all ephemerides of the TIC, also those of signals that are not public.
     template_name = 'catalog/ephem.html'
 
     def get_context_data(self, **kwargs):
@@ -388,6 +410,8 @@ class TriageView(TemplateView):
 
     @method_decorator(login_required)
     def post(self, request, tess_id):
+        if 'update_staged' in request.POST:
+            return self.update_staged(request, tess_id)
         if 'update_in_catalog' not in request.POST:
             return self.http_method_not_allowed(request)  # 'Add to catalog' is not wired up yet
 
@@ -415,6 +439,33 @@ class TriageView(TemplateView):
                 old = f'{old_ephem} ({old_ephem.source})' if old_ephem else 'none'
                 eb.add_history(f'ephemeris changed in triage: {old} -> {ephem} ({ephem.source})', username=request.user.get_username())
         eb.create_static_files(force_overwrite=True)  # redraw the catalog-page phase plots
+
+        return redirect('triage', tess_id=tess_id)
+
+    def update_staged(self, request, tess_id):
+        """Stages or releases one of the TIC's EBs, with its tentative release date."""
+        staged = request.POST.get('staged') == 'on'
+        date = request.POST.get('release_date', '')
+        try:
+            eb_pk = int(request.POST['eb'])
+            release_date = parse_date(date)  # None if it does not look like a date, ValueError if there is no such day
+        except (KeyError, ValueError):
+            raise BadRequest('select a catalog entry and a valid release date.')
+        if date and release_date is None:
+            raise BadRequest('the release date must be given as YYYY-MM-DD.')
+
+        with transaction.atomic():
+            eb = get_object_or_404(EB.objects.select_for_update(), pk=eb_pk, tic__tess_id=tess_id)
+            if staged and eb.in_catalog:
+                raise BadRequest('an EB that is in the catalog cannot be staged.')
+            changes = [
+                f'{name}: {getattr(eb, name)} -> {value}'
+                for name, value in (('staged', staged), ('release_date', release_date)) if getattr(eb, name) != value
+            ]
+            if changes:
+                eb.staged, eb.release_date = staged, release_date
+                eb.save()
+                eb.add_history('changed in triage: ' + '; '.join(changes), username=request.user.get_username())
 
         return redirect('triage', tess_id=tess_id)
 
@@ -586,11 +637,15 @@ class ApiPeriodogramView(View):
     The periodogram attached to the syndicated light curve of one provenance of a TIC,
     as {'period': [...], 'power': [...]}, for the ephemerides page to load when the
     provenance is switched; 404 if the TIC has not been syndicated or has no
-    periodogram for that provenance. Public, as the syndicated files themselves are.
+    periodogram for that provenance. Public, as the syndicated files themselves are,
+    unless all EBs of the TIC are staged.
     """
 
     def get(self, request, tess_id, provenance):
         try:
+            ebs = EB.objects.filter(tic__tess_id=tess_id)
+            if ebs.withheld_from(request.user).exists() and not ebs.visible_to(request.user).exists():
+                raise FileNotFoundError
             spd = backend.load_data(tess_id, datatype='spd', provenance=provenance)[provenance]
         except (FileNotFoundError, KeyError, ValueError):
             return JsonResponse({'error': f'TIC {tess_id} has no stored {provenance} periodogram'}, status=404)

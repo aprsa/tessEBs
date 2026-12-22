@@ -51,6 +51,7 @@ class EBAdmin(admin.ModelAdmin):
     exclude = ('history',)  # would otherwise list every history entry in the database; shown by HistoryInline
     inlines = [HistoryInline]
     search_fields = ('tic__tess_id',)
+    list_filter = ('in_catalog', 'staged', 'release_date')
     # list_display = ('ephemerides',)
 
     def save_model(self, request, obj, form, change):

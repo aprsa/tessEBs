@@ -20,8 +20,9 @@ from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.paginator import Paginator
+from django.db import IntegrityError, transaction
 from django.forms.models import model_to_dict
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
@@ -725,6 +726,177 @@ class SearchTests(TestCase):
         self.assertEqual(response.context['format'], 'html')
 
 
+class StagedTests(TestCase):
+    """Staged EBs are shown to users who are logged in, and to nobody else."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.source = EphemerisSource.objects.create(model='QATS', author='A. Searcher')
+        cls.user = User.objects.create_user('curator')
+        # TESS ID, and for each signal its period, whether it is in the catalog and whether it is staged:
+        for tess_id, signals in (
+            (100, [(1.111, True, False)]),
+            (101, [(2.222, False, False)]),
+            (102, [(3.333, False, True)]),                        # only a staged signal
+            (103, [(4.444, True, False), (5.555, False, True)]),  # a staged signal next to one in the catalog
+            (104, [(6.666, False, False), (7.777, False, True)]), # and next to one that is not in it
+        ):
+            tic = TIC.objects.create(tess_id=tess_id, ra=12.345678)
+            for signal_id, (period, in_catalog, staged) in enumerate(signals, start=1):
+                ephemeris = Ephemeris.objects.create(tic=tic, source=cls.source, bjd0=1000.0, period=period)
+                EB.objects.create(tic=tic, signal_id=signal_id, in_catalog=in_catalog, staged=staged, ephemeris=ephemeris)
+        cls.public = [(100, 1), (101, 1), (103, 1), (104, 1)]
+        cls.all = [(100, 1), (101, 1), (102, 1), (103, 1), (103, 2), (104, 1), (104, 2)]
+
+    def search(self, **params):
+        response = self.client.get(reverse('search_results'), params)
+        self.assertEqual(response.status_code, 200)
+        return response, [(eb.tic.tess_id, eb.signal_id) for eb in response.context['page_of_EBs']]
+
+    def page(self, address):
+        response = self.client.get(f'/{address}')
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def assert_only_staged_message(self, response, date=None):
+        message = 'This system is currently staged for inclusion in the TESS EB catalog.'
+        text = ' '.join(re.sub(r'<[^>]*>', ' ', response.content.decode()).split())
+        self.assertIn(f'{message} The tentative release date is {date}.' if date else message, text)
+        self.assertEqual('tentative release date' in text, date is not None)
+        for leak in ('12.3456', '3.333', '5.555', '7.777', 'lc_figs', 'spd_figs', 'lc_data'):
+            self.assertNotIn(leak, response.content.decode())
+
+    def test_search_leaves_staged_ebs_out(self):
+        response, found = self.search()
+        self.assertEqual(found, self.public)
+        self.assertContains(response, '4 objects satisfy')
+        for params in ({'ephemeris__period_min': '3', 'ephemeris__period_max': '4'}, {'signal_id_min': '2'}, {'staged_only': 'on'}):
+            with self.subTest(params=params):
+                self.assertEqual(self.search(**params)[1], [])
+
+    def test_search_when_logged_in(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.search()[1], self.all)
+        self.assertEqual(self.search(incat_only='on')[1], [(100, 1), (103, 1)])
+        # the other box is ticked by default, so it must not turn this into an empty list:
+        self.assertEqual(self.search(staged_only='on', incat_only='on')[1], [(102, 1), (103, 2), (104, 2)])
+
+    def test_csv(self):
+        columns = {'display_format': 'csv', 'c': ['tic__tess_id', 'period', 'flags']}
+        self.assertNotContains(self.search(**columns)[0], '3.3330000')
+        self.client.force_login(self.user)
+        self.assertRegex(self.search(**columns)[0].content.decode(), r'0000000102,\s*3\.3330000,\s*S,')
+
+    def test_quick_search(self):
+        self.assertEqual(self.search(tic='10')[1], self.public)
+        self.assertEqual(self.search(tic='102')[1], [])
+        self.client.force_login(self.user)
+        response, found = self.search(tic='102')
+        self.assertEqual(found, [(102, 1)])
+        self.assertContains(response, 'Staged: not public yet')
+
+    def test_the_search_form_offers_staged_ebs_when_logged_in(self):
+        self.assertNotContains(self.client.get(reverse('search')), 'staged')
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(reverse('search')), 'name="staged_only"')
+
+    def test_catalog_and_mast_export_have_no_staged_ebs(self):
+        self.client.force_login(self.user)
+        self.assertEqual([eb.tic.tess_id for eb in self.page('').context['page_of_EBs']], [100, 103])
+        self.assertNotIn('5.555', self.client.get(reverse('mast_export')).content.decode())
+
+    def test_page_of_a_staged_eb(self):
+        for address in ('0000000102', '0000000102.01', '0000000102.QLP', '0000000102.QLP.01', '0000000102?signals=all'):
+            with self.subTest(address=address):
+                self.assert_only_staged_message(self.page(address))
+        self.assertContains(self.page('0000000999'), 'This TESS ID is not in the catalog.')
+
+    def test_tentative_release_date(self):
+        today = timezone.localdate()
+        ebs = EB.objects.filter(tic__tess_id=102)
+        for days in (0, 20):
+            with self.subTest(days=days):
+                date = today + timedelta(days=days)
+                ebs.update(release_date=date)
+                self.assert_only_staged_message(self.page('0000000102'), date=f'{date:%b} {date.day}, {date.year}')
+        ebs.update(release_date=today - timedelta(days=1))  # no longer tentative, nor true
+        self.assert_only_staged_message(self.page('0000000102'))
+
+    def test_a_staged_signal_next_to_a_public_one(self):
+        for tess_id, period in ((103, '4.444'), (104, '6.666')):
+            with self.subTest(tess_id=tess_id):
+                for address in (f'{tess_id}', f'{tess_id}?signals=all', f'{tess_id}.01'):
+                    response = self.page(address)
+                    self.assertContains(response, period)
+                    self.assertNotContains(response, 'other signal')
+                    for leak in ('5.555', '7.777', 'taged', f'{tess_id:010d}.02'):
+                        self.assertNotContains(response, leak)
+                for address in (f'{tess_id}.02', f'{tess_id}.QLP.02'):
+                    self.assert_only_staged_message(self.page(address))
+
+    def test_page_when_logged_in(self):
+        self.client.force_login(self.user)
+        EB.objects.filter(tic__tess_id=102).update(release_date=date(2027, 1, 10))
+        response = self.page('0000000102')
+        self.assertContains(response, '3.333')
+        self.assertContains(response, 'Staged (Jan 10, 2027)')
+        self.assertNotContains(response, 'currently staged')
+        self.assertContains(self.page('0000000103'), '1 other signal of this TIC is not in the catalog')
+        self.assertContains(self.page('0000000103.02'), '5.555')
+
+    def test_history_of_a_staged_eb(self):
+        EB.objects.get(tic__tess_id=104, signal_id=2).add_history('period: 7 -> 8')
+        self.assertNotContains(self.page('0000000104'), 'period: 7')
+        self.client.force_login(self.user)
+        self.assertContains(self.page('0000000104'), 'period: 7')
+
+    def test_periodogram(self):
+        spd = {'QLP': {'periods': np.array([1.0]), 'powers': np.array([2.0])}}
+        with mock.patch.object(backend, 'load_data', return_value=spd):
+            def status(tess_id):
+                return self.client.get(reverse('periodogram', kwargs={'tess_id': tess_id, 'provenance': 'QLP'})).status_code
+            self.assertEqual([status(tess_id) for tess_id in (101, 102, 103)], [200, 404, 200])
+            self.client.force_login(self.user)
+            self.assertEqual(status(102), 200)
+
+    def test_an_eb_in_the_catalog_cannot_be_staged(self):
+        eb = EB.objects.get(tic__tess_id=100)
+        eb.staged = True
+        with self.assertRaisesMessage(ValidationError, 'cannot be staged and in the catalog'):
+            eb.full_clean()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            eb.save()
+
+    def triage(self, tess_id, **data):
+        eb = EB.objects.filter(tic__tess_id=tess_id).last()
+        response = self.client.post(reverse('triage', kwargs={'tess_id': tess_id}), {'update_staged': '', 'eb': eb.pk, **data})
+        eb.refresh_from_db()
+        return response.status_code, eb.staged, eb.release_date
+
+    def test_triage(self):
+        self.assertEqual(self.triage(102), (302, True, None))  # not logged in: nothing changes
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(reverse('triage', kwargs={'tess_id': 102})), 'name="staged" checked')
+        self.assertContains(self.client.get(reverse('triage', kwargs={'tess_id': 100})), 'cannot be staged')
+        self.assertEqual(self.triage(101, staged='on', release_date='2027-01-10'), (302, True, date(2027, 1, 10)))
+        self.assertEqual(self.triage(101, staged='on', release_date='2027-01-10'), (302, True, date(2027, 1, 10)))
+        self.assertEqual(self.triage(101), (302, False, None))
+        history = EB.objects.get(tic__tess_id=101).history.order_by('pk')
+        self.assertEqual([(entry.username, entry.description) for entry in history], [
+            ('curator', 'changed in triage: staged: False -> True; release_date: None -> 2027-01-10'),
+            ('curator', 'changed in triage: staged: True -> False; release_date: 2027-01-10 -> None'),
+        ])
+
+    def test_triage_refuses(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.triage(100, staged='on'), (400, False, None))  # it is in the catalog
+        for value in ('soon', '2027-02-30'):
+            with self.subTest(value=value):
+                self.assertEqual(self.triage(101, staged='on', release_date=value), (400, False, None))
+        other = EB.objects.get(tic__tess_id=102)
+        self.assertEqual(self.triage(101, eb=other.pk)[0], 404)  # of another TIC
+
+
 class ProvenanceFilesTests(SimpleTestCase):
     """Finding a TIC's downloaded light curves, laid out as MAST downloads them."""
 
@@ -951,11 +1123,17 @@ class LightCurvePagesTests(TestCase):
         self.fits_file = os.path.join(self.data_dir, 'tic0123456789.fits')
         load_data = backend.load_data
         self.enterContext(mock.patch.object(backend, 'load_data', lambda *args, **kwargs: load_data(*args, data_dir=self.data_dir, **kwargs)))
+        self.client.force_login(self.user)  # the ephemerides page is for curators
 
     def ephem_page(self):
         response = self.client.get(reverse('ephemeris_inspector', kwargs={'tess_id': self.tic.tess_id}))
         self.assertEqual(response.status_code, 200)
         return response
+
+    def test_ephem_page_asks_to_log_in(self):
+        self.client.logout()
+        url = reverse('ephemeris_inspector', kwargs={'tess_id': self.tic.tess_id})
+        self.assertRedirects(self.client.get(url), f'{reverse("login")}?next={url}')
 
     def test_unknown_tic_is_not_found(self):
         self.assertEqual(self.client.get(reverse('ephemeris_inspector', kwargs={'tess_id': 5})).status_code, 404)
