@@ -44,6 +44,9 @@ Use the form below to narrow your TESS EB catalog search results.<br><br>
         <option value="tic__Tmag">TIC magnitude</option>
     </select> 
     <input type="checkbox" id="incat_only" name="incat_only" checked="1"> Query confirmed EBs only
+    {% if user.is_authenticated %}
+        <input type="checkbox" id="staged_only" name="staged_only"> Query staged EBs only
+    {% endif %}
     <!-- <input type="checkbox" id="ambiguous" name="ambiguous" checked="1"> Include ambiguous
     <input type="checkbox" id="single" name="single" checked="1"> Include single events
     <input type="checkbox" id="pulsating" name="pulsating" checked="1"> Include pulsating components

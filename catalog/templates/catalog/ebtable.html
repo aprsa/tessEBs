@@ -75,6 +75,7 @@
                 {% if 'source' in fields %}           <td> {{ eb.source }} </td> {% endif %}
                 {% if 'flags' in fields %}
                 <td>
+                    {% if eb.staged %}       <div class="tooltip">S<span class="tooltiptext">Staged: not public yet</span></div> {% endif %}
                     {% if eb.ambiguous %}    <div class="tooltip">A<span class="tooltiptext">Ambiguous</span></div> {% endif %}
                     {% if eb.insufficient %} <div class="tooltip">I<span class="tooltiptext">Insufficient temporal coverage</span></div> {% endif %}
                     {% if eb.pulscomp %}     <div class="tooltip">P<span class="tooltiptext">Pulsating component</span></div> {% endif %}

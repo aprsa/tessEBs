@@ -10,6 +10,21 @@
 
     <h1> TIC {{ tic.tess_id }} </h1>
 
+    {% for eb in list_of_ebs %}
+        <form method="post" action="">
+            {% csrf_token %}
+            <input type="hidden" name="eb" value="{{ eb.pk }}">
+            Signal {{ eb.signal_id }}:
+            {% if eb.in_catalog %}
+                in the catalog, so it cannot be staged.
+            {% else %}
+                <label class="checkbox-label"><input type="checkbox" name="staged" {% if eb.staged %}checked{% endif %}>Staged (only visible when logged in)</label>
+                <label>Tentative release date: <input type="date" name="release_date" value="{{ eb.release_date|date:'Y-m-d' }}"></label>
+                <button type="submit" name="update_staged">Apply</button>
+            {% endif %}
+        </form>
+    {% endfor %}
+
     <form method="post" action="">
         {% csrf_token %}
         <label for="provenance">Provenance:</label>

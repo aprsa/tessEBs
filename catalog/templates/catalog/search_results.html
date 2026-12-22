@@ -31,7 +31,7 @@
         {% if 'tic__abun' in fields %}        {{ eb.tic.abun|stringformat:"2.2f" }},    {% endif %}
         {% if 'source' in fields %}           {{ eb.source }},                          {% endif %}
         {% if 'flags' in fields %}
-            {% if eb.ambiguous %}A{% endif %}{% if eb.insufficient %}I{% endif %}{% if eb.pulscomp %}P{% endif %}{% if eb.heartbeat %}H{% endif %}{% if eb.multi %}M{% endif %},
+            {% if eb.staged %}S{% endif %}{% if eb.ambiguous %}A{% endif %}{% if eb.insufficient %}I{% endif %}{% if eb.pulscomp %}P{% endif %}{% if eb.heartbeat %}H{% endif %}{% if eb.multi %}M{% endif %},
         {% endif %}
         <br>
     {% endfor %}
