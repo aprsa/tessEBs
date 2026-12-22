@@ -626,3 +626,12 @@ def get_provenance(name):
         if provenance.name == name:
             return provenance()
     raise ValueError(f'Provenance subclass for {name} not found.')
+
+
+# the provenances that the pages of a TIC open with, if it has them; otherwise it is the first one it has:
+PREFERRED = ('TESS-SPOC', 'VU_FFIEB')
+
+
+def by_preference(names):
+    """The provenance `names` as a list, with those in PREFERRED first and the others in the order they were in."""
+    return sorted(names, key=lambda name: PREFERRED.index(name) if name in PREFERRED else len(PREFERRED))
