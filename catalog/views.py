@@ -36,6 +36,7 @@ from . import jobs
 from . import pipeline as pl
 from .ephemeris_ui import NoLightCurveData, create_ephemeris_ui
 from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Sector
+from .provenances import by_preference
 
 
 class MainView(ListView):
@@ -56,6 +57,19 @@ class MainView(ListView):
 
     def get_queryset(self):
         self.page_num = self.request.GET.get('page', 1)
+
+
+def plotted_provenances(tic):
+    """
+    The names of the TIC's provenances that its pages show: those with plots, which
+    are made when the light curves are syndicated. The metadata lists every provenance
+    that MAST has for the TIC, syndicated or not. The pages open with the first one.
+    """
+    figs = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs')
+    return by_preference(
+        name for name in tic.provenances.values_list('name', flat=True)
+        if os.path.exists(os.path.join(figs, f'tic{tic.tess_id:010d}.{name}.lc.png'))
+    )
 
 
 class DetailsView(TemplateView):
@@ -118,9 +132,12 @@ class DetailsView(TemplateView):
         else:
             context['data_exist'] = False
 
+        # the plots are of the provenance that the address names, or else of the first one that has any:
+        context['provenances'] = plotted_provenances(tic) if tic is not None else []
+        provenance_name = context.setdefault('provenance_name', context['provenances'][0] if context['provenances'] else None)
+
         # the phase plot needs to be redrawn when the ephemeris in the catalog
         # changes; the timestamp below allows us to bypass the browser cache.
-        provenance_name = context.get('provenance_name', 'TESS-SPOC')
         ph_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{signal_id:02d}.{provenance_name}.ph.png')
         context['ph_version'] = int(os.path.getmtime(ph_file)) if os.path.exists(ph_file) else 0
 
@@ -390,18 +407,19 @@ class TriageView(TemplateView):
         context['data_exist'] = os.path.exists(fits_file)
 
         # check if static plots exist:
+        context['provenances'] = plotted_provenances(tic)
         context['plots'] = {}
-        for provenance in tic.provenances.all():
-            context['plots'][provenance.name] = {}
-            lc_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance.name}.lc.png')
-            zlc_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance.name}.zlc.png')
-            spd_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'spd_figs', f'tic{tess_id:010d}.{provenance.name}.spd.png')
-            ph_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance.name}.ph.png')
+        for provenance in context['provenances']:
+            context['plots'][provenance] = {}
+            lc_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance}.lc.png')
+            zlc_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance}.zlc.png')
+            spd_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'spd_figs', f'tic{tess_id:010d}.{provenance}.spd.png')
+            ph_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance}.ph.png')
 
-            context['plots'][provenance.name]['lc'] = f'catalog/lc_figs/{os.path.basename(lc_file)}' if os.path.exists(lc_file) else None
-            context['plots'][provenance.name]['zlc'] = f'catalog/lc_figs/{os.path.basename(zlc_file)}' if os.path.exists(zlc_file) else None
-            context['plots'][provenance.name]['spd'] = f'catalog/spd_figs/{os.path.basename(spd_file)}' if os.path.exists(spd_file) else None
-            context['plots'][provenance.name]['ph'] = f'catalog/lc_figs/{os.path.basename(ph_file)}' if os.path.exists(ph_file) else None
+            context['plots'][provenance]['lc'] = f'catalog/lc_figs/{os.path.basename(lc_file)}' if os.path.exists(lc_file) else None
+            context['plots'][provenance]['zlc'] = f'catalog/lc_figs/{os.path.basename(zlc_file)}' if os.path.exists(zlc_file) else None
+            context['plots'][provenance]['spd'] = f'catalog/spd_figs/{os.path.basename(spd_file)}' if os.path.exists(spd_file) else None
+            context['plots'][provenance]['ph'] = f'catalog/lc_figs/{os.path.basename(ph_file)}' if os.path.exists(ph_file) else None
 
         context['ephem_ids_of_ebs'] = set(context['list_of_ebs'].values_list('ephemeris_id', flat=True))
         context['ephem_ids_in_catalog'] = set(context['list_of_ebs'].filter(in_catalog=True).values_list('ephemeris_id', flat=True))
