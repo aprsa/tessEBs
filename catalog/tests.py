@@ -834,42 +834,58 @@ class ProvenanceFilesTests(SimpleTestCase):
 
 
 class PeriodogramTests(SimpleTestCase):
-    """run_lombscargle() works through the frequencies a block at a time, to bound its memory."""
+    """run_lombscargle() gives the same periodogram as scipy's lombscargle(), which is much slower."""
 
-    def test_blocks_give_the_periodogram_of_all_frequencies_at_once(self):
+    def light_curve(self, times):
         rng = np.random.default_rng(1)
-        times = np.sort(rng.uniform(0.0, 27.0, 500))
-        fluxes = 1.0 + 0.1*np.sin(2*np.pi*times/1.7) + 0.01*rng.standard_normal(500)
+        return {'times': times, 'fluxes': 1.0 + 0.1*np.sin(2*np.pi*times/1.7) + 0.01*rng.standard_normal(len(times))}
 
-        blocks = []
-        def counting_lombscargle(time, flux, freqs, **kwargs):
-            blocks.append(len(freqs))
-            return lombscargle(time, flux, freqs, **kwargs)
-
-        # room for 1,000 of the default grid's 14,900 frequencies at a time:
-        with mock.patch.object(pipeline, 'LS_BLOCK_BYTES', 8 * 500 * 1000), mock.patch.object(pipeline, 'LS', counting_lombscargle):
-            spd = pipeline.run_lombscargle({'times': times, 'fluxes': fluxes})
-
-        self.assertEqual(sum(blocks), len(spd['freqs']))
-        self.assertEqual(max(blocks), 1000)
-        flux = (fluxes - np.mean(fluxes))/np.std(fluxes)
-        np.testing.assert_allclose(spd['powers'], lombscargle(times, flux, spd['freqs'], normalize=False), rtol=1e-10)
-        self.assertAlmostEqual(spd['periods'][np.argmax(spd['powers'])], 1.7, delta=0.01)
-
-    def test_a_last_block_of_one_frequency(self):
-        # blocks of 47 leave one of the default grid's 14,900 frequencies for the last block,
-        # as they do for light curves of 174,763 to 178,481 points:
-        rng = np.random.default_rng(2)
-        times = np.sort(rng.uniform(0.0, 27.0, 100))
-        fluxes = 1.0 + 0.1*np.sin(2*np.pi*times/1.7) + 0.01*rng.standard_normal(100)
-
-        with mock.patch.object(pipeline, 'LS_BLOCK_BYTES', 8 * 100 * 47):
-            spd = pipeline.run_lombscargle({'times': times, 'fluxes': fluxes})
-
-        self.assertEqual(len(spd['freqs']) % 47, 1)
+    def assert_same_as_scipy(self, data, **grid):
+        spd = pipeline.run_lombscargle(data, **grid)
+        flux = (data['fluxes'] - np.mean(data['fluxes']))/np.std(data['fluxes'])
+        expected = lombscargle(np.array(data['times'], dtype=float), flux, spd['freqs'], normalize=False)
         self.assertEqual(spd['powers'].shape, spd['freqs'].shape)
-        flux = (fluxes - np.mean(fluxes))/np.std(fluxes)
-        np.testing.assert_allclose(spd['powers'], lombscargle(times, flux, spd['freqs'], normalize=False), rtol=1e-10)
+        np.testing.assert_allclose(spd['powers'], expected, rtol=1e-8, atol=1e-9*np.max(expected))
+        return spd
+
+    def test_the_default_grid(self):
+        # sectors that are years apart, at the times of the syndicated files (BJD - 2457000):
+        rng = np.random.default_rng(2)
+        times = np.sort(np.concatenate([rng.uniform(start, start + 27, 150) for start in (1325, 2036, 4300)]))
+        self.assert_same_as_scipy(self.light_curve(times))
+
+    def test_a_light_curve_longer_than_a_chunk(self):
+        times = np.sort(np.random.default_rng(3).uniform(0, 27, 500))
+        # 500 points: three chunks and a part of one
+        spd = self.assert_same_as_scipy(self.light_curve(times), pstep=0.01, LS_CHUNK=150)
+        self.assertAlmostEqual(spd['periods'][np.argmax(spd['powers'])], 1.7, delta=0.02)
+
+    def test_other_grids(self):
+        # the ephemeris page asks for its own periods; these are 1, 2, 745 (not a square) and 1,600 (a square) frequencies:
+        data = self.light_curve(np.sort(np.random.default_rng(4).uniform(0, 27, 200)))
+        for grid, size in (({'pmin': 5, 'pmax': 15, 'pstep': 15}, 1), ({'pmin': 5, 'pmax': 15, 'pstep': 6}, 2),
+                           ({'pstep': 0.02}, 745), ({'pmin': 0.2, 'pmax': 5, 'pstep': 0.003}, 1600)):
+            with self.subTest(grid=grid):
+                self.assertEqual(len(self.assert_same_as_scipy(data, **grid)['freqs']), size)
+
+    def test_even_sampling(self):
+        # at a period of twice the cadence, every sine is 0:
+        times = 0.05 * np.arange(200)
+        power = pipeline.lombscargle(times, self.light_curve(times)['fluxes'] - 1.0, np.array([2*np.pi/0.2, 2*np.pi/0.1]))
+        self.assertTrue(np.all(np.isfinite(power)))
+        self.assertLess(power[1], 1.0)
+
+    def test_a_syndicated_table(self):
+        # columns read from a FITS file are big-endian:
+        times = np.sort(np.random.default_rng(5).uniform(0, 27, 100))
+        data = fits.table_to_hdu(Table(self.light_curve(times))).data
+        self.assert_same_as_scipy(data, pstep=0.02)
+
+    def test_a_constant_light_curve_has_no_power(self):
+        # its plot is left out (TIC.create_static_files) when all the powers are NaN
+        with np.errstate(invalid='ignore'):
+            spd = pipeline.run_lombscargle({'times': np.arange(50.0), 'fluxes': np.ones(50)}, pstep=0.02)
+        self.assertTrue(np.all(np.isnan(spd['powers'])))
 
 
 class ToolbarStyleTests(SimpleTestCase):
