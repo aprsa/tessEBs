@@ -19,6 +19,13 @@
         </form>
     {% endif %}
 
+{% elif staged %}
+
+    <p class="message message-info">
+        This system is currently staged for inclusion in the TESS EB catalog.
+        {% if release_date %}The tentative release date is {{ release_date|date:"M j, Y" }}.{% endif %}
+    </p>
+
 {% else %}
 
 {% load static %}
@@ -134,7 +141,7 @@
         {% for eb in list_of_ebs %}
             <tr>
                 <td> <a href="{{tess_id|stringformat:'010d'}}.{{eb.signal_id|stringformat:'02d'}}">{{ eb.signal_id }}</a> </td>
-                <td> {{ eb.in_catalog }} </td>
+                <td> {% if eb.staged %}Staged{% if eb.release_date %} ({{ eb.release_date|date:"M j, Y" }}){% endif %}{% else %}{{ eb.in_catalog }}{% endif %} </td>
                 <td> {{ eb.ephemeris.bjd0 }} </td>
                 <td> {{ eb.ephemeris.bjd0_uncert }} </td>
                 <td> {{ eb.ephemeris.period }} </td>
