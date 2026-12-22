@@ -563,6 +563,58 @@ class TESSYSOProvenance(Provenance):
     }
 
 
+class VUFFIEBProvenance(Provenance):
+    """
+    The full-frame-image light curves of the FFI EBs (Pawar et al.), made at Villanova
+    University (VU), which their ephemerides were measured on. MAST does not have them yet:
+    they are a local data set in settings.VU_FFIEB_DATA, with a file for each TIC and sector
+    in subdirectories named by the last three digits of the TIC.
+
+    All of them are normalized to a median of 1 and hold good cadences only.
+    """
+    name = 'VU_FFIEB'
+    filename = 'hlsp_vu-ffieb_tess_ffi_s????-{id:016d}_tess_v*_lc.fits'
+    fits_extension = 1
+
+    cols = {
+        'time': 'TIME',
+        'flux': 'FLUX',
+        'ferr': 'FLUX_ERR',
+        'flag': None,
+    }
+
+    def download(self, tess_id, download_dir=None, progress=None):
+        """
+        There is nothing to download: finds the TIC's light curve files.
+
+        Returns
+        -------
+        list of str
+            Paths of the files, in the order of their sectors; empty if the data set does not have the TIC.
+
+        Raises
+        ------
+        ValueError
+            If this installation does not have the data set.
+        """
+        progress = progress or Progress()
+        progress.step(f'Looking up the {self.name} light curves')
+
+        data_dir = settings.VU_FFIEB_DATA
+        # an empty directory is a network drive that is not mounted, not a data set without the TIC:
+        if not data_dir or not os.path.isdir(data_dir) or not os.listdir(data_dir):
+            raise ValueError(f'the {self.name} light curves are not available here (see VU_FFIEB_DATA in .env.example)')
+
+        return sorted(glob.glob(os.path.join(glob.escape(data_dir), f'{tess_id % 1000:03d}', self.filename.format(id=tess_id))))
+
+    def files(self, tic, data_dir=None):
+        return self.download(tic.tess_id)
+
+    def lc(self, tic, data_dir=None, files=None, **kwargs):
+        # they are normalized already, to the median; the mean depends on how much of a sector is in eclipse:
+        return super().lc(tic, files=self.files(tic) if files is None else files, **{**kwargs, 'normalize': False})
+
+
 def supported_provenances():
     """The names of the provenances the site can read."""
     return {provenance.name for provenance in Provenance.__subclasses__()}

@@ -1321,6 +1321,60 @@ class ProvenanceDownloadTests(SimpleTestCase):
         self.mast.download_products.assert_not_called()
 
 
+class VUFFIEBProvenanceTests(SimpleTestCase):
+    """The local light curves of the FFI EBs (provenances.VUFFIEBProvenance)."""
+
+    def setUp(self):
+        self.data_dir = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(override_settings(VU_FFIEB_DATA=self.data_dir))
+        self.provenance = provenances.get_provenance('VU_FFIEB')
+
+    def add(self, tess_id, sector, start):
+        """Adds the light curve of a TIC and sector to the data set, `start` being its first time; returns its path."""
+        path = os.path.join(self.data_dir, f'{tess_id % 1000:03d}', f'hlsp_vu-ffieb_tess_ffi_s{sector:04d}-{tess_id:016d}_tess_v0.1_lc.fits')
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        fits.BinTableHDU.from_columns([
+            fits.Column('TIME', 'D', array=start + np.arange(5.0)),
+            fits.Column('FLUX', 'E', array=np.full(5, 1 + start / 1000)),
+            fits.Column('FLUX_ERR', 'E', array=np.full(5, 0.01)),
+        ]).writeto(path)
+        return path
+
+    def read(self, tess_id):
+        return self.provenance.lc(tic=SimpleNamespace(tess_id=tess_id), files=self.provenance.download(tess_id=tess_id))
+
+    def test_only_the_files_of_the_tic_are_found(self):
+        paths = [self.add(1001, sector=60, start=300), self.add(1001, sector=4, start=200)]
+        self.add(2001, sector=4, start=200)  # in the same subdirectory
+        self.add(11001, sector=4, start=200)
+        self.assertEqual(self.provenance.download(tess_id=1001), paths[::-1])
+        self.assertEqual(self.provenance.files(SimpleNamespace(tess_id=1001)), paths[::-1])
+
+    def test_all_sectors_are_read_in_time_order(self):
+        for sector, start in ((4, 200), (1, 100), (60, 300)):
+            self.add(1, sector=sector, start=start)
+        times, fluxes, ferrs = self.read(1)
+        np.testing.assert_array_equal(times, [*range(100, 105), *range(200, 205), *range(300, 305)])
+        np.testing.assert_allclose(fluxes, np.repeat([1.1, 1.2, 1.3], 5), rtol=1e-6)  # as given, not normalized again
+        np.testing.assert_allclose(ferrs, 0.01, rtol=1e-6)
+
+    def test_a_tic_that_the_data_set_does_not_have(self):
+        self.add(1, sector=4, start=200)
+        self.assertEqual(self.provenance.download(tess_id=2), [])
+        self.assertEqual([len(column) for column in self.read(2)], [0, 0, 0])
+
+    def test_an_installation_without_the_data_set(self):
+        # not in .env, a directory that is not there, and one that is empty (a drive that is not mounted):
+        for data_dir in ('', os.path.join(self.data_dir, 'none'), self.data_dir):
+            with self.subTest(data_dir=data_dir), override_settings(VU_FFIEB_DATA=data_dir):
+                with self.assertRaisesMessage(ValueError, 'the VU_FFIEB light curves are not available here'):
+                    self.provenance.download(tess_id=1)
+
+    def test_a_metadata_refresh_keeps_the_provenance(self):
+        # MAST never lists it, and update_meta() removes those that the site cannot read
+        self.assertIn('VU_FFIEB', provenances.supported_provenances())
+
+
 class SettingsTests(SimpleTestCase):
     """Settings read from the environment (tessEBs/settings.py)."""
 
