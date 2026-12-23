@@ -16,7 +16,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Exists, Max, Min, OuterRef, Prefetch
+from django.db.models import Count, Exists, Max, Min, OuterRef
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.urls import reverse, reverse_lazy
@@ -35,7 +35,7 @@ from . import backend
 from . import jobs
 from . import pipeline as pl
 from .ephemeris_ui import NoLightCurveData, create_ephemeris_ui
-from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Sector
+from .models import EB, TIC, Ephemeris, EphemerisSource, Job, News, Sector
 from .provenances import by_preference
 
 
@@ -109,16 +109,12 @@ class DetailsView(TemplateView):
         hidden = ebs.exclude(pk__in=shown.values_list('pk', flat=True).order_by())
         if self.request.GET.get('signals') == 'all' or hidden.filter(signal_id=context.get('signal_id')).exists():
             shown, hidden = ebs, ebs.none()
+        shown = shown.prefetch_related('history')  # each signal's row opens its history
         context['list_of_ebs'] = shown
         context['hidden_ebs'] = hidden
 
         # the plots are of the first signal shown, unless the address names one:
         signal_id = context.setdefault('signal_id', shown[0].signal_id if shown else 1)
-
-        # history entries can be shared between EBs, so each is listed once with the signals shown that it applies to:
-        context['history'] = HistoryEntry.objects.filter(eb_history__in=shown.order_by()).distinct().prefetch_related(
-            Prefetch('eb_history', queryset=shown, to_attr='signals')
-        )
 
         # jobs still running for this TIC, for the page to show their progress (see jobs.js):
         context['running_jobs'] = [
