@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import models, transaction
 from django.utils import timezone
 from . import backend
+from .geometry import ECLIPSE_KEYS
 from .pipeline import run_lombscargle
 from .progress import Progress
 from .provenances import supported_provenances
@@ -41,6 +42,35 @@ class Sector(models.Model):
     camera4_ra = models.FloatField('camera 4 R.A.')
     camera4_dec = models.FloatField('camera 4 dec')
     camera4_roll = models.FloatField('camera 4 roll')
+
+    @classmethod
+    def time_ranges(cls, sector_ids):
+        """
+        The times that sectors start and end, as a list of (start, end) in
+        BJD-2457000. They are midnights, as the table only has the dates.
+        Raises a ValueError if a sector is not in the table.
+        """
+        def midnight(date):
+            return date.toordinal() + 1721424.5 - 2457000
+
+        sector_ids = set(sector_ids)
+        dates = {s.sector_id: (midnight(s.date_start), midnight(s.date_end) + 1) for s in cls.objects.filter(sector_id__in=sector_ids)}
+        missing = sector_ids - set(dates)
+        if missing or not sector_ids:
+            raise ValueError(f'{cls.describe(missing)} not in the sector table.' if missing else 'no sectors given.')
+        return [dates[sector_id] for sector_id in sorted(sector_ids)]
+
+    @staticmethod
+    def describe(sector_ids):
+        """Sectors in words, such as 'sectors 1-26, 40'."""
+        runs = []
+        for sector_id in sorted(set(sector_ids)):
+            if runs and sector_id == runs[-1][1] + 1:
+                runs[-1][1] = sector_id
+            else:
+                runs.append([sector_id, sector_id])
+        names = ', '.join(str(first) if first == last else f'{first}-{last}' for first, last in runs)
+        return ('sector ' if len(set(sector_ids)) == 1 else 'sectors ') + names
 
     def __str__(self):
         return '%d' % self.sector_id
@@ -891,6 +921,70 @@ class EB(models.Model):
             The new history entry.
         """
         return HistoryEntry.bulk_add(description, [self], username=username)
+
+    def fit_geometry(self, provenance=None, sectors=None, force_overwrite=False, username=None):
+        """
+        Fit the polyfit and two-Gaussian models to the syndicated light curve,
+        and save the widths, depths and phases of the eclipses.
+
+        Parameters
+        ----------
+        provenance : str, optional
+            The provenance of the light curve; by default the one that the
+            pages of the TIC open with, or the next one if that has no data
+            from the `sectors`.
+        sectors : iterable of int, optional
+            The sectors to use, for example range(1, 27) if the period is not
+            precise enough to line up the eclipses of later ones; by default
+            all of them. They are told apart by their dates, so up to a day of
+            an adjacent sector can be included.
+        force_overwrite : bool, optional
+            If True, the values of both models are replaced; by default, a
+            model that the EB already has values of is left as it is.
+        username : str, optional
+            Who asked for it, for the history; leave as None for a script.
+
+        Returns
+        -------
+        list of str
+            The models that were fitted, 'polyfit' and 'two-Gaussian'.
+
+        Raises
+        ------
+        FileNotFoundError, ValueError
+            If there is no light curve or ephemeris to do it with (see
+            backend.fit_geometry()), or if a sector is not in the sector table.
+        """
+
+        GEOMETRY_MODELS = {
+            'polyfit': tuple(f'{key}_pf' for key in ECLIPSE_KEYS),
+            'two-Gaussian': tuple(f'{key}_2g' for key in ECLIPSE_KEYS),
+        }
+
+
+        def filled(model):
+            return any(getattr(self, field) is not None for field in self.GEOMETRY_MODELS[model])
+
+        models = [model for model in self.GEOMETRY_MODELS if force_overwrite or not filled(model)]
+        if not models:
+            return []
+
+        sectors = None if sectors is None else list(sectors)
+        time_ranges = None if sectors is None else Sector.time_ranges(sectors)
+        values, provenance = backend.fit_geometry(self.tic.tess_id, self.ephemeris, provenance=provenance, time_ranges=time_ranges)
+        fields = [field for model in models for field in self.GEOMETRY_MODELS[model]]
+        description = f'geometric parameters ({", ".join(models)}) fitted to the {provenance} light curve'
+        if sectors is not None:
+            description += f' from {Sector.describe(sectors)}'
+        replaced = [f'{field}={getattr(self, field):.6g}' for field in fields if getattr(self, field) is not None]
+        if replaced:
+            description += f'; they were {", ".join(replaced)}'
+        for field in fields:
+            setattr(self, field, values[field])
+        with transaction.atomic():
+            self.save(update_fields=[*fields, 'date_modified'])
+            self.add_history(description, username=username)
+        return models
 
     def create_static_files(self, static_dir='static/catalog', provenance=None, plot_ph=True, force_overwrite=False):
         provenances = [provenance] if provenance is not None else [p.name for p in self.tic.provenances.all()]

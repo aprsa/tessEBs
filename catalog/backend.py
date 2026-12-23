@@ -16,6 +16,7 @@ from astropy.table import Table
 from django.conf import settings
 from django.utils.text import get_text_list
 
+from . import geometry
 from . import provenances
 from .progress import Progress
 from .remote import SERVICE_ERRORS, with_timeout as _with_timeout
@@ -481,6 +482,54 @@ def load_data(tess_id, datatype='lc', provenance=None, data_dir='static/catalog/
                     result[prov] = hdul[extname].data
 
         return result
+
+
+def fit_geometry(tess_id, ephemeris, provenance=None, time_ranges=None, data_dir='static/catalog/lc_data'):
+    """
+    Fits the geometric models (see geometry.py) to a syndicated light curve.
+
+    Parameters
+    ----------
+    tess_id : int
+        TESS ID of the target.
+    ephemeris : Ephemeris
+        The ephemeris to fold the light curve with.
+    provenance : str, optional
+        The provenance of the light curve; by default the one that the pages of the TIC open with, or
+        the next one if that has no data in the `time_ranges`.
+    time_ranges : list of tuple of float, optional
+        The (start, end) of the times to use, in the units of the light curve (BJD-2457000), without
+        the end itself; by default all of them.
+    data_dir : str
+        Directory where the FITS file is located.
+
+    Returns
+    -------
+    values : dict
+        The geometric parameters by the names that they have in the EB model, None for those not found.
+    provenance : str
+        The provenance of the light curve.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the FITS file does not exist.
+    ValueError
+        If the ephemeris is not complete, the file does not have the provenance, or it has too few points.
+    """
+    if ephemeris is None or not ephemeris.period or ephemeris.bjd0 is None:
+        raise ValueError(f'TIC {tess_id:010d} has no ephemeris to fold the light curve with.')
+
+    data = load_data(tess_id, provenance=provenance, data_dir=data_dir)
+    for name in provenances.by_preference(data):
+        times, fluxes, ferrs = (np.asarray(data[name][column], dtype=np.float64) for column in ('times', 'fluxes', 'ferrs'))
+        usable = np.isfinite(times) & np.isfinite(fluxes)
+        if time_ranges is not None:
+            usable &= np.any([(times >= start) & (times < end) for start, end in time_ranges], axis=0)
+        if usable.any():
+            phases = bjd2phase(times[usable], ephemeris.bjd0, ephemeris.period)
+            return geometry.fit_geometry(phases, fluxes[usable], ferrs[usable]), name
+    raise ValueError(f'TIC {tess_id:010d} has no usable {provenance or "syndicated"} light curve' + (' from these times.' if time_ranges is not None else '.'))
 
 
 def plot_plc(filename, data, bjd0, period, pshift=0.0, title=None, xlabel='Phase', ylabel='Normalized Flux'):
