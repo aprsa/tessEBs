@@ -113,6 +113,11 @@ class EBHistoryTests(TestCase):
         EB.objects.filter(pk=self.eb2.pk).update(in_catalog=True)
         self.assertEqual(self.details('/0123456789')[1:], ([2], 2))
 
+    def test_details_page_shows_sectors_as_ranges(self):
+        for first, last in ((14, 26), (40, 41), (47, 60), (73, 86), (90, 90)):
+            self.tic.sectors.add(*(make_sector(s) for s in range(first, last + 1)))
+        self.assertContains(self.client.get(f'/{self.tic.tess_id}'), '<td> 14-26, 40-41, 47-60, 73-86, 90 </td>')
+
     def test_details_page_of_a_tic_without_signals_in_the_catalog(self):
         EB.objects.filter(tic=self.tic).update(in_catalog=False)
         response, shown, plotted = self.details('/0123456789')
@@ -1369,6 +1374,7 @@ class EBGeometryTests(TestCase):
                 self.eb.fit_geometry(sectors=sectors)
         self.assertFalse(self.eb.history.exists())
         self.assertEqual(Sector.describe([5, 1, 2, 3, 9, 10]), 'sectors 1-3, 5, 9-10')
+        self.assertEqual(Sector.describe([5, 1, 2, 3, 9, 10], label=False), '1-3, 5, 9-10')
 
     def test_nothing_to_fit(self):
         with self.assertRaises(FileNotFoundError):

@@ -60,7 +60,7 @@
                 <td> {{ tic.abun }} </td>
                 <td> {{ tic.pmra }} </td>
                 <td> {{ tic.pmdec }} </td>
-                <td> {{ tic.sectors.all|join:", " }} </td>
+                <td> {{ tic.describe_sectors }} </td>
                 <td>
                     {% for provenance in provenances %}
                         <a href="{{tess_id|stringformat:'010d'}}.{{provenance}}">{{ provenance }}</a>{% if not forloop.last %}, {% endif %}
