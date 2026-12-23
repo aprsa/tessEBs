@@ -139,6 +139,7 @@
             <th><div class="tooltip">&sigma;<sub>P</sub> [days]<span class="tooltiptext">Orbital period in days</span></div></th>
             <th><div class="tooltip">Morphology<span class="tooltiptext">EB morphology coefficient</span></div></th>
             <th><div class="tooltip">Last modified<span class="tooltiptext">Last modification date</span></div></th>
+            <th><div class="tooltip">History<span class="tooltiptext">Changes made to this signal</span></div></th>
         </thead>
         {% for eb in list_of_ebs %}
             <tr>
@@ -150,9 +151,50 @@
                 <td> {{ eb.ephemeris.period_uncert }} </td>
                 <td> {{ eb.morph_coeff|floatformat:3 }} </td>
                 <td> {{ eb.date_modified }} </td>
+                <td>
+                    {% with entries=eb.history.all %}
+                        {% if entries %}
+                            <button type="button" class="link-button nowrap" aria-haspopup="dialog" onclick="document.getElementById('history-{{ eb.signal_id }}').showModal()">{{ entries|length }} entr{{ entries|pluralize:"y,ies" }}</button>
+                        {% else %}
+                            None
+                        {% endif %}
+                    {% endwith %}
+                </td>
             </tr>
         {% endfor %}
     </table>
+
+    <!-- the history of each signal, which the last column of the table above opens: -->
+    {% for eb in list_of_ebs %}
+        {% with entries=eb.history.all %}
+            {% if entries %}
+                <dialog id="history-{{ eb.signal_id }}" class="history-dialog" closedby="any" aria-labelledby="history-{{ eb.signal_id }}-title">
+                    <div id="history-{{ eb.signal_id }}-title" class="dialog-title">History of TIC {{ tess_id }}, signal {{ eb.signal_id }}</div>
+                    <div class="history-entries">
+                        <table class="details-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    {% if user.is_authenticated %}<th>User</th>{% endif %}
+                                    <th>Change</th>
+                                </tr>
+                            </thead>
+                            {% for entry in entries %}
+                                <tr>
+                                    <td class="nowrap"> {{ entry.timestamp|date:"Y-m-d H:i" }} </td>
+                                    {% if user.is_authenticated %}
+                                        <td> {{ entry.username|default:"(script)" }} </td>
+                                    {% endif %}
+                                    <td> {{ entry.description }} </td>
+                                </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                    <form method="dialog" class="dialog-buttons"><button>Close</button></form>
+                </dialog>
+            {% endif %}
+        {% endwith %}
+    {% endfor %}
 
     {% if hidden_ebs %}
         <p>
@@ -196,31 +238,6 @@
         {% endfor %}
     </table>
 
-    {% if history %}
-    <br>
-
-    <table class="details-table">
-        <thead>
-            <th><div class="tooltip">Signals<span class="tooltiptext">TIC signal IDs the change applies to</span></div></th>
-            <th><div class="tooltip">Date<span class="tooltiptext">When the change was made</span></div></th>
-            {% if user.is_authenticated %}
-                <th><div class="tooltip">User<span class="tooltiptext">Who made the change</span></div></th>
-            {% endif %}
-            <th><div class="tooltip">Change<span class="tooltiptext">History of changes to this entry</span></div></th>
-        </thead>
-        {% for entry in history %}
-            <tr>
-                <td> {% for eb in entry.signals %}{{ eb.signal_id }}{% if not forloop.last %}, {% endif %}{% endfor %} </td>
-                <td> {{ entry.timestamp|date:"Y-m-d H:i" }} </td>
-                {% if user.is_authenticated %}
-                    <td> {{ entry.username|default:"(script)" }} </td>
-                {% endif %}
-                <td class="text-left"> {{ entry.description }} </td>
-            </tr>
-        {% endfor %}
-    </table>
-    {% endif %}
-
     <div class="centered">
         {% if provenance_name in provenances %}
             <img src="static/catalog/lc_figs/tic{{tess_id|stringformat:'010d'}}.{{provenance_name}}.zlc.png" alt="Zoomed-in timeseries plot" width="66%">
@@ -250,12 +267,12 @@
     {% load static %}
     <!-- the progress of what the buttons above start (see jobs.js): -->
     <dialog id="job-dialog" class="job-dialog" aria-labelledby="job-title">
-        <div id="job-title" class="job-title"></div>
+        <div id="job-title" class="job-title dialog-title"></div>
         <ol class="job-steps"></ol>
         <progress class="job-bar"></progress>
         <div class="job-status"></div>
         <ul class="messages job-messages"></ul>
-        <div class="job-buttons"><button type="button" class="job-close">Hide</button></div>
+        <div class="dialog-buttons"><button type="button" class="job-close">Hide</button></div>
     </dialog>
     {{ running_jobs|json_script:"running-jobs" }}
     <script src="{% static 'catalog/jobs.js' %}?v=1.2" defer></script>

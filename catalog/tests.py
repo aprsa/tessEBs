@@ -22,10 +22,11 @@ from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.paginator import Paginator
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.forms.models import model_to_dict
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 from django.utils import timezone
 from pyvo.dal import DALServiceError
@@ -210,20 +211,45 @@ class EBHistoryTests(TestCase):
         self._admin_edit()
         self.assertFalse(self.eb.history.exists())
 
-    def test_details_page_shows_history(self):
+    def test_details_page_shows_the_history_of_each_signal(self):
         self.eb.add_history('period doubled', username='curator')
         HistoryEntry.bulk_add('Gaia DR3 designation added', EB.objects.all())
         url = reverse('details', kwargs={'tess_id': self.tic.tess_id}) + '?signals=all'
 
+        def dialogs(response):
+            """What the history dialog of each signal says."""
+            html = response.content.decode()
+            return dict(re.findall(r'<dialog id="history-(\d+)"(.*?)</dialog>', html, flags=re.DOTALL))
+
         response = self.client.get(url)
-        self.assertContains(response, 'period doubled', count=1)
-        # a shared entry is listed once, with only this TIC's signals:
-        self.assertContains(response, 'Gaia DR3 designation added', count=1)
-        self.assertContains(response, '<td> 1, 2 </td>', html=False)
+        self.assertContains(response, "getElementById('history-1').showModal()\">2 entries</button>")
+        self.assertContains(response, "getElementById('history-2').showModal()\">1 entry</button>")
+        shown = dialogs(response)
+        self.assertEqual(set(shown), {'1', '2'})
+        self.assertLess(shown['1'].index('period doubled'), shown['1'].index('Gaia DR3 designation added'))  # oldest first
+        self.assertNotIn('period doubled', shown['2'])
+        self.assertIn('Gaia DR3 designation added', shown['2'])
         self.assertNotContains(response, 'curator')  # usernames are only shown to logged-in users
 
         self.client.force_login(self.user)
-        self.assertContains(self.client.get(url), 'curator')
+        self.assertIn('curator', dialogs(self.client.get(url))['1'])
+
+    def test_details_page_of_a_signal_without_history(self):
+        response = self.client.get(reverse('details', kwargs={'tess_id': self.tic.tess_id}))
+        self.assertContains(response, 'Changes made to this signal')
+        self.assertNotContains(response, 'id="history-')
+
+    def test_details_page_reads_all_histories_at_once(self):
+        def queries():
+            with CaptureQueriesContext(connection) as captured:
+                self.client.get(reverse('details', kwargs={'tess_id': self.tic.tess_id}) + '?signals=all')
+            return len(captured)
+
+        HistoryEntry.bulk_add('shared', [self.eb, self.eb2])
+        before = queries()
+        EB(tic=self.tic, signal_id=3, in_catalog=False, ephemeris=self.eph2).save()
+        EB.objects.get(signal_id=3).add_history('third signal found')
+        self.assertLessEqual(queries() - before, 1)  # the new signal's ephemeris
 
 
 class EBIngestTests(TestCase):
