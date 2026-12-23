@@ -61,8 +61,8 @@ class Sector(models.Model):
         return [dates[sector_id] for sector_id in sorted(sector_ids)]
 
     @staticmethod
-    def describe(sector_ids):
-        """Sectors in words, such as 'sectors 1-26, 40'."""
+    def describe(sector_ids, label=True):
+        """Sectors in words, such as 'sectors 1-26, 40', or without the `label`, '1-26, 40'."""
         runs = []
         for sector_id in sorted(set(sector_ids)):
             if runs and sector_id == runs[-1][1] + 1:
@@ -70,6 +70,8 @@ class Sector(models.Model):
             else:
                 runs.append([sector_id, sector_id])
         names = ', '.join(str(first) if first == last else f'{first}-{last}' for first, last in runs)
+        if not label:
+            return names
         return ('sector ' if len(set(sector_ids)) == 1 else 'sectors ') + names
 
     def __str__(self):
@@ -556,6 +558,10 @@ class TIC(models.Model):
         #         plt.plot(phases[phases < -0.4]+1.0, fluxes[phases < -0.4], 'c.')
         #         plt.savefig(f'{static_dir}/triage/tic{self.tess_id:010d}.{eph.pk}.{period_str}.phase.png')
         #         plt.close()
+
+    def describe_sectors(self):
+        """The sectors the TIC was observed in, such as '14-26, 40-41', for the pages."""
+        return Sector.describe([sector.sector_id for sector in self.sectors.all()], label=False)
 
     def __str__(self):
         return '%10d' % self.tess_id
