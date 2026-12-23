@@ -34,7 +34,7 @@ from scipy.signal import lombscargle
 
 from tessEBs import settings as project_settings
 
-from . import backend, jobs, pipeline, provenances
+from . import backend, geometry, jobs, pipeline, provenances
 from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Origin, Provenance, Sector
 from .progress import Progress
 from .views import SearchResultsView
@@ -1084,6 +1084,300 @@ class PeriodogramTests(SimpleTestCase):
         with np.errstate(invalid='ignore'):
             spd = pipeline.run_lombscargle({'times': np.arange(50.0), 'fluxes': np.ones(50)}, pstep=0.02)
         self.assertTrue(np.all(np.isnan(spd['powers'])))
+
+
+class GeometryTests(SimpleTestCase):
+    """The geometric models, against the results of the original codes for the same light curve."""
+
+    # a constant, two eclipses and an ellipsoidal variation with its minima at the first one:
+    PARAMS = [1.01, 0.02, 0.3, 0.02, -0.47, 0.12, 0.025, 0.03]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        rs = np.random.RandomState(42)
+        cls.phases = np.sort(rs.random_sample(600) - 0.5)
+        cls.fluxes = geometry.twogaussian(cls.phases, 'CG12E1', cls.PARAMS) + rs.normal(0, 0.004, 600)
+        cls.ferrs = np.full(600, 0.004)
+
+    def test_knot_search_matches_polyfit(self):
+        # polyfit -i 1000 -s 0.01 -k -0.4 -0.1 0.1 0.4
+        chain = geometry.ParabolaChain(*geometry.prepare(self.phases, self.fluxes, self.ferrs))
+        self.assertAlmostEqual(chain.fit([-0.4, -0.1, 0.1, 0.4])[0][0] / 6.258330e+04, 1, places=6)
+        knots, chi2 = geometry.search_knots(chain, [-0.4, -0.1, 0.1, 0.4], step=0.01, iters=1000)
+        np.testing.assert_allclose(knots, [-0.483304516324, -0.013207220947, 0.054865797586, 0.400612927377], atol=1e-11)
+        self.assertAlmostEqual(chi2 / 6.194202e+03, 1, places=6)
+        np.testing.assert_allclose(chain.fit(knots)[1][0][:3], [
+            [-1.900722169817, 1.016121202937, 0.899502053758],
+            [220.447378417771, -14.819876761472, 0.957134502137],
+            [-1.325291965213, 0.556574349264, 0.969839767072],
+        ], rtol=1e-7)
+
+    def test_chain_is_the_least_squares_fit(self):
+        phases, fluxes, ferrs = geometry.prepare(self.phases, self.fluxes, self.ferrs * np.linspace(1, 2, 600))
+        knots = np.array([-0.4, -0.1, 0.1, 0.4])
+        chi2, coeffs = geometry.ParabolaChain(phases, fluxes, ferrs).fit(knots)
+        model = geometry.polyfit(phases, knots, coeffs[0])
+        self.assertAlmostEqual(np.sum(((fluxes - model) / ferrs)**2) / chi2[0], 1, places=9)
+        first = (phases >= knots[0]) & (phases < knots[1])
+        expected = np.polyfit(phases[first] - knots[0], fluxes[first], 2, w=1 / ferrs[first])
+        np.testing.assert_allclose(coeffs[0][0], expected, rtol=1e-8)
+        # continuous at each knot, and periodic:
+        np.testing.assert_allclose(geometry.polyfit(knots - 1e-12, knots, coeffs[0]), geometry.polyfit(knots, knots, coeffs[0]), atol=1e-9)
+
+    def test_chain_needs_points_between_knots(self):
+        chain = geometry.ParabolaChain(*geometry.prepare(self.phases, self.fluxes, self.ferrs))
+        self.assertEqual(chain.fit([-0.4, 0.1, 0.1 + 1e-6, 0.4])[0][0], np.inf)
+
+    def test_twogaussian_matches_ligeor(self):
+        fit = geometry.fit_twogaussian(self.phases, self.fluxes, self.ferrs)
+        self.assertEqual(fit['func'], 'CG12E1')
+        np.testing.assert_allclose(fit['params'], [
+            1.0101404717, 0.0198716678, 0.2993975959, 0.0199731053, -0.4699218064, 0.1196230876, 0.0250163590, 0.0308588766,
+        ], atol=1e-6)
+        # (for one Gaussian and an ellipsoidal variation, ligeor does not have its minima at the eclipses)
+        chi2 = {
+            'C': 175526.437771, 'CE': 102273.310237, 'CG': 39567.576627,
+            'CG12': 2475.335168, 'CG12E1': 576.050058, 'CG12E2': 638.968155,
+        }
+        for func, expected in chi2.items():
+            self.assertLess(abs(fit['fits'][func]['chi2'] / expected - 1), 1e-6, func)
+        self.assertAlmostEqual(fit['fits']['CG12E1']['bic'], 4895.801366, places=3)
+
+    def test_twogaussian_eclipses_are_defined_as_in_gaia_catalogs(self):
+        fit = geometry.fit_twogaussian(self.phases, self.fluxes, self.ferrs)
+        grid = np.linspace(0, 1, 1000001)
+        model = geometry.twogaussian(grid, fit['func'], fit['params'])
+        for name, center, sigma in (('prim', *fit['params'][[1, 3]]), ('sec', *fit['params'][[4, 6]])):
+            near = np.abs(grid - center % 1) < sigma
+            self.assertAlmostEqual(fit['eclipses'][f'{name}_width'], 5.6 * sigma, places=9)
+            self.assertAlmostEqual(fit['eclipses'][f'{name}_pos'], grid[near][np.argmin(model[near])], places=5)
+            self.assertAlmostEqual(fit['eclipses'][f'{name}_depth'], model.max() - model[near].min(), places=5)
+
+    def test_contact_binary(self):
+        # the Gaussians overlap, so the constant is above all points, and they are wider than the widest eclipse
+        params = [1.3, 0.0, 0.6, 0.11, 0.5, 0.5, 0.11]
+        fluxes = geometry.twogaussian(self.phases, 'CG12', params) + np.random.RandomState(3).normal(0, 0.004, 600)
+        fit = geometry.fit_twogaussian(self.phases, fluxes, self.ferrs)
+        self.assertEqual(fit['func'], 'CG12')
+        self.assertGreater(fit['params'][0], fluxes.max())
+        self.assertLess(fit['fits']['CG12']['chi2'], 700)
+        self.assertEqual((fit['eclipses']['prim_width'], fit['eclipses']['sec_width']), (0.4, 0.4))
+        self.assertAlmostEqual((fit['eclipses']['prim_pos'] + 0.5) % 1, 0.5, delta=0.005)
+        self.assertAlmostEqual(fit['eclipses']['sec_pos'], 0.5, delta=0.005)
+
+    def test_simpler_model_is_picked_if_equally_good(self):
+        rs = np.random.RandomState(3)
+        for amplitude, func in ((0.0021, 'CG12'), (0.006, 'CG12E1')):
+            fluxes = geometry.twogaussian(self.phases, 'CG12E1', [1.0, 0.0, 0.3, 0.02, 0.5, 0.2, 0.02, amplitude]) + rs.normal(0, 0.004, 600)
+            fit = geometry.fit_twogaussian(self.phases, fluxes, self.ferrs)
+            bics = [fit['fits'][name]['bic'] for name in ('CG12', 'CG12E1', 'CG12E2')]
+            self.assertGreater(max(bics[1:]), bics[0])
+            self.assertEqual('CG12' if bics[0] >= max(bics) - 30 else 'CG12E1', func)
+            self.assertEqual(fit['func'], func)
+
+    def test_validity(self):
+        for func, params, expected in (
+            ('CG', [1, 0.1, 0.2, 0.07], True),
+            ('CG', [1, 0.1, 0.2, 0.08], False),  # too wide for the only eclipse
+            ('CG12', [1, 0.1, 0.2, 0.08, -0.4, 0.2, 0.08], True),
+            ('CG12E1', [1, 0.1, 0.2, 0.08, -0.4, 0.2, 0.08, 0.1], False),  # or with an ellipsoidal variation
+            ('CG12', [1, 0.1, 0.2, 0.01, 0.17, 0.2, 0.01], False),  # too close
+            ('CG12', [1, 0.1, 0.2, 0.01, 0.19, 0.2, 0.01], True),
+            ('CG12', [1, 0.1, 0.2, 0.01, 0.1, 0.05, 0.3], True),  # on top of a variation, not of an eclipse
+            ('CG12', [1, 0.1, 0.2, 0.01, 0.4, 0.2, 1e-5], False),  # fewer than three points in it
+        ):
+            with self.subTest(func=func, params=params):
+                self.assertEqual(geometry._is_valid(func, np.array(params, dtype=float), self.phases), expected)
+
+    def test_variation_does_not_hide_an_eclipse(self):
+        # once per orbit, as with spots; the models do not have that, so one of the Gaussians is used for it
+        fluxes = geometry.twogaussian(self.phases, 'CG12', [1.0, 0.0, 0.08, 0.01, 0.5, 0.05, 0.01])
+        fluxes += 0.025 * np.sin(2 * np.pi * self.phases) + np.random.RandomState(3).normal(0, 0.004, 600)
+        eclipses = geometry.fit_twogaussian(self.phases, fluxes, self.ferrs)['eclipses']
+        self.assertAlmostEqual(eclipses['sec_pos'], 0.5, delta=0.003)
+        self.assertAlmostEqual(eclipses['sec_width'], 0.056, delta=0.015)
+        self.assertAlmostEqual(eclipses['sec_depth'], 0.05, delta=0.015)
+
+    def test_variation_is_not_an_eclipse(self):
+        fluxes = geometry.twogaussian(self.phases, 'CG', [1.0, 0.0, 0.08, 0.01])
+        fluxes += 0.01 * np.cos(2 * np.pi * self.phases) + np.random.RandomState(3).normal(0, 0.004, 600)
+        eclipses = geometry.fit_twogaussian(self.phases, fluxes, self.ferrs)['eclipses']
+        self.assertAlmostEqual(eclipses['prim_width'], 0.056, delta=0.01)
+        self.assertTrue(np.isnan(eclipses['sec_width']))
+
+    def test_twogaussian_derivatives(self):
+        phases = np.linspace(-0.5, 0.5, 101)
+        params = {'C': 1.0, 'mu1': 0.1, 'd1': 0.2, 'sigma1': 0.09, 'mu2': -0.45, 'd2': 0.1, 'sigma2': 0.03, 'Aell': 0.05, 'phi0': 0.2}
+        for func, names in geometry.TWOGAUSSIAN_PARAMS.items():
+            values = np.array([params[name] for name in names])
+            derivs = geometry._evaluate(phases, func, values)[1]
+            for i, name in enumerate(names):
+                step = np.zeros(len(names))
+                step[i] = 1e-6
+                numeric = (geometry.twogaussian(phases, func, values + step) - geometry.twogaussian(phases, func, values - step)) / 2e-6
+                np.testing.assert_allclose(derivs[i], numeric, atol=1e-7, err_msg=f'{func}, {name}')
+
+    def test_polyfit_finds_the_eclipses(self):
+        fit = geometry.fit_polyfit(self.phases, self.fluxes, self.ferrs)
+        self.assertLess(fit['chi2'], 1800)  # polyfit's own search, above, ends at 6194
+        self.assertAlmostEqual(fit['eclipses']['prim_pos'], 0.02, places=2)
+        self.assertAlmostEqual(fit['eclipses']['sec_pos'], 0.53, places=2)
+        self.assertGreater(fit['eclipses']['prim_depth'], fit['eclipses']['sec_depth'])
+        for key in ('prim_width', 'sec_width'):
+            self.assertTrue(0.05 < fit['eclipses'][key] < 0.12, key)
+
+    def test_order_and_phase_range_do_not_matter(self):
+        order = np.random.RandomState(1).permutation(600)
+        expected = geometry.fit_geometry(self.phases, self.fluxes, self.ferrs)
+        values = geometry.fit_geometry(self.phases[order] + 3, self.fluxes[order], self.ferrs[order])
+        for key, value in expected.items():
+            self.assertAlmostEqual(values[key], value, places=6, msg=key)
+
+    def test_no_eclipses(self):
+        flat = 1 + np.random.RandomState(3).normal(0, 0.004, 600)
+        values = geometry.fit_geometry(self.phases, flat, self.ferrs)
+        self.assertEqual({key for key in values if key.endswith('_2g') and values[key] is not None}, set())
+
+    def test_one_eclipse(self):
+        fluxes = geometry.twogaussian(self.phases, 'CG', [1.0, 0.1, 0.2, 0.02]) + np.random.RandomState(3).normal(0, 0.004, 600)
+        values = geometry.fit_geometry(self.phases, fluxes)  # without uncertainties
+        for model in ('pf', '2g'):
+            self.assertAlmostEqual(values[f'prim_pos_{model}'], 0.1, places=2)
+        self.assertAlmostEqual(values['prim_depth_2g'], 0.2, places=2)
+        self.assertAlmostEqual(values['prim_width_2g'], 5.6 * 0.02, places=2)
+        self.assertIsNone(values['sec_width_2g'])
+
+    def test_polyfit_measures_v_shaped_eclipses(self):
+        # with a knot at the bottom of the eclipse, no parabola has its minimum there
+        fluxes = geometry.twogaussian(self.phases, 'CG', [1.0, 0.1, 0.2, 0.02]) + np.random.RandomState(3).normal(0, 0.004, 600)
+        fit = geometry.fit_polyfit(self.phases, fluxes)
+        self.assertLess(np.min(np.abs(fit['knots'] - 0.1)), 0.003)
+        for key, value, tolerance in (('prim_pos', 0.1, 0.003), ('prim_width', 0.1, 0.02), ('prim_depth', 0.2, 0.03)):
+            self.assertAlmostEqual(fit['eclipses'][key], value, delta=tolerance, msg=key)
+
+    def test_too_few_points(self):
+        with self.assertRaises(ValueError):
+            geometry.fit_geometry(self.phases[:8], self.fluxes[:8], self.ferrs[:8])
+
+
+class EBGeometryTests(TestCase):
+    """Fitting the geometric models to the syndicated light curve of an EB."""
+
+    BJD0, PERIOD = 1500.0, 2.5
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.tic = TIC.objects.create(tess_id=123456789)
+        source = EphemerisSource.objects.create(model='manual', author='A. Curator')
+        ephemeris = Ephemeris.objects.create(tic=cls.tic, source=source, bjd0=cls.BJD0, period=cls.PERIOD, period_uncert=1e-5)
+        cls.eb = EB.objects.create(tic=cls.tic, signal_id=1, in_catalog=True, ephemeris=ephemeris)
+
+    def setUp(self):
+        base_dir = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(contextlib.chdir(base_dir))
+        os.makedirs('static/catalog/lc_data')
+        self.path = 'static/catalog/lc_data/tic0123456789.fits'
+
+    def syndicate(self, starts=(1490.0,), **depths):
+        """
+        A syndicated file with a light curve of the given primary eclipse depth for each provenance, in
+        sectors that start at `starts`.
+        """
+        times = np.concatenate([np.arange(start, start + 25, 0.02) for start in starts])
+        phases = backend.bjd2phase(times, self.BJD0, self.PERIOD)
+        header = fits.Header()
+        header['provs'] = ','.join(depths)
+        hdus = [fits.PrimaryHDU(header=header)]
+        for provenance, depth in depths.items():
+            fluxes = geometry.twogaussian(phases, 'CG12', [1.0, 0.0, depth, 0.02, 0.5, 0.05, 0.02]) + np.random.RandomState(5).normal(0, 0.002, len(times))
+            fluxes[::100] = np.nan
+            table = Table([times, fluxes, np.full(len(times), 0.002)], names=('times', 'fluxes', 'ferrs'), meta={'extname': provenance})
+            hdus.append(fits.table_to_hdu(table))
+        fits.HDUList(hdus).writeto(self.path)
+
+    def test_fills_in_both_models(self):
+        self.syndicate(QLP=0.1, VU_FFIEB=0.2)
+        self.assertEqual(self.eb.fit_geometry(username='curator'), ['polyfit', 'two-Gaussian'])
+        eb = EB.objects.get(pk=self.eb.pk)
+        self.assertAlmostEqual(eb.prim_depth_2g, 0.2, places=2)  # from VU_FFIEB, which comes before QLP
+        self.assertAlmostEqual(eb.sec_depth_2g, 0.05, places=2)
+        self.assertAlmostEqual(eb.sec_pos_2g, 0.5, places=2)
+        self.assertAlmostEqual(eb.sec_pos_pf, 0.5, places=2)
+        self.assertTrue(eb.in_catalog)
+        entry = eb.history.get()
+        self.assertEqual(entry.description, 'geometric parameters (polyfit, two-Gaussian) fitted to the VU_FFIEB light curve')
+        self.assertEqual(entry.username, 'curator')
+
+    def test_keeps_the_values_of_a_model_that_has_them(self):
+        self.syndicate(QLP=0.1)
+        EB.objects.filter(pk=self.eb.pk).update(prim_width_pf=0.123, prim_depth_pf=0.4)
+        self.eb.refresh_from_db()
+        self.assertEqual(self.eb.fit_geometry(), ['two-Gaussian'])
+        self.eb.refresh_from_db()
+        self.assertEqual((self.eb.prim_width_pf, self.eb.sec_width_pf), (0.123, None))
+        self.assertAlmostEqual(self.eb.prim_depth_2g, 0.1, places=2)
+        self.assertEqual(self.eb.fit_geometry(), [])
+        self.assertEqual(self.eb.history.count(), 1)
+
+        self.assertEqual(self.eb.fit_geometry(force_overwrite=True), ['polyfit', 'two-Gaussian'])
+        self.assertNotEqual(self.eb.prim_width_pf, 0.123)
+        self.assertIn('they were prim_width_pf=0.123, prim_depth_pf=0.4', self.eb.history.last().description)
+
+    def test_provenance_can_be_chosen(self):
+        self.syndicate(QLP=0.1, VU_FFIEB=0.2)
+        self.eb.fit_geometry(provenance='QLP')
+        self.assertAlmostEqual(self.eb.prim_depth_2g, 0.1, places=2)
+        with self.assertRaises(ValueError):
+            self.eb.fit_geometry(provenance='T16', force_overwrite=True)
+
+    def add_sectors(self):
+        """Sectors 26 and 27, with their real dates."""
+        for sector_id, start, end in ((26, date(2020, 6, 8), date(2020, 7, 4)), (27, date(2020, 7, 4), date(2020, 7, 30))):
+            sector = make_sector(sector_id)
+            Sector.objects.filter(pk=sector.pk).update(date_start=start, date_end=end)
+
+    def test_sectors_can_be_chosen(self):
+        self.add_sectors()
+        # as in the real data, sector 26 ends at 2035.1 and sector 27 starts at 2036.3; the second one has deeper eclipses:
+        self.syndicate(starts=(2010.1, 2036.3), QLP=0.1)
+        with fits.open(self.path, mode='update') as hdus:
+            data = hdus['QLP'].data
+            data['fluxes'] = np.where(data['times'] > 2036, 1 - 3 * (1 - data['fluxes']), data['fluxes'])
+        for sectors, depth, text in (([26], 0.1, ' from sector 26'), (iter([27]), 0.3, ' from sector 27'), (range(26, 28), 0.2, ' from sectors 26-27'), (None, 0.2, '')):
+            with self.subTest(text=text):
+                self.eb.fit_geometry(sectors=sectors, force_overwrite=True)
+                self.assertAlmostEqual(self.eb.prim_depth_2g, depth, delta=0.03)
+                self.assertEqual(self.eb.history.last().description.split(';')[0], f'geometric parameters (polyfit, two-Gaussian) fitted to the QLP light curve{text}')
+
+    def test_next_provenance_is_used_if_the_first_does_not_have_the_sectors(self):
+        self.add_sectors()
+        self.syndicate(starts=(2010.1,), QLP=0.1, VU_FFIEB=0.2)
+        with fits.open(self.path, mode='update') as hdus:
+            hdus['VU_FFIEB'].data['times'] += 1000
+        self.eb.fit_geometry(sectors=[26])
+        self.assertAlmostEqual(self.eb.prim_depth_2g, 0.1, places=2)
+        self.assertIn('fitted to the QLP light curve from sector 26', self.eb.history.get().description)
+        with self.assertRaisesMessage(ValueError, 'no usable VU_FFIEB light curve from these times'):
+            self.eb.fit_geometry(provenance='VU_FFIEB', sectors=[26], force_overwrite=True)
+
+    def test_sectors_have_to_be_in_the_table(self):
+        self.add_sectors()
+        self.syndicate(QLP=0.1)
+        for sectors, message in ((range(24, 28), 'sectors 24-25 not in the sector table'), ([], 'no sectors given')):
+            with self.assertRaisesMessage(ValueError, message):
+                self.eb.fit_geometry(sectors=sectors)
+        self.assertFalse(self.eb.history.exists())
+        self.assertEqual(Sector.describe([5, 1, 2, 3, 9, 10]), 'sectors 1-3, 5, 9-10')
+
+    def test_nothing_to_fit(self):
+        with self.assertRaises(FileNotFoundError):
+            self.eb.fit_geometry()
+        self.syndicate(QLP=0.1)
+        self.eb.ephemeris = None
+        with self.assertRaises(ValueError):
+            self.eb.fit_geometry()
+        self.assertFalse(self.eb.history.exists())
 
 
 class ToolbarStyleTests(SimpleTestCase):
