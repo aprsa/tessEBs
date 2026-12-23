@@ -1298,7 +1298,7 @@ class EBGeometryTests(TestCase):
 
     def test_fills_in_both_models(self):
         self.syndicate(QLP=0.1, VU_FFIEB=0.2)
-        self.assertEqual(self.eb.fit_geometry(username='curator'), ['polyfit', 'two-Gaussian'])
+        self.assertEqual(self.eb.fit_geometry(username='curator'), ['polyfit', '2gaussian'])
         eb = EB.objects.get(pk=self.eb.pk)
         self.assertAlmostEqual(eb.prim_depth_2g, 0.2, places=2)  # from VU_FFIEB, which comes before QLP
         self.assertAlmostEqual(eb.sec_depth_2g, 0.05, places=2)
@@ -1306,23 +1306,24 @@ class EBGeometryTests(TestCase):
         self.assertAlmostEqual(eb.sec_pos_pf, 0.5, places=2)
         self.assertTrue(eb.in_catalog)
         entry = eb.history.get()
-        self.assertEqual(entry.description, 'geometric parameters (polyfit, two-Gaussian) fitted to the VU_FFIEB light curve')
+        self.assertEqual(entry.description, 'geometric parameters for polyfit and 2gaussian updated from VU_FFIEB in all available sectors.')
         self.assertEqual(entry.username, 'curator')
 
     def test_keeps_the_values_of_a_model_that_has_them(self):
         self.syndicate(QLP=0.1)
         EB.objects.filter(pk=self.eb.pk).update(prim_width_pf=0.123, prim_depth_pf=0.4)
         self.eb.refresh_from_db()
-        self.assertEqual(self.eb.fit_geometry(), ['two-Gaussian'])
+        self.assertEqual(self.eb.fit_geometry(), ['2gaussian'])
+        self.assertEqual(self.eb.history.get().description, 'geometric parameters for 2gaussian updated from QLP in all available sectors.')
         self.eb.refresh_from_db()
         self.assertEqual((self.eb.prim_width_pf, self.eb.sec_width_pf), (0.123, None))
         self.assertAlmostEqual(self.eb.prim_depth_2g, 0.1, places=2)
         self.assertEqual(self.eb.fit_geometry(), [])
         self.assertEqual(self.eb.history.count(), 1)
 
-        self.assertEqual(self.eb.fit_geometry(force_overwrite=True), ['polyfit', 'two-Gaussian'])
+        self.assertEqual(self.eb.fit_geometry(force_overwrite=True), ['polyfit', '2gaussian'])
         self.assertNotEqual(self.eb.prim_width_pf, 0.123)
-        self.assertIn('they were prim_width_pf=0.123, prim_depth_pf=0.4', self.eb.history.last().description)
+        self.assertEqual(self.eb.history.last().description, 'geometric parameters for polyfit and 2gaussian updated from QLP in all available sectors.')
 
     def test_provenance_can_be_chosen(self):
         self.syndicate(QLP=0.1, VU_FFIEB=0.2)
@@ -1344,11 +1345,11 @@ class EBGeometryTests(TestCase):
         with fits.open(self.path, mode='update') as hdus:
             data = hdus['QLP'].data
             data['fluxes'] = np.where(data['times'] > 2036, 1 - 3 * (1 - data['fluxes']), data['fluxes'])
-        for sectors, depth, text in (([26], 0.1, ' from sector 26'), (iter([27]), 0.3, ' from sector 27'), (range(26, 28), 0.2, ' from sectors 26-27'), (None, 0.2, '')):
+        for sectors, depth, text in (([26], 0.1, 'sector 26'), (iter([27]), 0.3, 'sector 27'), (range(26, 28), 0.2, 'sectors 26-27'), (None, 0.2, 'all available sectors')):
             with self.subTest(text=text):
                 self.eb.fit_geometry(sectors=sectors, force_overwrite=True)
                 self.assertAlmostEqual(self.eb.prim_depth_2g, depth, delta=0.03)
-                self.assertEqual(self.eb.history.last().description.split(';')[0], f'geometric parameters (polyfit, two-Gaussian) fitted to the QLP light curve{text}')
+                self.assertEqual(self.eb.history.last().description, f'geometric parameters for polyfit and 2gaussian updated from QLP in {text}.')
 
     def test_next_provenance_is_used_if_the_first_does_not_have_the_sectors(self):
         self.add_sectors()
@@ -1357,7 +1358,7 @@ class EBGeometryTests(TestCase):
             hdus['VU_FFIEB'].data['times'] += 1000
         self.eb.fit_geometry(sectors=[26])
         self.assertAlmostEqual(self.eb.prim_depth_2g, 0.1, places=2)
-        self.assertIn('fitted to the QLP light curve from sector 26', self.eb.history.get().description)
+        self.assertIn('updated from QLP in sector 26.', self.eb.history.get().description)
         with self.assertRaisesMessage(ValueError, 'no usable VU_FFIEB light curve from these times'):
             self.eb.fit_geometry(provenance='VU_FFIEB', sectors=[26], force_overwrite=True)
 
