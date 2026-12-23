@@ -275,16 +275,36 @@ input[type=number], input[type=text] {
 .text-left { text-align: left; }
 .centered { text-align: center; }
 
-/* The progress dialog of the TIC page (see jobs.js): */
-.job-dialog {
-    width: min(40em, 90vw);
+/* A button that looks like a link, for use in a table: */
+.link-button, .link-button:hover {
+    background: none;
+    border: none;
+    color: #2b71b1;
+    font: inherit;
+    margin: 0;
+    padding: 0;
+    text-decoration: underline;
+}
+
+/* The dialogs of the TIC page: */
+.job-dialog, .history-dialog {
     border: 1px solid #4d6f9c;
     border-radius: 6px;
     padding: 1.2em 1.5em;
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
 }
-.job-dialog::backdrop { background: rgba(30, 40, 60, 0.4); }
-.job-title { font-size: 120%; font-weight: bold; margin-bottom: 0.8em; }
+.job-dialog::backdrop, .history-dialog::backdrop { background: rgba(30, 40, 60, 0.4); }
+.dialog-title { font-size: 120%; font-weight: bold; margin-bottom: 0.8em; }
+.dialog-buttons { text-align: right; margin-top: 0.8em; }
+
+/* The history of a signal; a long one scrolls under its header: */
+.history-dialog { width: min(60em, 90vw); }
+.history-entries { max-height: 60vh; overflow-y: auto; }
+.history-entries th { position: sticky; top: 0; }
+.history-entries td { overflow-wrap: anywhere; vertical-align: top; }
+
+/* The progress of a job (see jobs.js): */
+.job-dialog { width: min(40em, 90vw); }
 .job-steps { list-style: none; padding: 0; margin: 0 0 0.8em 0; }
 .job-step { padding: 0.15em 0 0.15em 1.6em; position: relative; }
 .job-step::before { position: absolute; left: 0; width: 1.2em; text-align: center; }
@@ -308,4 +328,3 @@ input[type=number], input[type=text] {
 .job-status-warning { color: #8a6d00; }
 .job-status-error { color: #c62828; }
 .job-messages { margin: 0; }
-.job-buttons { text-align: right; margin-top: 0.8em; }
