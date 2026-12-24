@@ -953,7 +953,7 @@ class EB(models.Model):
         Returns
         -------
         list of str
-            The models that were fitted, 'polyfit' and 'two-Gaussian'.
+            The models that were fitted, 'polyfit' and '2gaussian'.
 
         Raises
         ------
@@ -964,27 +964,23 @@ class EB(models.Model):
 
         GEOMETRY_MODELS = {
             'polyfit': tuple(f'{key}_pf' for key in ECLIPSE_KEYS),
-            'two-Gaussian': tuple(f'{key}_2g' for key in ECLIPSE_KEYS),
+            '2gaussian': tuple(f'{key}_2g' for key in ECLIPSE_KEYS),
         }
 
 
         def filled(model):
-            return any(getattr(self, field) is not None for field in self.GEOMETRY_MODELS[model])
+            return any(getattr(self, field) is not None for field in GEOMETRY_MODELS[model])
 
-        models = [model for model in self.GEOMETRY_MODELS if force_overwrite or not filled(model)]
+        models = [model for model in GEOMETRY_MODELS if force_overwrite or not filled(model)]
         if not models:
             return []
 
         sectors = None if sectors is None else list(sectors)
         time_ranges = None if sectors is None else Sector.time_ranges(sectors)
         values, provenance = backend.fit_geometry(self.tic.tess_id, self.ephemeris, provenance=provenance, time_ranges=time_ranges)
-        fields = [field for model in models for field in self.GEOMETRY_MODELS[model]]
-        description = f'geometric parameters ({", ".join(models)}) fitted to the {provenance} light curve'
-        if sectors is not None:
-            description += f' from {Sector.describe(sectors)}'
-        replaced = [f'{field}={getattr(self, field):.6g}' for field in fields if getattr(self, field) is not None]
-        if replaced:
-            description += f'; they were {", ".join(replaced)}'
+        fields = [field for model in models for field in GEOMETRY_MODELS[model]]
+        used = 'all available sectors' if sectors is None else Sector.describe(sectors)
+        description = f'geometric parameters for {" and ".join(models)} updated from {provenance} in {used}.'
         for field in fields:
             setattr(self, field, values[field])
         with transaction.atomic():
