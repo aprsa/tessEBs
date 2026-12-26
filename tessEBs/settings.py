@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'catalog.apps.CatalogConfig',
+    'axes',
 ]
 
 if DEBUG:
@@ -86,6 +87,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'axes.middleware.AxesMiddleware',  # has to be the last one
 ]
 
 ROOT_URLCONF = 'tessEBs.urls'
@@ -120,6 +122,20 @@ DATABASES = {
         'PORT': env('DB_PORT', ''),
     }
 }
+
+# Failed logins (django-axes): after AXES_FAILURE_LIMIT of them from the same address,
+# logins from it are refused for AXES_COOLOFF_TIME hours, also with the right password:
+
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',  # has to be the first one
+    'django.contrib.auth.backends.ModelBackend',
+]
+
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = 2
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = 'registration/lockout.html'
+AXES_CLIENT_IP_CALLABLE = 'catalog.client.client_address'
 
 # Password validation
 # https://docs.djangoproject.com/en/3.0/ref/settings/#auth-password-validators
@@ -220,6 +236,9 @@ MAST_QUERY_TIMEOUT = env_int('MAST_QUERY_TIMEOUT', 60)
 # interrupted, say by a restart, and finished jobs are kept for the record this long:
 JOB_STALE_AFTER = timedelta(minutes=env_int('JOB_STALE_MINUTES', 5))
 JOB_KEEP_FOR = timedelta(days=env_int('JOB_KEEP_DAYS', 30))
+
+# the browser sends the login and csrf cookies over https only; the development server has no https:
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_X_FORWARDED_HOST = True

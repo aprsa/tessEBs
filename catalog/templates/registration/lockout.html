@@ -1,0 +1,14 @@
+{% extends 'catalog/base.html' %}
+
+{% block title %} Locked out {% endblock %}
+
+{% block content %}
+    <h2>Too many failed logins</h2>
+
+    <p>There were {{ failure_limit }} failed attempts to log in from your address, so logging in
+    from it is disabled for {% widthratio cooloff_timedelta.total_seconds 3600 1 %} hours. This protects the server from password guessing.</p>
+
+    <p>Please note that trying again before then starts the wait anew.</p>
+
+    <p>Lost your password? Please contact the administrator.</p>
+{% endblock %}

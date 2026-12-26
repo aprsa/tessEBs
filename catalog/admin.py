@@ -7,6 +7,11 @@ from .models import TIC, EB, Origin, Sector, Provenance, EphemerisSource, Epheme
 #    filter_horizontal = ('source',)
 
 
+# Foreign keys to TICs, EBs and ephemerides are autocomplete fields, which look them up by
+# TESS ID (the search_fields of their own admins): a drop-down menu would list all of them,
+# more than a hundred thousand, and takes half a minute to load.
+
+
 class EphemerisInline(admin.StackedInline):
     model = Ephemeris
     extra = 0
@@ -15,6 +20,23 @@ class EphemerisInline(admin.StackedInline):
 class TICAdmin(admin.ModelAdmin):
     model = TIC
     inlines = [EphemerisInline]
+    ordering = ('-pk',)
+    search_fields = ('tess_id',)
+
+
+class EphemerisAdmin(admin.ModelAdmin):
+    autocomplete_fields = ('tic',)
+    ordering = ('-pk',)
+    search_fields = ('tic__tess_id',)
+
+
+class CommentAdmin(admin.ModelAdmin):
+    autocomplete_fields = ('ephem', 'eb', 'tic')
+
+
+class BLSRunAdmin(admin.ModelAdmin):
+    autocomplete_fields = ('tic',)
+    list_select_related = ('tic',)
 
 
 class HistoryInline(admin.TabularInline):
@@ -50,8 +72,11 @@ class EBAdmin(admin.ModelAdmin):
     model = EB
     exclude = ('history',)  # would otherwise list every history entry in the database; shown by HistoryInline
     inlines = [HistoryInline]
+    autocomplete_fields = ('tic', 'ephemeris')
+    ordering = ('-pk',)
     search_fields = ('tic__tess_id',)
     list_filter = ('in_catalog', 'staged', 'release_date')
+    list_select_related = ('tic',)
     # list_display = ('ephemerides',)
 
     def save_model(self, request, obj, form, change):
@@ -87,7 +112,7 @@ admin.site.register(Sector)
 admin.site.register(Provenance)
 admin.site.register(Origin)
 admin.site.register(EphemerisSource)
-admin.site.register(Ephemeris)
-admin.site.register(Comment)
-admin.site.register(BLS_run)
+admin.site.register(Ephemeris, EphemerisAdmin)
+admin.site.register(Comment, CommentAdmin)
+admin.site.register(BLS_run, BLSRunAdmin)
 admin.site.register(News, NewsAdmin)

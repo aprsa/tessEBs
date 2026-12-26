@@ -1,5 +1,3 @@
-import matplotlib
-matplotlib.use('Agg')
 import os
 import re
 import csv
@@ -16,7 +14,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Exists, Max, Min, OuterRef
+from django.db.models import Count, Exists, Max, Min, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.urls import reverse, reverse_lazy
@@ -43,14 +42,13 @@ class MainView(ListView):
     template_name = 'catalog/mainlist.html'
 
     def __init__(self):
-        EBs = EB.objects.filter(in_catalog=True).order_by('tic__tess_id')
-        self.ebno = EBs.count()
+        EBs = EB.objects.filter(in_catalog=True).order_by('tic__tess_id').with_related('sectors')
         self.paginator = Paginator(EBs, 100)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['link'] = '?order_by=tic'
-        context['ebno'] = self.ebno
+        context['ebno'] = self.paginator.count
         context['page_of_EBs'] = self.paginator.get_page(self.page_num)
         context['fields'] = ['tic__tess_id', 'sectors', 'morph_coeff', 'source', 'flags']
         return context
@@ -59,16 +57,20 @@ class MainView(ListView):
         self.page_num = self.request.GET.get('page', 1)
 
 
+def plot_file(*args, **kwargs):
+    """The full path of a plot; the arguments are those of backend.plot_path()."""
+    return os.path.join(settings.BASE_DIR, 'static', 'catalog', backend.plot_path(*args, **kwargs))
+
+
 def plotted_provenances(tic):
     """
     The names of the TIC's provenances that its pages show: those with plots, which
     are made when the light curves are syndicated. The metadata lists every provenance
     that MAST has for the TIC, syndicated or not. The pages open with the first one.
     """
-    figs = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs')
     return by_preference(
         name for name in tic.provenances.values_list('name', flat=True)
-        if os.path.exists(os.path.join(figs, f'tic{tic.tess_id:010d}.{name}.lc.png'))
+        if os.path.exists(plot_file(tic.tess_id, name, 'lc'))
     )
 
 
@@ -132,10 +134,14 @@ class DetailsView(TemplateView):
         context['provenances'] = plotted_provenances(tic) if tic is not None else []
         provenance_name = context.setdefault('provenance_name', context['provenances'][0] if context['provenances'] else None)
 
-        # the phase plot needs to be redrawn when the ephemeris in the catalog
-        # changes; the timestamp below allows us to bypass the browser cache.
-        ph_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{signal_id:02d}.{provenance_name}.ph.png')
-        context['ph_version'] = int(os.path.getmtime(ph_file)) if os.path.exists(ph_file) else 0
+        if provenance_name in context['provenances']:
+            context['plots'] = {kind: backend.plot_path(tess_id, provenance_name, kind) for kind in ('lc', 'zlc', 'spd')}
+            context['plots']['ph'] = backend.plot_path(tess_id, provenance_name, 'ph', signal_id)
+
+            # the phase plot needs to be redrawn when the ephemeris in the catalog
+            # changes; the timestamp below allows us to bypass the browser cache.
+            ph_file = plot_file(tess_id, provenance_name, 'ph', signal_id)
+            context['ph_version'] = int(os.path.getmtime(ph_file)) if os.path.exists(ph_file) else 0
 
         return context
 
@@ -193,11 +199,11 @@ class MASTExport(CSVExportView):
         'sec_width_2g',
         'sec_depth_2g',
         'sec_pos_2g',
-        'sectors',
+        'tic__sectors',
     )
 
     def get_queryset(self):
-        return self.model.objects.filter(in_catalog=True)
+        return self.model.objects.filter(in_catalog=True).with_related('sectors')
 
     def get_field_value(self, obj, field_name):
         # overloading this to strip timezone info.
@@ -224,6 +230,23 @@ class SearchView(TemplateView):
         # the sector fields go up to the latest sector in the sector table:
         context['max_sector'] = Sector.objects.aggregate(Max('sector_id'))['sector_id__max'] or ''
         return context
+
+
+class InChunks:
+    """
+    The rows of a queryset for a template to loop over, read in chunks: the csv of a
+    search has no pages, and all of its EBs with their sectors can take a lot of memory.
+    """
+
+    def __init__(self, queryset, count):
+        self.queryset = queryset
+        self.count = count
+
+    def __len__(self):
+        return self.count
+
+    def __iter__(self):
+        return self.queryset.iterator(chunk_size=2000)
 
 
 class SearchResultsView(ListView):
@@ -304,17 +327,22 @@ class SearchResultsView(ListView):
         context = super().get_context_data(**kwargs)
         # anything but csv is html, which is paginated:
         context['format'] = 'csv' if self.request.GET.get('display_format') == 'csv' else 'html'
-        context['ebno'] = self.ebno
-        if context['format'] == 'html':
-            context['page_of_EBs'] = self.page_of_EBs
-        else:
-            context['page_of_EBs'] = self.object_list
         context['link'] = re.sub('&page=[0-9]+', '', self.search_criteria)
         selected = self.request.GET.getlist('c')
         # if quicksearch is used, no fields will be selected; fall back:
         if not selected:
             selected = ['tic__tess_id', 'sectors', 'bjd0', 'bjd0_uncert', 'period', 'period_uncert', 'morph_coeff', 'source', 'flags']
         context['fields'] = [column for column in self.columns if column in selected]
+
+        # what the columns show is read along with the EBs; the paginator gets it for the page it shows:
+        lists = {'sectors': 'sectors', 'tic__provenances': 'provenances'}
+        ebs = self.object_list.with_related(*(name for column, name in lists.items() if column in selected))
+        paginator = Paginator(ebs, 100)
+        context['ebno'] = paginator.count
+        if context['format'] == 'html':
+            context['page_of_EBs'] = paginator.get_page(self.request.GET.get('page', 1))
+        else:
+            context['page_of_EBs'] = InChunks(ebs, paginator.count)
 
         return context
 
@@ -352,15 +380,12 @@ class SearchResultsView(ListView):
             elif self.request.GET.get('incat_only') == 'on':
                 filter_list['in_catalog'] = True
 
-            self.object_list = (
-                EB.objects.visible_to(self.request.user).annotate(nsectors=Count('tic__sectors'))
-                .filter(*conditions, **filter_list).order_by(*ordering)
-            )
-
-        self.ebno = self.object_list.count()
-        self.paginator = Paginator(self.object_list, 100)
-        page_num = self.request.GET.get('page', 1)
-        self.page_of_EBs = self.paginator.get_page(page_num)
+            self.object_list = EB.objects.visible_to(self.request.user)
+            if any(lookup.startswith('nsectors__') for lookup in filter_list):
+                sectors = TIC.sectors.through.objects.filter(tic_id=OuterRef('tic_id')).order_by()
+                number = sectors.values('tic_id').annotate(number=Count('pk')).values('number')
+                self.object_list = self.object_list.annotate(nsectors=Coalesce(Subquery(number), 0))
+            self.object_list = self.object_list.filter(*conditions, **filter_list).order_by(*ordering)
 
         return self.object_list
 
@@ -402,20 +427,9 @@ class TriageView(TemplateView):
         fits_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_data', f'tic{tess_id:010d}.fits')
         context['data_exist'] = os.path.exists(fits_file)
 
-        # check if static plots exist:
+        # the light curve plots, which all of these provenances have:
         context['provenances'] = plotted_provenances(tic)
-        context['plots'] = {}
-        for provenance in context['provenances']:
-            context['plots'][provenance] = {}
-            lc_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance}.lc.png')
-            zlc_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance}.zlc.png')
-            spd_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'spd_figs', f'tic{tess_id:010d}.{provenance}.spd.png')
-            ph_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance}.ph.png')
-
-            context['plots'][provenance]['lc'] = f'catalog/lc_figs/{os.path.basename(lc_file)}' if os.path.exists(lc_file) else None
-            context['plots'][provenance]['zlc'] = f'catalog/lc_figs/{os.path.basename(zlc_file)}' if os.path.exists(zlc_file) else None
-            context['plots'][provenance]['spd'] = f'catalog/spd_figs/{os.path.basename(spd_file)}' if os.path.exists(spd_file) else None
-            context['plots'][provenance]['ph'] = f'catalog/lc_figs/{os.path.basename(ph_file)}' if os.path.exists(ph_file) else None
+        context['plots'] = {provenance: f'catalog/{backend.plot_path(tess_id, provenance, "lc")}' for provenance in context['provenances']}
 
         context['ephem_ids_of_ebs'] = set(context['list_of_ebs'].values_list('ephemeris_id', flat=True))
         context['ephem_ids_in_catalog'] = set(context['list_of_ebs'].filter(in_catalog=True).values_list('ephemeris_id', flat=True))
@@ -700,6 +714,12 @@ class ApiEphemAddView(View):
             version = data.get('version')
             reference = data.get('reference')
             attribution = data.get('attribution')
+
+            for name, value in (('t0', t0), ('period', period)):
+                if not isinstance(value, (int, float)) or not math.isfinite(value):
+                    raise ValueError(f'{name} must be a number.')
+            if period <= 0:
+                raise ValueError('the period must be positive.')
 
             if model == 'manual' and attribution == 'self':
                 attribution = f'{request.user.first_name} {request.user.last_name}'
