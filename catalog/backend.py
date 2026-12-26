@@ -353,7 +353,7 @@ def provenances_to_syndicate(tic, dest_dir='static/catalog/lc_data'):
     return [name for name in tic.provenances.values_list('name', flat=True) if name not in tables]
 
 
-def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False, progress=None):
+def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False, progress=None, prefer_local=False):
     """
     Syndicates the light curves of every provenance of a TIC into a single FITS
     file, one table per provenance, downloading them from MAST (files that were
@@ -364,6 +364,11 @@ def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False
     only the provenances that provenances_to_syndicate() lists are downloaded and
     read again, so syndicating again also repairs files written by older versions.
     With `force_overwrite`, all of them are.
+
+    With `prefer_local`, the light curves in settings.MAST_DATA are taken to be all
+    there are: MAST is only asked for the provenances that it has nothing of. This is for
+    syndicating many TICs right after their files were downloaded in bulk; sectors that
+    MAST has added since would be missed.
 
     The new file replaces the old one only once it is complete, so a download
     that fails leaves the old file as it was.
@@ -399,7 +404,9 @@ def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False
             lc, spd = kept[name]
         else:
             provenance = provenances.get_provenance(name)
-            files = provenance.download(tess_id=tic.tess_id, progress=progress)
+            files = provenance.local_files(tic) if prefer_local else []
+            if not files:
+                files = provenance.download(tess_id=tic.tess_id, progress=progress)
             progress.step(f'Reading the {name} light curves')
             data = np.array(provenance.lc(tic=tic, files=files), dtype=np.float64).T
             lc, spd = fits.table_to_hdu(Table(data, names=('times', 'fluxes', 'ferrs'), meta={'extname': name})), None

@@ -193,6 +193,11 @@ TIC_GAIA_XMATCH = os.path.join(BASE_DIR, env('TIC_GAIA_XMATCH'))
 # installation does not have them, and then they cannot be syndicated:
 VU_FFIEB_DATA = env('VU_FFIEB_DATA', '') and os.path.join(BASE_DIR, env('VU_FFIEB_DATA'))
 
+# a directory with light curve files that were downloaded from MAST in bulk, so that
+# they are not downloaded again (see provenances.mast_data_files), also relative to the
+# project root; empty if this installation has none:
+MAST_DATA = env('MAST_DATA', '') and os.path.join(BASE_DIR, env('MAST_DATA'))
+
 # Timeouts (see .env.example). Remote services get (connect, read) timeouts in
 # seconds; the read timeout is how long a server may send nothing, not how long
 # a request may take as a whole.

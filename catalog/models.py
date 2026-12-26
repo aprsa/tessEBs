@@ -308,8 +308,8 @@ class TIC(models.Model):
 
         return tic
 
-    def syndicate_data(self, data_dir='static/catalog/lc_data', force_overwrite=False, progress=None):
-        return backend.syndicate_data(self, dest_dir=data_dir, force_overwrite=force_overwrite, progress=progress)
+    def syndicate_data(self, data_dir='static/catalog/lc_data', force_overwrite=False, progress=None, prefer_local=False):
+        return backend.syndicate_data(self, dest_dir=data_dir, force_overwrite=force_overwrite, progress=progress, prefer_local=prefer_local)
 
     def attach_spds_to_data(self, data_dir='static/catalog/lc_data', force_overwrite=False, progress=None):
         # the method assumes that provenances are up to date.
