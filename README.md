@@ -73,6 +73,8 @@ docker compose reads `.env` automatically, and so does django when it runs outsi
 | `MYSQL_ROOT_PASSWORD` | required by docker | mariadb root password; only the mariadb container uses it |
 | `DB_HOST` | the local socket | where django finds the database outside docker: a unix socket or a host name; `/tmp/tessEBs/mysqld/mysqld.sock` is the socket of the dockerized mariadb, and without `DB_HOST` django connects to a mariadb installed on the host |
 | `DB_PORT` | `3306` | TCP port of the database; used only when `DB_HOST` is a host name |
+| `VU_FFIEB_DATA` | none | directory with the light curves of the FFI EBs (the VU_FFIEB provenance), which are not at MAST |
+| `MAST_DATA` | none | directory with light curve files that were downloaded from MAST in bulk (see [below](#syndicating-files-that-were-downloaded-in-bulk)) |
 | `TESSEBS_SOURCE` | `git` | where docker gets the code: `git` builds `TESSEBS_REF` of `TESSEBS_REMOTE`; `local` builds the local checkout as it is, uncommitted changes included (development) |
 | `TESSEBS_REMOTE` | `https://github.com/aprsa/tessEBs.git` | repository that docker builds from, such as a fork |
 | `TESSEBS_REF` | `main` | branch (or tag) that docker builds |
@@ -162,6 +164,18 @@ MAST regularly adds high level science products (HLSP); the TESS EB catalog keep
 >>> tics = [eb.tic for eb in ebs]
 >>> for tic in tics:
 ...    tic.update_provenances()
+```
+
+### Syndicating files that were downloaded in bulk
+
+Syndicating a TIC downloads its light curves from MAST. For many TICs it is faster to download the files first and then point `MAST_DATA` (in `.env`) to their directory. The files have to keep the names that MAST gave them, and to be in a subdirectory of their provenance's directory, such as one for each sector: `QLP/s0075/hlsp_qlp_tess_ffi_s0075-0000000123456789_tess_v02_llc.fits`.
+
+A syndication still asks MAST which light curves it has, but only downloads those that are not in `MAST_DATA`. With `prefer_local=True` it does not ask, and takes the files in `MAST_DATA` to be all there are; it still turns to MAST for the provenances of a TIC that `MAST_DATA` has nothing of:
+```python
+>>> from catalog.models import TIC
+>>> tic = TIC.objects.get(tess_id=123456789)
+>>> tic.syndicate_data(prefer_local=True)
+>>> tic.attach_spds_to_data()
 ```
 
 ### Creating or updating static files

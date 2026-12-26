@@ -956,6 +956,29 @@ class ProvenanceFilesTests(SimpleTestCase):
         tglc = self.download('HLSP', 'hlsp_tglc_tess_ffi_gaiaid-4660000000000000000-s0001-cam1-ccd1_tess_v1_llc.fits')
         self.assertEqual(self.files('TGLC'), [tglc])
 
+    def test_files_of_a_neighbor_are_left_out(self):
+        # MAST lists light curves of two Gaia sources for some TICs; both have the same cadences:
+        paths = []
+        for gaia_id, flux in ((4660000000000000000, 100.0), (4660000000000000128, 300.0)):
+            paths.append(self.download('HLSP', f'hlsp_tglc_tess_ffi_gaiaid-{gaia_id}-s0001-cam1-ccd1_tess_v1_llc.fits'))
+            Table({
+                'time': [1325.5, 1325.6], 'aperture_flux': [flux, 3*flux + gaia_id % 1000], 'TESS_flags': [0, 0], 'TGLC_flags': [0, 0],
+            }).write(paths[-1], format='fits', overwrite=True)
+
+        tglc = provenances.get_provenance('TGLC')
+        times, fluxes, _ = tglc.lc(tic=self.tic, files=paths)
+        np.testing.assert_array_equal(times, [1325.5, 1325.6])
+        np.testing.assert_allclose(fluxes, [0.5, 1.5])
+
+        # a source that is not known to be the TIC's counts only if it is the only one:
+        for gaia_id in (None, 4660000000000000999):
+            self.tic.gaia_dr3_id = gaia_id
+            self.assertEqual(tglc.of_tic(paths, self.tic), [])
+            self.assertEqual(tglc.of_tic(paths[:1], self.tic), paths[:1])
+
+        # all files of a provenance that names them by the TIC are the TIC's:
+        self.assertEqual(provenances.get_provenance('QLP').of_tic(['a', 'b'], self.tic), ['a', 'b'])
+
     def test_a_file_downloaded_twice_is_found_once(self):
         first = self.download('HLSP', 'hlsp_qlp_tess_ffi_s0001-0000000025078924_tess_v01_llc.fits')
         self.download('HLSP', 'hlsp_qlp_tess_ffi_s0001-0000000025078924_tess_v01_llc.fits', 'hlsp_qlp_tess_ffi_s0001-0000000025078924_tess_v01_llc-2')
@@ -1009,6 +1032,31 @@ class ProvenanceFilesTests(SimpleTestCase):
         np.testing.assert_array_equal(times, [1517.5, 1517.7])
         np.testing.assert_allclose(fluxes, [4000/4100, 4200/4100])
         self.assertTrue(np.isnan(ferrs).all())
+
+    def pathos(self, sector, fluxes):
+        path = self.download('HLSP', f'hlsp_pathos_tess_lightcurve_tic-0025078924-s{sector:04d}_tess_v1_llc.fits')
+        n = len(fluxes)
+        Table({
+            'TIME': 1300.0 + 27*sector + np.arange(n), 'PSF_FLUX_COR': fluxes, 'AP1_FLUX_COR': np.full(n, 500.0), 'DQUALITY': np.zeros(n, dtype=np.int32),
+        }).write(path, format='fits', overwrite=True)
+        return path
+
+    def test_pathos_cadences_without_a_measurement_are_left_out(self):
+        # PATHOS writes a flux of 1 where it could not measure the star; the mean must not include it either:
+        path = self.pathos(12, [100.0, 1.0, 104.0, 1.0, 96.0])
+        times, fluxes, _ = provenances.get_provenance('PATHOS').lc(tic=self.tic, files=[path])
+        np.testing.assert_array_equal(times, [1624.0, 1626.0, 1628.0])
+        np.testing.assert_allclose(fluxes, [1.0, 1.04, 0.96])
+
+    def test_a_file_without_valid_data_is_left_out(self):
+        good, ones = self.pathos(12, [100.0, 102.0, 98.0]), self.pathos(13, [1.0, 1.0, 1.0])
+        constant, nans = self.pathos(14, [7.0, 7.0, 7.0]), self.pathos(15, [np.nan, np.nan, np.nan])
+        pathos = provenances.get_provenance('PATHOS')
+        times, fluxes, _ = pathos.lc(tic=self.tic, files=[good, ones, constant, nans])
+        np.testing.assert_array_equal(times, [1624.0, 1625.0, 1626.0])
+        np.testing.assert_allclose(fluxes, [1.0, 1.02, 0.98])
+        for column in pathos.lc(tic=self.tic, files=[ones, constant, nans]):
+            self.assertEqual(len(column), 0)
 
     def tess_yso(self, tess_id=25078924, sector=5):
         name = f'hlsp_tess-yso_tess_ffi_s{sector:04d}-tic{tess_id:016d}_tess'
@@ -1750,6 +1798,19 @@ class LightCurvePagesTests(TestCase):
             backend.syndicate_data(self.tic, dest_dir=self.data_dir)
         self.assertEqual(provenance.lc.call_args_list, [mock.call(tic=self.tic, files=['s1_lc.fits', 's2_lc.fits'])] * 2)  # SPOC and QLP
 
+    def test_prefer_local_asks_mast_only_for_what_is_not_there(self):
+        fakes = {name: fake_provenance(name) for name in ('SPOC', 'QLP')}
+        for name, provenance in fakes.items():
+            provenance.local_files = mock.Mock(return_value=['local_lc.fits'] if name == 'SPOC' else [])
+            provenance.download.return_value = ['downloaded_lc.fits']
+            provenance.lc = mock.Mock(side_effect=provenance.lc)
+        for prefer_local, spoc in ((True, 'local_lc.fits'), (False, 'downloaded_lc.fits')):
+            with self.subTest(prefer_local=prefer_local), mock.patch('catalog.provenances.get_provenance', side_effect=fakes.get):
+                backend.syndicate_data(self.tic, dest_dir=self.data_dir, force_overwrite=True, prefer_local=prefer_local)
+                self.assertEqual(fakes['SPOC'].download.called, not prefer_local)
+                self.assertEqual(fakes['SPOC'].lc.call_args, mock.call(tic=self.tic, files=[spoc]))
+                self.assertEqual(fakes['QLP'].lc.call_args, mock.call(tic=self.tic, files=['downloaded_lc.fits']))
+
     def test_up_to_date_file_is_kept(self):
         write_fits(self.fits_file, ['QLP', 'SPOC'])
         self.assertEqual(self.syndicate(), ([], {'QLP': 50, 'SPOC': 50}))
@@ -1904,6 +1965,47 @@ class ProvenanceDownloadTests(SimpleTestCase):
         self.assertEqual(self.download(), [])
         self.mast.download_products.assert_not_called()
 
+    def add_mast_data(self, *files):
+        """A MAST_DATA directory with `files`, (provenance, name) each; returns their paths."""
+        data_dir = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(override_settings(MAST_DATA=data_dir))
+        paths = [f'{data_dir}/{provenance}/s{sector:04d}/{name}' for sector, (provenance, name) in enumerate(files, start=1)]
+        for path in paths:
+            os.makedirs(os.path.dirname(path))
+            open(path, 'w').close()
+        return paths
+
+    def test_only_files_that_are_not_in_mast_data_are_downloaded(self):
+        s1, *_ = self.add_mast_data(('SPOC', self.s1), ('QLP', self.s2))
+        self.mast.download_products.return_value = self.manifest(path='downloaded')
+        self.assertEqual(self.download(), [s1, 'downloaded'])
+        self.assertEqual(self.downloaded(), [self.s2])
+
+    def test_everything_is_downloaded_without_mast_data(self):
+        # such as a network drive that is not mounted
+        self.mast.download_products.return_value = self.manifest(path='downloaded')
+        with override_settings(MAST_DATA='/nonexistent'):
+            self.assertEqual(self.download(), ['downloaded'] * 2)
+
+    def local_files(self, provenance, **ids):
+        return provenances.get_provenance(provenance).local_files(SimpleNamespace(**ids))
+
+    def test_local_files_are_found_by_the_tic(self):
+        s2, s1, *_ = self.add_mast_data(('SPOC', self.s2), ('SPOC', self.s1), ('SPOC', self.s1.replace('123456789', '123456780')), ('QLP', self.s1))
+        self.assertEqual(self.local_files('SPOC', tess_id=123456789), [s1, s2])
+        self.assertEqual(self.local_files('SPOC', tess_id=1), [])
+        self.mast.query_criteria.assert_not_called()
+
+    def test_local_files_are_found_by_the_gaia_source(self):
+        name = 'hlsp_tglc_tess_ffi_gaiaid-{}-s0001-cam1-ccd1_tess_v1_llc.fits'
+        path, _ = self.add_mast_data(('TGLC', name.format(4660000000000000000)), ('TGLC', name.format(4660000000000000128)))
+        self.assertEqual(self.local_files('TGLC', gaia_dr3_id=4660000000000000000), [path])
+        self.assertEqual(self.local_files('TGLC', gaia_dr3_id=None), [])
+
+    def test_only_the_latest_version_of_a_local_qlp_sector_is_used(self):
+        _, new = self.add_mast_data(*(('QLP', f'hlsp_qlp_tess_ffi_s0075-0000000123456789_tess_v0{version}_llc.fits') for version in (1, 2)))
+        self.assertEqual(self.local_files('QLP', tess_id=123456789), [new])
+
 
 class VUFFIEBProvenanceTests(SimpleTestCase):
     """The local light curves of the FFI EBs (provenances.VUFFIEBProvenance)."""
@@ -1919,7 +2021,7 @@ class VUFFIEBProvenanceTests(SimpleTestCase):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         fits.BinTableHDU.from_columns([
             fits.Column('TIME', 'D', array=start + np.arange(5.0)),
-            fits.Column('FLUX', 'E', array=np.full(5, 1 + start / 1000)),
+            fits.Column('FLUX', 'E', array=1 + start / 1000 + 0.001*np.arange(5)),
             fits.Column('FLUX_ERR', 'E', array=np.full(5, 0.01)),
         ]).writeto(path)
         return path
@@ -1939,7 +2041,7 @@ class VUFFIEBProvenanceTests(SimpleTestCase):
             self.add(1, sector=sector, start=start)
         times, fluxes, ferrs = self.read(1)
         np.testing.assert_array_equal(times, [*range(100, 105), *range(200, 205), *range(300, 305)])
-        np.testing.assert_allclose(fluxes, np.repeat([1.1, 1.2, 1.3], 5), rtol=1e-6)  # as given, not normalized again
+        np.testing.assert_allclose(fluxes, np.repeat([1.1, 1.2, 1.3], 5) + np.tile(0.001*np.arange(5), 3), rtol=1e-6)  # as given, not normalized again
         np.testing.assert_allclose(ferrs, 0.01, rtol=1e-6)
 
     def test_a_tic_that_the_data_set_does_not_have(self):
