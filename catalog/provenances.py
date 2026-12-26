@@ -5,7 +5,7 @@ import re
 import string
 import time
 
-from fnmatch import fnmatchcase
+from fnmatch import fnmatchcase, translate
 
 import numpy as np
 
@@ -52,6 +52,23 @@ class Header(str):
     """
 
 
+def mast_data_files(name, pattern):
+    """
+    The light curve files of provenance `name` in settings.MAST_DATA whose names match
+    the glob `pattern`. That is a directory of files that were downloaded from MAST in
+    bulk: they are in <provenance>/<subdirectory>/, with any subdirectories (such as one
+    for each sector), and keep the names that MAST gave them.
+
+    Returns
+    -------
+    list of str
+        Paths of the files; empty without the directory.
+    """
+    if not settings.MAST_DATA:
+        return []
+    return glob.glob(os.path.join(glob.escape(settings.MAST_DATA), name, '*', pattern))
+
+
 class Provenance:
     """
     Base class for light curve provenances. Each subclass is a manifest that
@@ -76,6 +93,9 @@ class Provenance:
         added to the time column to convert it to BTJD (BJD-2457000).
     flux_in_ppm : bool
         flux and its uncertainty are relative deviations in ppm.
+    no_flux : float or None
+        value that the flux column holds in cadences without a measurement, if the
+        provenance uses one (NaNs always count as such); these cadences are left out.
     """
     name = 'generic'
     filename = None
@@ -83,6 +103,7 @@ class Provenance:
     object_id = 'tess_id'
     time_offset = 0.0
     flux_in_ppm = False
+    no_flux = None
 
     def __init__(self):
         pass
@@ -95,6 +116,22 @@ class Provenance:
         """
         return list(names)
 
+    def of_tic(self, paths, tic):
+        """
+        Those of the light curve files `paths`, which MAST lists for a TIC, that are of
+        the TIC's own Gaia source, where files are named by it: MAST can list a close
+        neighbor's too. If the files are of several sources and none is known to be the
+        TIC's, there is no telling which one is, and none of them are returned.
+        """
+        if self.object_id == 'tess_id':
+            return list(paths)
+
+        pattern = re.compile(translate(re.sub(r'{id[^}]*}', 'OBJECTID', self.filename)).replace('OBJECTID', r'(\d+)'))
+        ids = {path: int(pattern.match(os.path.basename(path))[1]) for path in paths}
+        if len(set(ids.values())) < 2:
+            return list(paths)
+        return [path for path in paths if ids[path] == getattr(tic, self.object_id)]
+
     def download(self, tess_id, download_dir='static/catalog', progress=None):
         """
         Downloads this provenance's light curves of a TIC from MAST into
@@ -102,6 +139,8 @@ class Provenance:
         follow them and a file that times out can be tried again on its own.
         Files that were downloaded before are kept (astroquery compares their
         sizes with MAST's), so a download that failed continues where it stopped.
+        Files that settings.MAST_DATA has (see mast_data_files) are not downloaded
+        either; they are used where they are.
 
         Each MAST observation names its light curve file. The observations' full
         product lists say no more about it, and take MAST 10 s or more to put together.
@@ -138,6 +177,9 @@ class Provenance:
         paths = []
         for done, product in enumerate(products):
             progress.advance(done)
+            if local := mast_data_files(self.name, product[0]):
+                paths.append(local[0])
+                continue
             product = Table(rows=[product], names=('productFilename', 'dataURI', 'obs_collection', 'obs_id'))
             paths.append(self._download_file(product, download_dir, progress))
         progress.advance(total)
@@ -164,6 +206,18 @@ class Provenance:
                 time.sleep(settings.MAST_RETRY_DELAY)
 
         raise DownloadError(f'MAST did not deliver {filename} in {attempts} attempts; the last error was: {error}')
+
+    def local_files(self, tic):
+        """
+        Finds a TIC's light curve files in settings.MAST_DATA (see mast_data_files) by the
+        TIC or Gaia ID in their names. MAST is not asked whether it has more of them.
+        """
+        object_id = getattr(tic, self.object_id)
+        if object_id is None:
+            return []
+
+        by_name = {os.path.basename(f): f for f in mast_data_files(self.name, self.filename.format(id=object_id))}
+        return [by_name[name] for name in self.current(sorted(by_name))]
 
     def files(self, tic, data_dir='static/catalog/mastDownload'):
         """
@@ -228,7 +282,9 @@ class Provenance:
     def lc(self, tic, data_dir='static/catalog/mastDownload', files=None, **kwargs):
         """
         Reads a TIC's light curve from `files`, the paths that download() returned,
-        or from those that files() finds in `data_dir` if not given.
+        or from those that files() finds in `data_dir` if not given. Files of another
+        star (see of_tic) are left out, and so are files without valid data, i.e. whose
+        usable fluxes are all the same.
 
         Returns
         -------
@@ -240,7 +296,7 @@ class Provenance:
 
         all_times, all_fluxes, all_ferrs = [], [], []
 
-        for fits_file in self.files(tic, data_dir=data_dir) if files is None else files:
+        for fits_file in self.files(tic, data_dir=data_dir) if files is None else self.of_tic(files, tic):
             with fits.open(fits_file) as hdul:
                 try:
                     data = hdul[self.fits_extension].data
@@ -252,6 +308,9 @@ class Provenance:
                 fluxes = self._column(data, self.cols['flux'], fits_file)
                 ferrs = self._errors(hdul, data, fits_file)
                 good = self._good_cadences(data)
+
+            if self.no_flux is not None:
+                good &= fluxes != self.no_flux
 
             if self.flux_in_ppm:
                 fluxes = 1.0 + 1e-6 * fluxes
@@ -267,7 +326,11 @@ class Provenance:
                     mask &= np.isfinite(ferrs)
                 times, fluxes, ferrs = times[mask], fluxes[mask], ferrs[mask]
 
-            if normalize and len(fluxes) > 0:
+            valid = fluxes[np.isfinite(fluxes)]
+            if len(valid) == 0 or (len(valid) > 1 and np.ptp(valid) == 0):
+                continue
+
+            if normalize:
                 mean_flux = np.nanmean(fluxes)
                 ferrs /= mean_flux
                 fluxes /= mean_flux
@@ -276,7 +339,7 @@ class Provenance:
             all_fluxes.append(fluxes)
             all_ferrs.append(ferrs)
 
-        if len(all_times) == 0:  # MAST has no files of this provenance, or they could not be read
+        if len(all_times) == 0:  # MAST has no files of this provenance, or none with valid data
             return np.array([]), np.array([]), np.array([])
 
         all_times = np.concatenate(all_times)
@@ -496,7 +559,8 @@ class PathosProvenance(Provenance):
         'project': 'TESS',
         'provenance_name': 'PATHOS',
     }
-    # PATHOS provides no flux uncertainties:
+    # PATHOS provides no flux uncertainties. Fluxes are in e-/s, and exactly 1 where a star could not be measured:
+    no_flux = 1.0
     cols = {
         'time': 'TIME',
         'flux': ['PSF_FLUX_COR', 'AP1_FLUX_COR'],
