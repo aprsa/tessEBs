@@ -1,10 +1,15 @@
 import contextlib
+import csv
+import glob
 import importlib
 import os
 import re
 import sqlite3
+import subprocess
+import sys
 import tempfile
-from datetime import date, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone as tz
 from types import SimpleNamespace
 from unittest import mock
 
@@ -14,6 +19,7 @@ from astropy.io import fits
 from astropy.table import MaskedColumn, Table
 from astroquery.exceptions import TimeoutError as AstroqueryTimeout
 from astroquery.simbad import conf as simbad_conf
+from axes.models import AccessAttempt
 from bokeh.util.paths import bokehjs_path
 from django.apps import apps
 from django.conf import settings
@@ -35,7 +41,8 @@ from scipy.signal import lombscargle
 from tessEBs import settings as project_settings
 
 from . import backend, geometry, jobs, pipeline, provenances
-from .models import EB, TIC, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Origin, Provenance, Sector
+from .client import client_address
+from .models import EB, TIC, Comment, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Origin, Provenance, Sector
 from .progress import Progress
 from .views import SearchResultsView
 
@@ -195,14 +202,14 @@ class EBHistoryTests(TestCase):
         form.save_m2m()
 
     def test_admin_change_is_recorded(self):
-        sector = make_sector(1)
-        self._admin_edit(in_catalog='', source='FFI', sectors=[sector.pk])
+        other = Origin.objects.create(name='other')
+        self._admin_edit(in_catalog='', source='FFI', origin=[self.origin.pk, other.pk])
 
         entry = self.eb.history.get()
         self.assertEqual(entry.username, 'curator')
         self.assertIn('in_catalog: True -> False', entry.description)
         self.assertIn('source: LCF -> FFI', entry.description)
-        self.assertIn('sectors: none -> 1', entry.description)
+        self.assertIn('origin: test -> test, other', entry.description)
 
     def test_admin_change_page_shows_history(self):
         self.eb.add_history('period doubled', username='curator')
@@ -211,6 +218,34 @@ class EBHistoryTests(TestCase):
         response = self.client.get(reverse('admin:catalog_eb_change', args=[self.eb.pk]))
         self.assertContains(response, 'period doubled')
         self.assertNotContains(response, 'entry of another EB')  # history is not offered as an editable field
+
+    def test_admin_pages_do_not_list_every_tic_and_ephemeris(self):
+        self.client.force_login(self.user)
+        comment = Comment.objects.create(author='curator', timestamp=timezone.now(), tic=self.tic, eb=self.eb, ephem=self.eph1)
+        for name, pk in (('eb', self.eb.pk), ('ephemeris', self.eph1.pk), ('comment', comment.pk), ('tic', self.tic.pk)):
+            for url in (reverse(f'admin:catalog_{name}_change', args=[pk]), reverse(f'admin:catalog_{name}_add')):
+                with self.subTest(url=url):
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertNotContains(response, '987654321')
+        # the TIC and ephemeris that the EB has are selected:
+        response = self.client.get(reverse('admin:catalog_eb_change', args=[self.eb.pk]))
+        for selected in (self.tic, self.eph1):
+            self.assertContains(response, f'<option value="{selected.pk}" selected>{selected}</option>', html=True)
+
+    def test_admin_looks_up_ephemerides_by_tess_id(self):
+        self.client.force_login(self.user)
+        for field, found in (('ephemeris', [self.eph1, self.eph2]), ('tic', [self.tic])):
+            with self.subTest(field=field):
+                response = self.client.get(reverse('admin:autocomplete'), {'app_label': 'catalog', 'model_name': 'eb', 'field_name': field, 'term': '12345'})
+                self.assertEqual({result['text'] for result in response.json()['results']}, {str(obj) for obj in found})
+
+    def test_admin_refuses_a_period_that_is_not_positive(self):
+        for period in (0, -0.0159, float('inf'), float('nan')):
+            with self.subTest(period=period), self.assertRaisesMessage(ValidationError, 'The period must be a positive number.'):
+                Ephemeris(tic=self.tic, source=self.eph1.source, bjd0=1000.0, period=period).full_clean()
+        for period in (1e-3, None):  # it can be unknown
+            Ephemeris(tic=self.tic, source=self.eph1.source, bjd0=1000.0, period=period, triage_username='curator').full_clean()
 
     def test_admin_save_without_changes_is_not_recorded(self):
         self._admin_edit()
@@ -312,6 +347,14 @@ class EBIngestTests(TestCase):
 
         eb = self._ingest(period=5.0)
         self.assertEqual(eb.signal_id, 4)
+
+    def test_sectors_go_to_the_tic(self):
+        sectors = [make_sector(sector_id) for sector_id in (1, 2, 3)]
+        self._ingest(period=1.5, sectors=sectors[:1])  # the first signal
+        self._ingest(period=5.0, sectors=sectors[:2])  # another one
+        self.assertEqual(set(self.tic.sectors.all()), set(sectors[:2]))
+        self._ingest(period=1.5 + 1e-4, sectors=sectors)  # refused: a duplicate
+        self.assertEqual(set(self.tic.sectors.all()), set(sectors[:2]))
 
     def test_force_adding_adds_new_signal(self):
         existing = EB(tic=self.tic, in_catalog=True)
@@ -644,19 +687,19 @@ class SearchTests(TestCase):
     def setUpTestData(cls):
         source = EphemerisSource.objects.create(model='manual', author='A. Curator')
         sectors = {sector_id: make_sector(sector_id) for sector_id in (1, 2, 3, 97)}
-        # TESS ID, Tmag, periods, sectors the TIC was observed in, sectors stored with its EBs:
-        for tess_id, Tmag, periods, observed, ingested in (
-            (91961, 9.0, (1.5, 3.0), (1, 2, 97), ()),
-            (191961, 8.0, (2.0,), (3,), (1,)),
-            (919610, 8.0, (2.5,), (), (97,)),
-            (5, 7.0, (4.0,), (2,), ()),
+        # TESS ID, Tmag, periods, sectors the TIC was observed in:
+        for tess_id, Tmag, periods, observed in (
+            (91961, 9.0, (1.5, 3.0), (97, 1, 2)),
+            (191961, 8.0, (2.0,), (3,)),
+            (919610, 8.0, (2.5,), ()),
+            (5, 7.0, (4.0,), (2,)),
         ):
             tic = TIC.objects.create(tess_id=tess_id, Tmag=Tmag)
-            tic.sectors.add(*(sectors[s] for s in observed))
+            for sector_id in observed:  # one by one, so that they are stored in this order
+                tic.sectors.add(sectors[sector_id])
             for signal_id, period in enumerate(periods, start=1):
                 ephemeris = Ephemeris.objects.create(tic=tic, source=source, bjd0=1000.0, period=period)
-                eb = EB.objects.create(tic=tic, signal_id=signal_id, in_catalog=True, ephemeris=ephemeris)
-                eb.sectors.add(*(sectors[s] for s in ingested))
+                EB.objects.create(tic=tic, signal_id=signal_id, in_catalog=True, ephemeris=ephemeris)
 
     def search(self, **params):
         response = self.client.get(reverse('search_results'), params)
@@ -710,11 +753,13 @@ class SearchTests(TestCase):
 
     def test_sector_filters_use_the_observed_sectors(self):
         _, found = self.search(tic__sectors__sector_id_min='97')
-        self.assertEqual(found, [(91961, 1), (91961, 2)])  # not 919610, whose EB alone lists sector 97
+        self.assertEqual(found, [(91961, 1), (91961, 2)])
         _, found = self.search(tic__sectors__sector_id_min='2', tic__sectors__sector_id_max='3')
         self.assertEqual(found, [(5, 1), (91961, 1), (91961, 2), (191961, 1)])
         _, found = self.search(nsectors_min='2')
         self.assertEqual(found, [(91961, 1), (91961, 2)])
+        _, found = self.search(nsectors_max='0')
+        self.assertEqual(found, [(919610, 1)])
         # TIC 91961 matches the sector filter in three sectors, which must not inflate its count of three:
         _, found = self.search(tic__sectors__sector_id_min='1', nsectors_min='3', nsectors_max='3')
         self.assertEqual(found, [(91961, 1), (91961, 2)])
@@ -726,6 +771,49 @@ class SearchTests(TestCase):
     def test_csv_lists_the_observed_sectors(self):
         response, _ = self.search(display_format='csv', c=['tic__tess_id', 'sectors'], tic__tess_id_min='191961', tic__tess_id_max='191961')
         self.assertRegex(response.content.decode(), r'0000191961,\s*3,')
+
+    def test_every_list_has_the_sectors_of_the_tic_in_order(self):
+        # the main page, the search results, the csv and the MAST export:
+        self.assertContains(self.client.get(reverse('main')), '<td> 1, 2, 97 </td>', count=2)
+        self.assertContains(self.search(tic='91961', c=['sectors'])[0], '<td> 1, 2, 97 </td>', count=2)
+        self.assertContains(self.search(display_format='csv', c=['sectors'])[0], '1;2;97,', count=2)
+        header, *rows = csv.reader(self.client.get(reverse('mast_export')).content.decode().splitlines())
+        self.assertEqual((header[0], header[1], header[-1]), ('tess_id', 'signal_id', 'sectors'))
+        self.assertEqual([(row[0], row[1], row[-1]) for row in rows], [
+            ('91961', '1', '1,2,97'), ('91961', '2', '1,2,97'), ('191961', '1', '3'), ('919610', '1', ''), ('5', '1', '2'),
+        ])
+
+    def test_lists_take_as_many_queries_for_more_ebs(self):
+        everything = {'c': SearchResultsView.columns}
+        pages = (
+            (reverse('main'), {}), (reverse('mast_export'), {}), (reverse('search_results'), {'tic': '9'}),
+            (reverse('search_results'), everything), (reverse('search_results'), {**everything, 'display_format': 'csv'}),
+        )
+
+        def queries():
+            counts = []
+            for url, params in pages:
+                with CaptureQueriesContext(connection) as captured:
+                    self.assertEqual(self.client.get(url, params).status_code, 200)
+                counts.append(len(captured))
+            return counts
+
+        before = queries()
+        self.assertLessEqual(max(before), 5)
+        provenance = Provenance.objects.create(name='QLP')
+        for tess_id in range(9000, 9020):
+            tic = TIC.objects.create(tess_id=tess_id)
+            tic.sectors.add(*Sector.objects.all())
+            tic.provenances.add(provenance)
+            ephemeris = Ephemeris.objects.create(tic=tic, source=EphemerisSource.objects.get(), period=1.0)
+            EB.objects.create(tic=tic, in_catalog=True, ephemeris=ephemeris)
+        self.assertEqual(queries(), before)
+
+    def test_csv_dates_around_new_year(self):
+        # these days are in the ISO week of the other year:
+        EB.objects.filter(tic__tess_id=5).update(date_added=datetime(2027, 1, 1, 12, tzinfo=tz.utc), date_modified=datetime(2024, 12, 30, 12, tzinfo=tz.utc))
+        response, _ = self.search(display_format='csv', c=['date_added', 'date_modified'], tic__tess_id_max='5')
+        self.assertRegex(response.content.decode(), r'2027-01-01 12:00:00,\s*2024-12-30 12:00:00,')
 
     def test_csv_header_lines_up_with_the_rows(self):
         TIC.objects.filter(tess_id=191961).update(glon=10.0, glat=-20.0)
@@ -1677,15 +1765,24 @@ class LightCurvePagesTests(TestCase):
                 self.assertEqual(status, 404)
                 self.assertEqual(data['error'], f'TIC {tess_id} has no stored {provenance} periodogram')
 
-    def add_ephem(self, tess_id=123456789):
+    def add_ephem(self, tess_id=123456789, **changes):
         """Commits an ephemeris as the ephemerides page does; plots go to the temporary directory."""
         self.enterContext(contextlib.chdir(self.data_dir))
         self.client.force_login(self.user)
         response = self.client.post(reverse('add_ephemeris'), {
             'tess_id': tess_id, 't0': 1325.5, 'period': 2.25, 'model': 'manual',
-            'version': 'n/a', 'reference': 'none', 'attribution': 'self',
+            'version': 'n/a', 'reference': 'none', 'attribution': 'self', **changes,
         }, content_type='application/json')
         return response.status_code, response.json()
+
+    def test_ephem_add_refuses_a_bad_period_or_t0(self):
+        for changes, message in (
+            ({'period': 0}, 'the period must be positive.'), ({'period': -0.0159}, 'the period must be positive.'),
+            ({'period': None}, 'period must be a number.'), ({'period': 'abc'}, 'period must be a number.'), ({'t0': None}, 't0 must be a number.'),
+        ):
+            with self.subTest(**changes):
+                self.assertEqual(self.add_ephem(**changes), (400, {'status': 'failure', 'error': message}))
+        self.assertFalse(Ephemeris.objects.exists())
 
     def test_ephem_add_with_one_provenance(self):
         # the plot used to fail for a single provenance, after the ephemeris was stored:
@@ -2236,6 +2333,124 @@ class JobTests(TestCase):
         response = self.client.get(reverse('details', kwargs={'tess_id': self.tic.tess_id}))
         self.assertNotContains(response, '<dialog id="job-dialog"')
         self.assertEqual(response.context['running_jobs'], [])
+
+
+class PlotTests(SimpleTestCase):
+    """The plots, which jobs and requests can make at the same time in threads of one process."""
+
+    def make_plots(self, static_dir, tess_id):
+        """Makes every plot of a star whose light curve is unlike that of any other `tess_id`."""
+        times = np.linspace(0.0, 30.0, 400)
+        lc = np.rec.fromarrays([times, 1 + tess_id * np.sin(times * tess_id)], names='times,fluxes')
+        spd = np.rec.fromarrays([times + 0.1, np.exp(-((times - tess_id) / 2)**2) + 1e-3], names='periods,powers')
+        tic = TIC(tess_id=tess_id)
+        tic.get_lightcurve = lambda provenance: {provenance: lc}
+        tic.get_spd = lambda provenance: {provenance: spd}
+        tic.create_static_files(static_dir=static_dir, provenance='QLP')
+        EB(tic=tic, ephemeris=Ephemeris(tic=tic, bjd0=1.0, period=tess_id)).create_static_files(static_dir=static_dir, provenance='QLP')
+        backend.plot_plc(f'{static_dir}/triage/{tess_id}.png', {'QLP': lc, 'SPOC': lc}, 1.0, tess_id, title=f'TIC {tess_id}')
+
+    def test_plots_made_at_the_same_time_are_not_mixed_up(self):
+        plots = {}
+        for workers in (1, 4):
+            static_dir = self.enterContext(tempfile.TemporaryDirectory())
+            for name in ('lc_figs', 'spd_figs', 'triage'):
+                os.mkdir(os.path.join(static_dir, name))
+            with ThreadPoolExecutor(workers) as threads:
+                list(threads.map(self.make_plots, [static_dir] * 8, range(1, 9)))
+            plots[workers] = {}
+            for path in glob.glob(f'{static_dir}/*/*.png'):
+                with open(path, 'rb') as f:
+                    plots[workers][os.path.relpath(path, static_dir)] = f.read()
+        self.assertEqual(len(plots[1]), 8 * 5)
+        self.assertEqual({name for name, plot in plots[4].items() if plot != plots[1][name]}, set())
+
+
+class LoginTests(TestCase):
+    """Failed logins are limited by the address they come from, for two hours."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user('curator', password='right', is_staff=True)
+
+    def login(self, password, address='198.51.100.7', url='login', forwarded='(null), {}'):
+        """Logs in as the reverse proxy forwards it; returns the response."""
+        self.client.logout()
+        data = {'username': 'curator', 'password': password}
+        return self.client.post(reverse(url), data, REMOTE_ADDR='172.18.0.1', HTTP_X_FORWARDED_FOR=forwarded.format(address))
+
+    def assert_logged_in(self, response, logged_in=True):
+        self.assertEqual(response.status_code == 302 and '_auth_user_id' in self.client.session, logged_in)
+
+    def test_logins_are_refused_after_five_failures(self):
+        for _ in range(4):
+            self.assertContains(self.login('wrong'), "Your username and password didn't match.")
+        for password in ('wrong', 'right'):
+            with self.subTest(password=password):
+                response = self.login(password)
+                self.assertContains(response, 'There were 5 failed attempts to log in from your address', status_code=429)
+                self.assertContains(response, 'disabled for 2 hours', status_code=429)
+                self.assert_logged_in(response, False)
+        self.assert_logged_in(self.login('right', url='admin:login'), False)
+        self.assert_logged_in(self.login('right', address='198.51.100.8'))  # others can still log in
+
+        # two hours after the last attempt, it is over:
+        AccessAttempt.objects.update(attempt_time=timezone.now() - timedelta(hours=2, seconds=1))
+        self.assert_logged_in(self.login('right'))
+
+    def test_a_login_clears_the_failures(self):
+        for _ in range(2):
+            for _ in range(4):
+                self.login('wrong')
+            self.assert_logged_in(self.login('right'))
+
+    def test_a_made_up_address_does_not_help(self):
+        for number in range(4):
+            self.login('wrong', forwarded=f'192.0.2.{number}, {{}}')
+        self.assertEqual(self.login('wrong', forwarded='192.0.2.9, {}').status_code, 429)
+
+    def test_failures_are_stored_without_the_password(self):
+        self.login('a mistyped secret')
+        attempt = AccessAttempt.objects.get()
+        self.assertEqual(attempt.ip_address, '198.51.100.7')
+        self.assertNotIn('secret', attempt.post_data)
+
+    def test_client_address(self):
+        for forwarded, address in (
+            ('(null), 198.51.100.7', '198.51.100.7'), ('192.0.2.1, 2001:db8::7', '2001:db8::7'), ('198.51.100.7', '198.51.100.7'),
+            ('', '127.0.0.1'), ('(null)', '127.0.0.1'), ('192.0.2.1, nonsense', '127.0.0.1'),
+        ):
+            with self.subTest(forwarded=forwarded):
+                self.assertEqual(client_address(RequestFactory().get('/', HTTP_X_FORWARDED_FOR=forwarded)), address)
+        self.assertEqual(client_address(RequestFactory().get('/')), '127.0.0.1')
+
+    def test_lost_passwords_go_to_the_administrator(self):
+        response = self.client.get(reverse('login'))
+        self.assertContains(response, 'Lost your password? Please contact the administrator.')
+        self.client.force_login(self.user)
+        for page in (response, self.client.get(reverse('profile'))):
+            self.assertNotRegex(page.content.decode(), 'password_reset|reset-password')
+
+    def test_banner_buttons_work_from_every_page(self):
+        for logged_in in (False, True):
+            if logged_in:
+                self.client.force_login(self.user)
+            html = self.client.get(reverse('login')).content.decode()  # not at the top level, so relative links break
+            addresses = re.findall(r"""<button onclick="location.href='([^']*)'">""", html)
+            self.assertIn('/search', addresses)
+            for address in addresses:
+                with self.subTest(address=address, logged_in=logged_in):
+                    self.assertTrue(address.startswith('/'))
+                    self.assertEqual(self.client.get(address, follow=True).status_code, 200)
+
+    def test_cookies_are_for_https_only(self):
+        def flags(debug):
+            """The two settings, as read in debug mode or not."""
+            code = 'from tessEBs import settings as s; print(s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE)'
+            env = {**os.environ, 'DJANGO_DEBUG': debug}
+            return subprocess.run([sys.executable, '-c', code], env=env, cwd=settings.BASE_DIR, capture_output=True, text=True, check=True).stdout.split()
+
+        self.assertEqual((flags('0'), flags('1')), (['True', 'True'], ['False', 'False']))
 
 
 class NewsTests(TestCase):

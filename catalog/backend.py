@@ -4,7 +4,6 @@ import re
 import sqlite3
 import numpy as np
 import time
-import matplotlib.pyplot as plt
 from contextlib import closing
 
 from astroquery.exceptions import RemoteServiceError
@@ -15,6 +14,8 @@ from astropy.io import fits
 from astropy.table import Table
 from django.conf import settings
 from django.utils.text import get_text_list
+from matplotlib import rcParams
+from matplotlib.figure import Figure
 
 from . import geometry
 from . import provenances
@@ -539,6 +540,20 @@ def fit_geometry(tess_id, ephemeris, provenance=None, time_ranges=None, data_dir
     raise ValueError(f'TIC {tess_id:010d} has no usable {provenance or "syndicated"} light curve' + (' from these times.' if time_ranges is not None else '.'))
 
 
+def new_plot(xlabel, ylabel, title='', figsize=(8, 5)):
+    """
+    Starts a plot; returns its matplotlib Figure and Axes. The site can make plots of
+    several stars at the same time, in threads, so they cannot be made with pyplot: it
+    has one current figure for the whole process, which the threads would all draw on.
+    """
+    fig = Figure(figsize=figsize)
+    ax = fig.add_subplot()
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    return fig, ax
+
+
 def plot_plc(filename, data, bjd0, period, pshift=0.0, title=None, xlabel='Phase', ylabel='Normalized Flux'):
     """
     Plot the phased light curve.
@@ -567,13 +582,10 @@ def plot_plc(filename, data, bjd0, period, pshift=0.0, title=None, xlabel='Phase
     None
     """
 
-    plt.figure('plc', figsize=(8, 5))
-    plt.xlabel(xlabel or 'Phase')
-    plt.ylabel(ylabel or 'Flux')
-    plt.title(title or '')
+    fig, ax = new_plot(xlabel or 'Phase', ylabel or 'Flux', title=title or '')
 
     # Get a color cycle from matplotlib
-    prop_cycle = plt.rcParams['axes.prop_cycle']
+    prop_cycle = rcParams['axes.prop_cycle']
     colors = prop_cycle.by_key()['color']
 
     for i, (provenance, prov_data) in enumerate(data.items()):
@@ -584,10 +596,9 @@ def plot_plc(filename, data, bjd0, period, pshift=0.0, title=None, xlabel='Phase
         phases = bjd2phase(times, bjd0, period, pshift=pshift)
 
         # Plot all points with the same color for consistency
-        plt.plot(phases, fluxes, '.', label=provenance, color=color)
-        plt.plot(phases[phases > 0.4]-1.0, fluxes[phases > 0.4], '.', color=color)
-        plt.plot(phases[phases < -0.4]+1.0, fluxes[phases < -0.4], '.', color=color)
+        ax.plot(phases, fluxes, '.', label=provenance, color=color)
+        ax.plot(phases[phases > 0.4]-1.0, fluxes[phases > 0.4], '.', color=color)
+        ax.plot(phases[phases < -0.4]+1.0, fluxes[phases < -0.4], '.', color=color)
 
-    plt.legend()
-    plt.savefig(filename)
-    plt.close()
+    ax.legend()
+    fig.savefig(filename)

@@ -10,7 +10,6 @@
     Hello, {{ user }}! What would you like to do? <br><br>
     <button onclick="location.href='/'">Go to main page</button>
     <button onclick="location.href='{% url "change_password" %}'">Change password</button>
-    <button onclick="location.href='{% url "reset_password" %}'">Reset password</button>
     <form method="post" action="{% url 'goodbye' %}" class="inline">
         {% csrf_token %}
         <button type="submit">Logout</button>

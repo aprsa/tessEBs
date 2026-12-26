@@ -27,7 +27,7 @@
                 {% if user.is_authenticated %}
                     <button onclick="location.href='/'">Home</button>
                     <button onclick="location.href='/news'">News</button>
-                    <button onclick="location.href='search'">Search</button>
+                    <button onclick="location.href='/search'">Search</button>
                     <button onclick="location.href='/accounts/profile'">Profile</button>
                     <form method="post" action="{% url 'goodbye' %}" class="inline">
                         {% csrf_token %}
@@ -36,7 +36,7 @@
                 {% else %}
                     <button onclick="location.href='/'">Home</button>
                     <button onclick="location.href='/news'">News</button>
-                    <button onclick="location.href='search'">Search</button>
+                    <button onclick="location.href='/search'">Search</button>
                     <button onclick="location.href='/accounts/login'">Login</button>
                 {% endif %}
             </div>

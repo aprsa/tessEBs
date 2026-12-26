@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
 from . import backend
@@ -11,7 +12,6 @@ import logging
 import os
 import uuid
 import numpy as np
-import matplotlib.pyplot as plt
 from astropy.io import fits
 from astropy.table import Table
 from typing import TYPE_CHECKING
@@ -494,20 +494,14 @@ class TIC(models.Model):
                 if len(data[provenance]) <= 1:
                     continue
 
-                plt.figure('lcfig', figsize=(16, 5))
-                plt.xlabel('Truncated Barycentric Julian Date')
-                plt.ylabel('Normalized PDC flux')
-                plt.plot(data[provenance]['times'], data[provenance]['fluxes'], 'b.')
-                plt.savefig(fname)
-                plt.close()
+                fig, ax = backend.new_plot('Truncated Barycentric Julian Date', 'Normalized PDC flux', figsize=(16, 5))
+                ax.plot(data[provenance]['times'], data[provenance]['fluxes'], 'b.')
+                fig.savefig(fname)
 
                 flt = data[provenance]['times'] < data[provenance]['times'][0] + 10  # first 10 days of data
-                plt.figure('zlcfig', figsize=(16, 5))
-                plt.xlabel('Truncated Barycentric Julian Date')
-                plt.ylabel('Normalized PDC flux')
-                plt.plot(data[provenance]['times'][flt], data[provenance]['fluxes'][flt], 'b.')
-                plt.savefig(f'{static_dir}/lc_figs/tic{self.tess_id:010d}.{provenance}.zlc.png')
-                plt.close()
+                fig, ax = backend.new_plot('Truncated Barycentric Julian Date', 'Normalized PDC flux', figsize=(16, 5))
+                ax.plot(data[provenance]['times'][flt], data[provenance]['fluxes'][flt], 'b.')
+                fig.savefig(f'{static_dir}/lc_figs/tic{self.tess_id:010d}.{provenance}.zlc.png')
 
         if plot_spd:
             for provenance in provenances:
@@ -522,13 +516,10 @@ class TIC(models.Model):
                 if np.all(np.isnan(data[provenance]['powers'])):
                     continue
 
-                plt.figure('spfig', figsize=(8, 5))
-                plt.yscale('log')
-                plt.xlabel('Period [d]')
-                plt.ylabel('Lomb-Scargle power (log scale)')
-                plt.plot(data[provenance]['periods'], data[provenance]['powers'], 'b-')
-                plt.savefig(f'{static_dir}/spd_figs/tic{self.tess_id:010d}.{provenance}.spd.png')
-                plt.close()
+                fig, ax = backend.new_plot('Period [d]', 'Lomb-Scargle power (log scale)')
+                ax.set_yscale('log')
+                ax.plot(data[provenance]['periods'], data[provenance]['powers'], 'b-')
+                fig.savefig(fname)
 
     def prep_for_triage(self, static_dir='static/catalog', filelist=None, ephemerides=None):
         # under review.
@@ -717,6 +708,18 @@ class HistoryEntry(models.Model):
 
 
 class EBQuerySet(models.QuerySet):
+    def with_related(self, *names):
+        """
+        The EBs with their TICs and ephemerides, for pages that list many of them:
+        everything is read at once, instead of with separate queries for each EB. Of
+        the lists that a TIC has, `names` are read: 'sectors' (in order), 'provenances'.
+        """
+        lists = {
+            'sectors': models.Prefetch('tic__sectors', Sector.objects.only('sector_id').order_by('sector_id')),
+            'provenances': 'tic__provenances',
+        }
+        return self.select_related('tic', 'ephemeris').prefetch_related(*(lists[name] for name in names))
+
     def shown(self):
         """
         The EBs that the pages show by default: those in the catalog, and those of
@@ -742,7 +745,6 @@ class EBQuerySet(models.QuerySet):
 class EB(models.Model):
     tic = models.ForeignKey('catalog.TIC', on_delete=models.PROTECT)
     origin = models.ManyToManyField(Origin)
-    sectors = models.ManyToManyField(Sector, blank=True)
     signal_id = models.IntegerField('signal id', default=1)
     in_catalog = models.BooleanField('in catalog')
 
@@ -811,9 +813,9 @@ class EB(models.Model):
         * an EB whose period is within `tol` of an existing EB's period is
           refused;
         * otherwise, if the TIC has an EB without a period, that EB is taken
-          to be this signal: its ephemeris is filled in, `origin` and `sectors`
-          are added to it, and this instance is reloaded as that EB. The other
-          fields of the existing EB are kept;
+          to be this signal: its ephemeris is filled in, `origin` is added to
+          it, and this instance is reloaded as that EB. The other fields of the
+          existing EB are kept;
         * otherwise the EB is saved as a new signal, numbered after the
           highest existing signal id.
 
@@ -826,7 +828,8 @@ class EB(models.Model):
         origin : Origin, optional
             Origin to add to the EB.
         sectors : iterable of Sector, optional
-            Sectors to add to the EB.
+            Sectors to add to the EB's TIC, which holds the sectors of all of
+            its EBs; none are added if the EB is refused.
         tol : float, optional
             Tolerance, in days, for two periods to be the same signal;
             default 1e-3.
@@ -837,7 +840,7 @@ class EB(models.Model):
 
         RECOGNIZED_KWARGS = [
             'origin',        # add an origin to the EB (Origin instance)
-            'sectors',
+            'sectors',       # add sectors to the EB's TIC (Sector instances)
             'tol',
             'force_adding'
         ]
@@ -854,7 +857,7 @@ class EB(models.Model):
         if not ingest or existing_eb:
             super().save(*args, **kwargs)
             if ingest:
-                self.sectors.add(*sectors)
+                self.tic.sectors.add(*sectors)
                 if origin is not None:
                     self.origin.add(origin)
             return
@@ -865,7 +868,7 @@ class EB(models.Model):
         # the first EB of a TIC is saved irrespective of whether the period is known:
         if not siblings:
             super().save(*args, **kwargs)
-            self.sectors.add(*sectors)
+            self.tic.sectors.add(*sectors)
             if origin is not None:
                 self.origin.add(origin)
             return
@@ -890,7 +893,7 @@ class EB(models.Model):
                         old_ephem = entry.ephemeris
                         entry.ephemeris = self.ephemeris
                         entry.save()
-                        entry.sectors.add(*sectors)
+                        self.tic.sectors.add(*sectors)
                         if origin is not None:
                             entry.origin.add(origin)
                         old = f'{old_ephem} ({old_ephem.source})' if old_ephem else 'none'
@@ -904,7 +907,7 @@ class EB(models.Model):
         # a new signal; numbered after the highest signal id, as signals may have been deleted:
         self.signal_id = max(entry.signal_id for entry in siblings) + 1
         super().save(*args, **kwargs)
-        self.sectors.add(*sectors)
+        self.tic.sectors.add(*sectors)
         if origin is not None:
             self.origin.add(origin)
 
@@ -1010,15 +1013,11 @@ class EB(models.Model):
 
                 phases = backend.bjd2phase(times=data[provenance]['times'], bjd0=bjd0, period=period)
 
-                plt.figure('phfig', figsize=(8, 5))
-                plt.xlabel('Phase')
-                plt.ylabel('Normalized PDC flux')
-                plt.title(f'TIC {self.tic.tess_id:010d}, period {period:0.4f} days')
-                plt.plot(phases, data[provenance]['fluxes'], 'b.')
-                plt.plot(phases[phases > +0.4]-1.0, data[provenance]['fluxes'][phases > +0.4], 'b.')
-                plt.plot(phases[phases < -0.4]+1.0, data[provenance]['fluxes'][phases < -0.4], 'b.')
-                plt.savefig(fname)
-                plt.close()
+                fig, ax = backend.new_plot('Phase', 'Normalized PDC flux', title=f'TIC {self.tic.tess_id:010d}, period {period:0.4f} days')
+                ax.plot(phases, data[provenance]['fluxes'], 'b.')
+                ax.plot(phases[phases > +0.4]-1.0, data[provenance]['fluxes'][phases > +0.4], 'b.')
+                ax.plot(phases[phases < -0.4]+1.0, data[provenance]['fluxes'][phases < -0.4], 'b.')
+                fig.savefig(fname)
 
     def __str__(self):
         return '%010d:%02d' % (self.tic.tess_id, self.signal_id)
@@ -1090,6 +1089,12 @@ class EphemerisSource(models.Model):
         )
 
 
+def validate_period(period):
+    """Raises a ValidationError unless `period` is a positive number."""
+    if not 0 < period < float('inf'):
+        raise ValidationError('The period must be a positive number.')
+
+
 class Ephemeris(models.Model):
     date_added = models.DateTimeField('date added', auto_now_add=True)
     source = models.ForeignKey(EphemerisSource, on_delete=models.CASCADE)
@@ -1099,7 +1104,7 @@ class Ephemeris(models.Model):
 
     bjd0 = models.FloatField('bjd0', null=True, blank=True)
     bjd0_uncert = models.FloatField('bjd0 uncertainty', null=True, blank=True)
-    period = models.FloatField('orbital period', null=True, blank=True)
+    period = models.FloatField('orbital period', null=True, blank=True, validators=[validate_period])
     period_uncert = models.FloatField('period uncertainty', null=True, blank=True)
 
     triage_timestamp = models.DateTimeField('triaged on', null=True, blank=True)
