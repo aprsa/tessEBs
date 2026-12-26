@@ -30,7 +30,7 @@ The database structure is defined in `catalog/models.py`. The main tables are:
 
 | Table  | Content |
 | -----  | ------- |
-| TIC    | TESS Input Catalog -- basic properties of the target |
+| TIC    | TESS Input Catalog -- basic properties of the target, and the sectors it was observed in |
 | EB     | Eclipsing Binary entry -- basic properties of the eclipsing binary star |
 | Provenance | Data origin -- mission or high level science product (HLSP) deliverable |
 | Sector | TESS sector -- basic sector properties, such as time span and per-camera R.A., Dec and roll |
@@ -92,6 +92,16 @@ The timeouts are optional. Remote services get two timeouts in seconds, separate
 | `MAST_QUERY_TIMEOUT` | `60` | seconds that astroquery waits for a MAST query that is still executing (astroquery's own default is 600) |
 | `JOB_STALE_MINUTES` | `5` | minutes after which a running background job that has not reported its progress counts as interrupted; keep it well above the read timeout of `MAST_DOWNLOAD_TIMEOUT` |
 | `JOB_KEEP_DAYS` | `30` | days that finished background jobs are kept for the record |
+
+### Failed logins
+
+After five failed logins from the same address, logging in from it is refused until two hours have passed since the last attempt. That is done by [django-axes](https://django-axes.readthedocs.io/), with the settings `AXES_...` in `tessEBs/settings.py`. To let somebody in sooner, delete their entries under "Access attempts" in the admin, or issue:
+
+```bash
+bash (venv)$ ./manage.py axes_reset_ip 198.51.100.7
+```
+
+Behind a reverse proxy, the address is the last one in the `X-Forwarded-For` header, where the proxy has to put it (apache's `mod_proxy` does).
 
 ## Running a server:
 
@@ -186,6 +196,8 @@ As mentioned above, the class method `from_mast()` can optionally generate all s
 >>> tic = TIC.objects.filter(tess_id=123456789)[0]
 >>> tic.create_static_files(static_dir='static/catalog')
 ```
+The plots are stored in `plots/<provenance>/<last three digits of the TESS ID>` under `static_dir`, such as `plots/QLP/789/tic0123456789.QLP.lc.png`; `backend.plot_path()` gives the path of any plot.
+
 The arguments to `create_static_files()` are listed in the table below.
 
 | Argument | Type | Default | Description |

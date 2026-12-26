@@ -35,7 +35,7 @@
 <input type="hidden" name="next" value="{{ next }}">
 </form>
 
-{# Assumes you setup the password_reset view in your URLconf #}
-<p><a href="{% url 'password_reset' %}">Lost password?</a></p>
+{# There is no mail server to send password reset links with. #}
+<p>Lost your password? Please contact the administrator.</p>
 
 {% endblock %}
