@@ -31,6 +31,9 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt
 # as /static/bokeh (see docker-compose.yaml), so the JS always matches the package:
 RUN ln -s "$(python -c 'import bokeh, os; print(os.path.join(os.path.dirname(bokeh.__file__), "server", "static", "js"))')" /opt/bokehjs
 
+# The same for the styles and scripts of Django's admin, as /static/admin:
+RUN ln -s "$(python -c 'import django, os; print(os.path.join(os.path.dirname(django.__file__), "contrib", "admin", "static", "admin"))')" /opt/djangoadmin
+
 # Set environment variables
 ENV PYTHONUNBUFFERED=1
 
