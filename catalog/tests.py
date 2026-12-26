@@ -882,7 +882,7 @@ class StagedTests(TestCase):
         text = ' '.join(re.sub(r'<[^>]*>', ' ', response.content.decode()).split())
         self.assertIn(f'{message} The tentative release date is {date}.' if date else message, text)
         self.assertEqual('tentative release date' in text, date is not None)
-        for leak in ('12.3456', '3.333', '5.555', '7.777', 'lc_figs', 'spd_figs', 'lc_data'):
+        for leak in ('12.3456', '3.333', '5.555', '7.777', 'plots/', 'lc_data'):
             self.assertNotIn(leak, response.content.decode())
 
     def test_search_leaves_staged_ebs_out(self):
@@ -1586,20 +1586,20 @@ class PlottedProvenancesTests(TestCase):
     def setUp(self):
         self.base_dir = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(override_settings(BASE_DIR=self.base_dir))
-        for folder in ('lc_data', 'lc_figs', 'spd_figs'):
-            os.makedirs(os.path.join(self.base_dir, 'static', 'catalog', folder))
 
     def syndicate(self, *names):
         """Leaves the files that the pages look for: the syndicated file, and a plot for each provenance."""
-        for name in ('lc_data/tic0123456789.fits', *(f'lc_figs/tic0123456789.{name}.lc.png' for name in names)):
-            open(os.path.join(self.base_dir, 'static', 'catalog', name), 'w').close()
+        for name in ('lc_data/tic0123456789.fits', *(f'plots/{name}/789/tic0123456789.{name}.lc.png' for name in names)):
+            path = os.path.join(self.base_dir, 'static', 'catalog', name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, 'w').close()
 
     def page(self, address='0123456789'):
         """The page, the provenances it links to, and those of its plots."""
         response = self.client.get(f'/{address}')
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        plots = re.findall(r'<img src="static/catalog/(?:lc|spd)_figs/tic0123456789\.(?:\d\d\.)?([\w-]+)\.', html)
+        plots = re.findall(r'<img src="static/catalog/plots/([\w-]+)/789/tic0123456789\.(?:01\.)?\1\.(?:lc|zlc|spd|ph)\.png', html)
         return response, re.findall(r'href="0123456789\.([A-Z][\w-]+)"', html), plots
 
     def test_only_syndicated_provenances_are_shown(self):
@@ -1642,7 +1642,7 @@ class PlottedProvenancesTests(TestCase):
         self.syndicate('VU_FFIEB', 'QLP')
         self.client.force_login(self.user)
         html = self.client.get(reverse('triage', kwargs={'tess_id': 123456789})).content.decode()
-        self.assertEqual(re.findall(r"<img src='/static/catalog/lc_figs/tic0123456789\.([\w-]+)\.lc\.png'", html), ['VU_FFIEB', 'QLP'])
+        self.assertEqual(re.findall(r"<img src='/static/catalog/plots/([\w-]+)/789/tic0123456789\.\1\.lc\.png'", html), ['VU_FFIEB', 'QLP'])
         self.assertEqual(re.findall(r'<option value="([A-Z][\w-]+)">', html), ['VU_FFIEB', 'QLP'])
 
     def test_ephemerides_page_opens_with_the_same_one(self):
@@ -1840,16 +1840,13 @@ class LightCurvePagesTests(TestCase):
         write_fits(self.fits_file, ['SPOC', 'QLP'], spds=['SPOC', 'QLP'])
         EB.objects.create(tic=self.tic, signal_id=1, in_catalog=True)
         self.enterContext(contextlib.chdir(self.data_dir))
-        for figs in ('lc_figs', 'spd_figs'):
-            os.makedirs(f'static/catalog/{figs}')
         plots = [
-            f'static/catalog/{name}' for provenance in ('SPOC', 'QLP') for name in (
-                f'lc_figs/tic0123456789.{provenance}.lc.png', f'lc_figs/tic0123456789.{provenance}.zlc.png',
-                f'spd_figs/tic0123456789.{provenance}.spd.png', f'lc_figs/tic0123456789.01.{provenance}.ph.png',
-            )
+            f'static/catalog/plots/{provenance}/789/tic0123456789.{name}.png' for provenance in ('SPOC', 'QLP')
+            for name in (f'{provenance}.lc', f'{provenance}.zlc', f'{provenance}.spd', f'01.{provenance}.ph')
         ]
         # one plot made before, which is kept:
-        older = 'static/catalog/spd_figs/tic0123456789.SPOC.spd.png'
+        older = 'static/catalog/plots/SPOC/789/tic0123456789.SPOC.spd.png'
+        os.makedirs(os.path.dirname(older))
         with open(older, 'w') as f:
             f.write('an older plot')
 
@@ -1950,9 +1947,8 @@ class LightCurvePagesTests(TestCase):
 
     def test_static_figures_skip_a_light_curve_without_a_periodogram(self):
         write_fits(self.fits_file, ['SPOC', 'QLP'], spds=['QLP'], empty=['SPOC'])
-        os.makedirs(os.path.join(self.data_dir, 'spd_figs'))
         self.tic.create_static_files(static_dir=self.data_dir, plot_lc=False)
-        self.assertEqual(os.listdir(os.path.join(self.data_dir, 'spd_figs')), ['tic0123456789.QLP.spd.png'])
+        self.assertEqual(glob.glob('plots/**/*.png', root_dir=self.data_dir, recursive=True), ['plots/QLP/789/tic0123456789.QLP.spd.png'])
 
     def test_ephem_page_leaves_out_light_curves_without_data(self):
         # SPOC is empty, and the file lacks TESS-SPOC, which it lists:
@@ -2354,12 +2350,11 @@ class PlotTests(SimpleTestCase):
         plots = {}
         for workers in (1, 4):
             static_dir = self.enterContext(tempfile.TemporaryDirectory())
-            for name in ('lc_figs', 'spd_figs', 'triage'):
-                os.mkdir(os.path.join(static_dir, name))
+            os.mkdir(os.path.join(static_dir, 'triage'))
             with ThreadPoolExecutor(workers) as threads:
                 list(threads.map(self.make_plots, [static_dir] * 8, range(1, 9)))
             plots[workers] = {}
-            for path in glob.glob(f'{static_dir}/*/*.png'):
+            for path in glob.glob(f'{static_dir}/**/*.png', recursive=True):
                 with open(path, 'rb') as f:
                     plots[workers][os.path.relpath(path, static_dir)] = f.read()
         self.assertEqual(len(plots[1]), 8 * 5)

@@ -196,6 +196,8 @@ As mentioned above, the class method `from_mast()` can optionally generate all s
 >>> tic = TIC.objects.filter(tess_id=123456789)[0]
 >>> tic.create_static_files(static_dir='static/catalog')
 ```
+The plots are stored in `plots/<provenance>/<last three digits of the TESS ID>` under `static_dir`, such as `plots/QLP/789/tic0123456789.QLP.lc.png`; `backend.plot_path()` gives the path of any plot.
+
 The arguments to `create_static_files()` are listed in the table below.
 
 | Argument | Type | Default | Description |

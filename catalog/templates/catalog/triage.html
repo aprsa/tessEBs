@@ -53,7 +53,7 @@
         <br><br>
 
         {% for provenance in provenances %}
-            <img src='{% static plots|get_item:provenance|get_item:"lc" %}' alt="lightcurve"><br>
+            <img src='{% static plots|get_item:provenance %}' alt="lightcurve"><br>
         {% endfor %}
 
         {% comment "hidden until TriageView.post handles them; until then they only got a 405" %}

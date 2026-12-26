@@ -459,8 +459,9 @@ class TIC(models.Model):
     def create_static_files(self, static_dir='static/catalog', provenance=None, plot_lc=True, plot_spd=True, force_overwrite=False):
         """
         Create static files for the TIC. Static files include:
-        * lightcurve plots (png, in `lc_figs` directory)
-        * spectral power density plots (png, in `spd_figs` directory)
+        * lightcurve plots
+        * spectral power density plots
+        All are png files; see backend.plot_path() for where they go.
 
         Parameters
         ----------
@@ -486,7 +487,7 @@ class TIC(models.Model):
 
         if plot_lc:
             for provenance in provenances:
-                fname = f'{static_dir}/lc_figs/tic{self.tess_id:010d}.{provenance}.lc.png'
+                fname = f'{static_dir}/{backend.plot_path(self.tess_id, provenance, "lc")}'
                 if os.path.exists(fname) and not force_overwrite:
                     continue
 
@@ -496,16 +497,16 @@ class TIC(models.Model):
 
                 fig, ax = backend.new_plot('Truncated Barycentric Julian Date', 'Normalized PDC flux', figsize=(16, 5))
                 ax.plot(data[provenance]['times'], data[provenance]['fluxes'], 'b.')
-                fig.savefig(fname)
+                backend.save_plot(fig, fname)
 
                 flt = data[provenance]['times'] < data[provenance]['times'][0] + 10  # first 10 days of data
                 fig, ax = backend.new_plot('Truncated Barycentric Julian Date', 'Normalized PDC flux', figsize=(16, 5))
                 ax.plot(data[provenance]['times'][flt], data[provenance]['fluxes'][flt], 'b.')
-                fig.savefig(f'{static_dir}/lc_figs/tic{self.tess_id:010d}.{provenance}.zlc.png')
+                backend.save_plot(fig, f'{static_dir}/{backend.plot_path(self.tess_id, provenance, "zlc")}')
 
         if plot_spd:
             for provenance in provenances:
-                fname = f'{static_dir}/spd_figs/tic{self.tess_id:010d}.{provenance}.spd.png'
+                fname = f'{static_dir}/{backend.plot_path(self.tess_id, provenance, "spd")}'
                 if os.path.exists(fname) and not force_overwrite:
                     continue
 
@@ -519,7 +520,7 @@ class TIC(models.Model):
                 fig, ax = backend.new_plot('Period [d]', 'Lomb-Scargle power (log scale)')
                 ax.set_yscale('log')
                 ax.plot(data[provenance]['periods'], data[provenance]['powers'], 'b-')
-                fig.savefig(fname)
+                backend.save_plot(fig, fname)
 
     def prep_for_triage(self, static_dir='static/catalog', filelist=None, ephemerides=None):
         # under review.
@@ -1000,7 +1001,7 @@ class EB(models.Model):
             period = eph.period if eph and eph.period is not None else 1.0
 
             for provenance in provenances:
-                fname = f'{static_dir}/lc_figs/tic{self.tic.tess_id:010d}.{self.signal_id:02d}.{provenance}.ph.png'
+                fname = f'{static_dir}/{backend.plot_path(self.tic.tess_id, provenance, "ph", self.signal_id)}'
                 if os.path.exists(fname) and not force_overwrite:
                     continue
 
@@ -1017,7 +1018,7 @@ class EB(models.Model):
                 ax.plot(phases, data[provenance]['fluxes'], 'b.')
                 ax.plot(phases[phases > +0.4]-1.0, data[provenance]['fluxes'][phases > +0.4], 'b.')
                 ax.plot(phases[phases < -0.4]+1.0, data[provenance]['fluxes'][phases < -0.4], 'b.')
-                fig.savefig(fname)
+                backend.save_plot(fig, fname)
 
     def __str__(self):
         return '%010d:%02d' % (self.tic.tess_id, self.signal_id)

@@ -57,16 +57,20 @@ class MainView(ListView):
         self.page_num = self.request.GET.get('page', 1)
 
 
+def plot_file(*args, **kwargs):
+    """The full path of a plot; the arguments are those of backend.plot_path()."""
+    return os.path.join(settings.BASE_DIR, 'static', 'catalog', backend.plot_path(*args, **kwargs))
+
+
 def plotted_provenances(tic):
     """
     The names of the TIC's provenances that its pages show: those with plots, which
     are made when the light curves are syndicated. The metadata lists every provenance
     that MAST has for the TIC, syndicated or not. The pages open with the first one.
     """
-    figs = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs')
     return by_preference(
         name for name in tic.provenances.values_list('name', flat=True)
-        if os.path.exists(os.path.join(figs, f'tic{tic.tess_id:010d}.{name}.lc.png'))
+        if os.path.exists(plot_file(tic.tess_id, name, 'lc'))
     )
 
 
@@ -130,10 +134,14 @@ class DetailsView(TemplateView):
         context['provenances'] = plotted_provenances(tic) if tic is not None else []
         provenance_name = context.setdefault('provenance_name', context['provenances'][0] if context['provenances'] else None)
 
-        # the phase plot needs to be redrawn when the ephemeris in the catalog
-        # changes; the timestamp below allows us to bypass the browser cache.
-        ph_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{signal_id:02d}.{provenance_name}.ph.png')
-        context['ph_version'] = int(os.path.getmtime(ph_file)) if os.path.exists(ph_file) else 0
+        if provenance_name in context['provenances']:
+            context['plots'] = {kind: backend.plot_path(tess_id, provenance_name, kind) for kind in ('lc', 'zlc', 'spd')}
+            context['plots']['ph'] = backend.plot_path(tess_id, provenance_name, 'ph', signal_id)
+
+            # the phase plot needs to be redrawn when the ephemeris in the catalog
+            # changes; the timestamp below allows us to bypass the browser cache.
+            ph_file = plot_file(tess_id, provenance_name, 'ph', signal_id)
+            context['ph_version'] = int(os.path.getmtime(ph_file)) if os.path.exists(ph_file) else 0
 
         return context
 
@@ -419,20 +427,9 @@ class TriageView(TemplateView):
         fits_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_data', f'tic{tess_id:010d}.fits')
         context['data_exist'] = os.path.exists(fits_file)
 
-        # check if static plots exist:
+        # the light curve plots, which all of these provenances have:
         context['provenances'] = plotted_provenances(tic)
-        context['plots'] = {}
-        for provenance in context['provenances']:
-            context['plots'][provenance] = {}
-            lc_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance}.lc.png')
-            zlc_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance}.zlc.png')
-            spd_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'spd_figs', f'tic{tess_id:010d}.{provenance}.spd.png')
-            ph_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_figs', f'tic{tess_id:010d}.{provenance}.ph.png')
-
-            context['plots'][provenance]['lc'] = f'catalog/lc_figs/{os.path.basename(lc_file)}' if os.path.exists(lc_file) else None
-            context['plots'][provenance]['zlc'] = f'catalog/lc_figs/{os.path.basename(zlc_file)}' if os.path.exists(zlc_file) else None
-            context['plots'][provenance]['spd'] = f'catalog/spd_figs/{os.path.basename(spd_file)}' if os.path.exists(spd_file) else None
-            context['plots'][provenance]['ph'] = f'catalog/lc_figs/{os.path.basename(ph_file)}' if os.path.exists(ph_file) else None
+        context['plots'] = {provenance: f'catalog/{backend.plot_path(tess_id, provenance, "lc")}' for provenance in context['provenances']}
 
         context['ephem_ids_of_ebs'] = set(context['list_of_ebs'].values_list('ephemeris_id', flat=True))
         context['ephem_ids_in_catalog'] = set(context['list_of_ebs'].filter(in_catalog=True).values_list('ephemeris_id', flat=True))

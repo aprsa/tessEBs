@@ -540,6 +540,34 @@ def fit_geometry(tess_id, ephemeris, provenance=None, time_ranges=None, data_dir
     raise ValueError(f'TIC {tess_id:010d} has no usable {provenance or "syndicated"} light curve' + (' from these times.' if time_ranges is not None else '.'))
 
 
+def plot_path(tess_id, provenance, kind, signal_id=None):
+    """
+    The path of a plot in the directory of static files (static/catalog). A single folder
+    with more than a million plots is slow to work with, so each provenance has its own,
+    with subfolders by the last three digits of the TESS ID, which spread the plots evenly.
+
+    Parameters
+    ----------
+    tess_id : int
+        TESS ID of the star.
+    provenance : str
+        The provenance name of the light curve.
+    kind : str
+        'lc' (the light curve), 'zlc' (its first ten days), 'spd' (its periodogram) or
+        'ph' (the light curve phased with the ephemeris of a signal).
+    signal_id : int, optional
+        The signal; only for the 'ph' plots.
+    """
+    signal = '' if signal_id is None else f'{signal_id:02d}.'
+    return f'plots/{provenance}/{tess_id % 1000:03d}/tic{tess_id:010d}.{signal}{provenance}.{kind}.png'
+
+
+def save_plot(fig, filename):
+    """Saves a matplotlib Figure; makes the folder it goes to if there is none yet."""
+    os.makedirs(os.path.dirname(filename), exist_ok=True)
+    fig.savefig(filename)
+
+
 def new_plot(xlabel, ylabel, title='', figsize=(8, 5)):
     """
     Starts a plot; returns its matplotlib Figure and Axes. The site can make plots of
