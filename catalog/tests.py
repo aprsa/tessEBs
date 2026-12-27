@@ -1,5 +1,6 @@
 import contextlib
 import csv
+import functools
 import glob
 import importlib
 import os
@@ -1657,15 +1658,16 @@ class EBGeometryTests(TestCase):
 
 
 class BokehJSTests(SimpleTestCase):
-    """What the ephemerides page relies on in BokehJS, which a Bokeh upgrade can change."""
+    """What the ephemerides and TIC pages rely on in BokehJS, which a Bokeh upgrade can change."""
 
     def test_bokehjs_has_the_webgl_script(self):
         # without it, the plots are drawn without WebGL, which takes seconds for large light curves:
-        with open('catalog/templates/catalog/ephem.html') as f:
-            scripts = re.findall(r'<script src="/static/bokeh/([^"]+)">', f.read())
-        self.assertIn('bokeh-gl.min.js', scripts)
-        for script in scripts:
-            self.assertTrue(os.path.exists(os.path.join(bokehjs_path(), 'js', script)), script)
+        for page in ('ephem.html', 'details.html'):
+            with self.subTest(page=page), open(f'catalog/templates/catalog/{page}') as f:
+                scripts = re.findall(r'<script src="/static/bokeh/([^"]+)">', f.read())
+                self.assertIn('bokeh-gl.min.js', scripts)
+                for script in scripts:
+                    self.assertTrue(os.path.exists(os.path.join(bokehjs_path(), 'js', script)), script)
 
     def test_bokehjs_still_has_the_markup_the_toolbar_style_relies_on(self):
         with open(os.path.join(bokehjs_path(), 'js', 'bokeh.min.js')) as f:
@@ -1714,7 +1716,7 @@ def fits_tables(path):
 
 
 class PlottedProvenancesTests(TestCase):
-    """The TIC and triage pages show the provenances that have plots, not all that MAST has."""
+    """The TIC and triage pages show the provenances that have been syndicated, not all that MAST has."""
 
     @classmethod
     def setUpTestData(cls):
@@ -1727,54 +1729,93 @@ class PlottedProvenancesTests(TestCase):
     def setUp(self):
         self.base_dir = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(override_settings(BASE_DIR=self.base_dir))
+        self.data_dir = os.path.join(self.base_dir, 'static', 'catalog', 'lc_data')
+        os.makedirs(self.data_dir)
+        for name in ('load_data', 'syndicated_provenances'):
+            self.enterContext(mock.patch.object(backend, name, functools.partial(getattr(backend, name), data_dir=self.data_dir)))
 
-    def syndicate(self, *names):
-        """Leaves the files that the pages look for: the syndicated file, and a plot for each provenance."""
-        for name in ('lc_data/tic0123456789.fits', *(f'plots/{name}/789/tic0123456789.{name}.lc.png' for name in names)):
-            path = os.path.join(self.base_dir, 'static', 'catalog', name)
+    def syndicate(self, *names, **options):
+        """Leaves the syndicated file, and the plots that the triage page looks for."""
+        write_fits(os.path.join(self.data_dir, 'tic0123456789.fits'), names, **options)
+        for name in names:
+            path = os.path.join(self.base_dir, 'static', 'catalog', 'plots', name, '789', f'tic0123456789.{name}.lc.png')
             os.makedirs(os.path.dirname(path), exist_ok=True)
             open(path, 'w').close()
 
     def page(self, address='0123456789'):
-        """The page, the provenances it links to, and those of its plots."""
+        """The page, the provenances to choose from, and the one that is plotted."""
         response = self.client.get(f'/{address}')
         self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        plots = re.findall(r'<img src="static/catalog/plots/([\w-]+)/789/tic0123456789\.(?:01\.)?\1\.(?:lc|zlc|spd|ph)\.png', html)
-        return response, re.findall(r'href="0123456789\.([A-Z][\w-]+)"', html), plots
+        options = re.findall(r'<option (selected)?>([\w-]+)</option>', response.content.decode())
+        plotted = [name for selected, name in options if selected]
+        self.assertEqual('lightcurves' in response.context, bool(plotted))
+        return response, [name for _, name in options], plotted
 
     def test_only_syndicated_provenances_are_shown(self):
         self.syndicate('VU_FFIEB')
-        _, links, plots = self.page()
-        self.assertEqual((links, plots), (['VU_FFIEB'], ['VU_FFIEB'] * 4))
+        self.assertEqual(self.page()[1:], (['VU_FFIEB'], ['VU_FFIEB']))
         # the others follow as they are syndicated; the page opens with the preferred one:
-        self.syndicate('QLP')
-        _, links, plots = self.page()
-        self.assertEqual((links, plots), (['VU_FFIEB', 'QLP'], ['VU_FFIEB'] * 4))
-        self.syndicate('TESS-SPOC')
-        _, links, plots = self.page()
-        self.assertEqual((links, plots), (['TESS-SPOC', 'VU_FFIEB', 'QLP'], ['TESS-SPOC'] * 4))
+        self.syndicate('QLP', 'VU_FFIEB')
+        self.assertEqual(self.page()[1:], (['VU_FFIEB', 'QLP'], ['VU_FFIEB']))
+        self.syndicate('QLP', 'TESS-SPOC', 'VU_FFIEB')
+        self.assertEqual(self.page()[1:], (['TESS-SPOC', 'VU_FFIEB', 'QLP'], ['TESS-SPOC']))
         self.assertEqual(self.tic.provenances.count(), 4)  # still known, for the next syndication
 
-    def test_opens_with_whatever_there_is(self):
-        self.syndicate('T16')
-        self.assertEqual(self.page()[1:], (['T16'], ['T16'] * 4))
+    def test_provenances_without_data_are_not_shown(self):
+        self.syndicate('QLP', 'T16', 'TESS-SPOC', 'VU_FFIEB', empty=['VU_FFIEB'], placeholders=['TESS-SPOC'], missing=['QLP'])
+        self.assertEqual(self.page()[1:], (['T16'], ['T16']))
 
     def test_the_address_can_name_a_provenance(self):
         self.syndicate('VU_FFIEB', 'QLP')
         for address in ('0123456789.QLP', '0123456789.QLP.01'):
             with self.subTest(address=address):
-                self.assertEqual(self.page(address)[2], ['QLP'] * 4)
-        response, _, plots = self.page('0123456789.T16')
-        self.assertEqual(plots, [])
+                self.assertEqual(self.page(address)[2], ['QLP'])
+        response, _, plotted = self.page('0123456789.T16')
+        self.assertEqual(plotted, [])
         self.assertContains(response, 'TIC 0123456789 has no syndicated T16 light curves to show.', html=False)
 
     def test_nothing_to_show(self):
-        response, links, plots = self.page()
-        self.assertEqual((links, plots), ([], []))
+        response, *shown = self.page()
+        self.assertEqual(shown, [[], []])
         self.assertContains(response, 'The light curves of TIC 0123456789 have not been syndicated yet.')
-        self.syndicate()  # MAST had no usable light curves
+        self.assertNotContains(response, 'bokeh')
+        self.syndicate('QLP', empty=['QLP'])  # MAST had no usable light curves
         self.assertContains(self.page()[0], 'TIC 0123456789 has no syndicated light curves to show.')
+
+    def test_the_plots_are_of_the_signal_that_the_address_names(self):
+        self.syndicate('QLP', spds=['QLP'])
+        source = EphemerisSource.objects.create(model='pipeline', author='pipeline')
+        ephemeris = Ephemeris.objects.create(tic=self.tic, source=source, bjd0=1326.5, period=2.5)
+        EB.objects.create(tic=self.tic, signal_id=2, ephemeris=ephemeris)
+        EB.objects.create(tic=self.tic, signal_id=3, ephemeris=Ephemeris.objects.create(tic=self.tic, source=source, bjd0=None, period=3.5))
+        for signal, expected in ((1, (None, None)), (2, (1326.5, 2.5)), (3, (0.0, 3.5)), (4, (None, None))):
+            with self.subTest(signal=signal):
+                config = self.page(f'0123456789.{signal:02d}')[0].context['lightcurves']
+                self.assertEqual((config['signal'], config['bjd0'], config['period']), (signal, *expected))
+
+        # the data come from the addresses in it, and switching the provenance leads to the same page:
+        self.assertEqual(self.client.get(config['lightcurve_url'].replace('PROVENANCE', 'QLP')).status_code, 200)
+        self.assertEqual(len(self.client.get(config['periodogram_url'].replace('PROVENANCE', 'QLP')).json()['power']), 20)
+        self.assertEqual(self.client.get(config['page_url'].replace('PROVENANCE', 'QLP')).context['signal_id'], 4)
+
+    def test_the_plots_have_what_the_script_looks_for(self):
+        self.syndicate('QLP')
+        html = self.page()[0].content.decode()
+        self.assertEqual(html.count('"output_backend":"webgl"'), 3)
+        with open('catalog/static/catalog/lightcurves.js') as f:
+            script = f.read()
+        names = set(re.findall(r"(?:model|setRange)\('([\w-]+)'", script))
+        self.assertEqual(len(names), 12)
+        for name in names:
+            self.assertIn(f'"name":"{name}"', html)
+        for element in re.findall(r"getElementById\('([\w-]+)'\)", script):
+            self.assertIn(f'id="{element}"', html)
+
+    def test_a_periodogram_with_nans_is_not_served(self):
+        self.syndicate('QLP', spds=['QLP'])
+        spd = Table([[1.0, 2.0], [np.nan, 1.0]], names=('periods', 'powers'))
+        with mock.patch.object(backend, 'load_data', lambda *args, **kwargs: {'QLP': spd}):
+            self.assertEqual(self.client.get(reverse('periodogram', kwargs={'tess_id': 123456789, 'provenance': 'QLP'})).status_code, 404)
 
     def test_unknown_tic(self):
         self.assertContains(self.client.get('/0000000005'), 'This TESS ID is not in the catalog.')

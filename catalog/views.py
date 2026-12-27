@@ -33,7 +33,8 @@ from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
 from . import backend
 from . import jobs
 from . import pipeline as pl
-from .ephemeris_ui import NoLightCurveData, create_ephemeris_ui
+from .ephemeris_ui import OPACITIES, NoLightCurveData, create_ephemeris_ui
+from .lightcurve_ui import create_lightcurve_ui
 from .models import EB, TIC, Disposition, DispositionEntry, Ephemeris, EphemerisSource, Job, News, Sector
 from .provenances import by_preference
 
@@ -64,9 +65,8 @@ def plot_file(*args, **kwargs):
 
 def plotted_provenances(tic):
     """
-    The names of the TIC's provenances that its pages show: those with plots, which
-    are made when the light curves are syndicated. The metadata lists every provenance
-    that MAST has for the TIC, syndicated or not. The pages open with the first one.
+    The names of the TIC's provenances that its triage page shows: those with plots,
+    which are made when the light curves are syndicated.
     """
     return by_preference(
         name for name in tic.provenances.values_list('name', flat=True)
@@ -131,18 +131,24 @@ class DetailsView(TemplateView):
         else:
             context['data_exist'] = False
 
-        # the plots are of the provenance that the address names, or else of the first one that has any:
-        context['provenances'] = plotted_provenances(tic) if tic is not None else []
+        # the plots are of the provenance that the address names, or else of the first one that has data:
+        context['provenances'] = by_preference(backend.syndicated_provenances(tess_id)) if tic is not None else []
         provenance_name = context.setdefault('provenance_name', context['provenances'][0] if context['provenances'] else None)
 
         if provenance_name in context['provenances']:
-            context['plots'] = {kind: backend.plot_path(tess_id, provenance_name, kind) for kind in ('lc', 'zlc', 'spd')}
-            context['plots']['ph'] = backend.plot_path(tess_id, provenance_name, 'ph', signal_id)
-
-            # the phase plot needs to be redrawn when the ephemeris in the catalog
-            # changes; the timestamp below allows us to bypass the browser cache.
-            ph_file = plot_file(tess_id, provenance_name, 'ph', signal_id)
-            context['ph_version'] = int(os.path.getmtime(ph_file)) if os.path.exists(ph_file) else 0
+            context['bokeh_script'], context['plots'] = create_lightcurve_ui()
+            eb = next((eb for eb in shown if eb.signal_id == signal_id), None)
+            ephemeris = eb.ephemeris if eb is not None else None
+            # what lightcurves.js fills the plots with:
+            context['lightcurves'] = {
+                'lightcurve_url': reverse('lightcurve', kwargs={'tess_id': tess_id, 'provenance': 'PROVENANCE'}),
+                'periodogram_url': reverse('periodogram', kwargs={'tess_id': tess_id, 'provenance': 'PROVENANCE'}),
+                'page_url': f'/{tess_id:010d}.PROVENANCE.{signal_id:02d}',
+                'signal': signal_id,
+                'bjd0': (ephemeris.bjd0 or 0.0) if ephemeris is not None else None,
+                'period': ephemeris.period if ephemeris is not None else None,
+                'opacities': OPACITIES,
+            }
 
         return context
 
@@ -709,10 +715,9 @@ class ApiLightCurveView(View):
 class ApiPeriodogramView(View):
     """
     The periodogram attached to the syndicated light curve of one provenance of a TIC,
-    as {'period': [...], 'power': [...]}, for the ephemerides page to load when the
-    provenance is switched; 404 if the TIC has not been syndicated or has no
-    periodogram for that provenance. Public, as the syndicated files themselves are,
-    unless all EBs of the TIC are staged.
+    as {'period': [...], 'power': [...]}, for the pages to plot; 404 if the TIC has not
+    been syndicated or has no periodogram for that provenance, or one with NaNs. Public,
+    as the syndicated files themselves are, unless all EBs of the TIC are staged.
     """
 
     def get(self, request, tess_id, provenance):
@@ -720,6 +725,8 @@ class ApiPeriodogramView(View):
             if is_withheld(tess_id, request.user):
                 raise FileNotFoundError
             spd = backend.load_data(tess_id, datatype='spd', provenance=provenance)[provenance]
+            if not np.isfinite(spd['powers']).all():  # there is no NaN in JSON
+                raise ValueError
         except (FileNotFoundError, KeyError, ValueError):
             return JsonResponse({'error': f'TIC {tess_id} has no stored {provenance} periodogram'}, status=404)
 
