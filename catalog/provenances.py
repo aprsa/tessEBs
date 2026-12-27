@@ -87,6 +87,10 @@ class Provenance:
     no_flux : float or None
         value that the flux column holds in cadences without a measurement, if the
         provenance uses one (NaNs always count as such); these cadences are left out.
+    own_brightness : bool
+        the flux is relative to the brightness of the star itself, without the light of
+        its neighbors in the aperture. Only then does an eclipse depth times the star's
+        brightness give the light that is lost, which can be compared between stars.
     """
     name = 'generic'
     filename = None
@@ -95,6 +99,7 @@ class Provenance:
     time_offset = 0.0
     flux_in_ppm = False
     no_flux = None
+    own_brightness = False
 
     def __init__(self):
         pass
@@ -360,6 +365,7 @@ class TESSSPOCProvenance(Provenance):
     name = 'TESS-SPOC'
     filename = 'hlsp_tess-spoc_tess_phot_{id:016d}-s????_tess_v*_lc.fits'
     fits_extension = 1
+    own_brightness = True  # PDCSAP_FLUX is corrected for the light of the neighbors
 
     query_filter = {
         'dataproduct_type': 'timeseries',
@@ -378,6 +384,7 @@ class QLPProvenance(Provenance):
     name = 'QLP'
     filename = 'hlsp_qlp_tess_ffi_s????-{id:016d}_tess_v*_llc.fits'
     fits_extension = 1
+    own_brightness = True  # QLP divides the light that changes by the brightness that the star has in the TIC
 
     query_filter = {
         'dataproduct_type': 'timeseries',

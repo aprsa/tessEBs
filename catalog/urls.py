@@ -39,5 +39,8 @@ urlpatterns = [
     path('api/lombscargle', views.ApiLombScargleView.as_view(), name='lombscargle'),
     path('api/tic/<int:tess_id>/lightcurve/<str:provenance>', views.ApiLightCurveView.as_view(), name='lightcurve'),
     path('api/tic/<int:tess_id>/periodogram/<str:provenance>', views.ApiPeriodogramView.as_view(), name='periodogram'),
+    path('api/tic/<int:tess_id>/triage', views.ApiTriageView.as_view(), name='triage_api'),
+    path('api/tic/<int:tess_id>/neighbors', views.ApiNeighborsView.as_view(), name='neighbors'),
+    path('api/tic/<int:tess_id>/depths', views.ApiDepthsView.as_view(), name='depths'),
     path('api/job/<uuid:job_id>', views.ApiJobView.as_view(), name='job'),
 ]

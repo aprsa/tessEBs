@@ -20,7 +20,6 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
-from django.utils.dateparse import parse_date
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from csv_export.views import CSVExportView
@@ -33,10 +32,11 @@ from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
 from . import backend
 from . import jobs
 from . import pipeline as pl
+from . import triage
 from .ephemeris_ui import OPACITIES, NoLightCurveData, create_ephemeris_ui
-from .lightcurve_ui import create_lightcurve_ui
-from .models import EB, TIC, Disposition, DispositionEntry, Ephemeris, EphemerisSource, Job, News, Sector
-from .provenances import by_preference
+from .lightcurve_ui import create_comparison_ui, create_lightcurve_ui
+from .models import EB, TIC, Disposition, Ephemeris, EphemerisSource, Job, News, Sector
+from .provenances import by_preference, get_provenance, supported_provenances
 
 
 class MainView(ListView):
@@ -56,22 +56,6 @@ class MainView(ListView):
 
     def get_queryset(self):
         self.page_num = self.request.GET.get('page', 1)
-
-
-def plot_file(*args, **kwargs):
-    """The full path of a plot; the arguments are those of backend.plot_path()."""
-    return os.path.join(settings.BASE_DIR, 'static', 'catalog', backend.plot_path(*args, **kwargs))
-
-
-def plotted_provenances(tic):
-    """
-    The names of the TIC's provenances that its triage page shows: those with plots,
-    which are made when the light curves are syndicated.
-    """
-    return by_preference(
-        name for name in tic.provenances.values_list('name', flat=True)
-        if os.path.exists(plot_file(tic.tess_id, name, 'lc'))
-    )
 
 
 class DetailsView(TemplateView):
@@ -441,96 +425,37 @@ class EphemView(LoginRequiredMixin, TemplateView):
         return context
 
 
-class TriageView(TemplateView):
+class TriageView(LoginRequiredMixin, TemplateView):
+    # a curators' page; what it shows and does is in triage.py, and how in triage.js.
     template_name = 'catalog/triage.html'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        tess_id = context.get('tess_id', None)
+        tic = context['tic'] = get_object_or_404(TIC, tess_id=context['tess_id'])
 
-        tic = get_object_or_404(TIC, tess_id=tess_id)
-        context['tic'] = tic
-        context['list_of_ebs'] = EB.objects.filter(tic__tess_id=tess_id)
+        def template(name, **kwargs):
+            """The address of a page or an API of any star, for triage.js to fill in which."""
+            return reverse(name, kwargs={'tess_id': 0, **kwargs}).replace('/0', '/TESS_ID', 1)
 
-        # check if the syndicated fits file exists:
-        fits_file = os.path.join(settings.BASE_DIR, 'static', 'catalog', 'lc_data', f'tic{tess_id:010d}.fits')
-        context['data_exist'] = os.path.exists(fits_file)
-
-        # the light curve plots, which all of these provenances have:
-        context['provenances'] = plotted_provenances(tic)
-        context['plots'] = {provenance: f'catalog/{backend.plot_path(tess_id, provenance, "lc")}' for provenance in context['provenances']}
-
-        context['ephem_ids_of_ebs'] = set(context['list_of_ebs'].values_list('ephemeris_id', flat=True))
-        context['ephem_ids_in_catalog'] = set(context['list_of_ebs'].filter(disposition=Disposition.CONFIRMED).values_list('ephemeris_id', flat=True))
-        context['dispositions'] = Disposition.choices
-
+        context['config'] = {
+            'state': triage.state(tic),
+            'radius': triage.RADIUS,
+            'dispositions': Disposition.choices,
+            'own_brightness': [name for name in supported_provenances() if get_provenance(name).own_brightness],
+            'opacities': OPACITIES,
+            'plots': create_comparison_ui(),
+            'urls': {
+                'triage': reverse('triage_api', kwargs={'tess_id': tic.tess_id}),
+                'neighbors': reverse('neighbors', kwargs={'tess_id': tic.tess_id}),
+                'depths': reverse('depths', kwargs={'tess_id': tic.tess_id}),
+                'add': reverse('add_or_update_tic'),
+                'syndicate': reverse('syndicate_data'),
+                'page': template('details'),
+                'ephemerides': template('ephemeris_inspector'),
+                'lightcurve': template('lightcurve', provenance='PROVENANCE'),
+            },
+        }
         return context
-
-    @method_decorator(login_required)
-    def post(self, request, tess_id):
-        if 'update_disposition' in request.POST:
-            return self.update_disposition(request, tess_id)
-        if 'update_in_catalog' not in request.POST:
-            return self.http_method_not_allowed(request)  # 'Add to catalog' is not wired up yet
-
-        try:
-            ephem_pk = int(request.POST['ephemeris'])
-            eb_pk = int(request.POST['eb']) if 'eb' in request.POST else None
-        except (KeyError, ValueError):
-            raise BadRequest('select an ephemeris and a catalog entry to apply it to.')
-
-        ephem = get_object_or_404(Ephemeris, pk=ephem_pk, tic__tess_id=tess_id)
-        ebs = EB.objects.filter(tic__tess_id=tess_id)
-        if eb_pk is not None:
-            eb = get_object_or_404(ebs, pk=eb_pk)
-        elif ebs.count() == 1:
-            eb = ebs.get()
-        else:
-            raise BadRequest('select the catalog entry to apply the ephemeris to.')
-
-        with transaction.atomic():
-            eb = EB.objects.select_for_update().get(pk=eb.pk)
-            old_ephem = eb.ephemeris
-            eb.ephemeris = ephem
-            eb.save()
-            if old_ephem != ephem:
-                old = f'{old_ephem} ({old_ephem.source})' if old_ephem else 'none'
-                eb.add_history(f'ephemeris changed in triage: {old} -> {ephem} ({ephem.source})', username=request.user.get_username())
-        eb.create_static_files(force_overwrite=True)  # redraw the catalog-page phase plots
-
-        return redirect('triage', tess_id=tess_id)
-
-    def update_disposition(self, request, tess_id):
-        """Adds an entry to the disposition log of one of the TIC's EBs, and sets its tentative release date."""
-        date = request.POST.get('release_date', '')
-        try:
-            eb_pk = int(request.POST['eb'])
-            release_date = parse_date(date)  # None if it does not look like a date, ValueError if there is no such day
-        except (KeyError, ValueError):
-            raise BadRequest('select a catalog entry and a valid release date.')
-        if date and release_date is None:
-            raise BadRequest('the release date must be given as YYYY-MM-DD.')
-
-        with transaction.atomic():
-            eb = get_object_or_404(EB.objects.select_for_update(), pk=eb_pk, tic__tess_id=tess_id)
-            entry = DispositionEntry(eb=eb, user=request.user, **{
-                name: request.POST.get(name, '').strip() for name in ('disposition', 'reason', 'attribution', 'reference')
-            })
-            try:
-                entry.full_clean()
-            except ValidationError as error:
-                raise BadRequest(' '.join(f'{field}: {" ".join(errors)}' for field, errors in error.message_dict.items()))
-            entry.save()
-
-            # the date goes when the EB becomes public, as a candidate or in the catalog:
-            if entry.disposition not in (Disposition.STAGED, Disposition.FALSE_POSITIVE):
-                release_date = None
-            if release_date != eb.release_date:
-                eb.add_history(f'changed in triage: release_date: {eb.release_date} -> {release_date}', username=request.user.get_username())
-                eb.release_date = release_date
-                eb.save()
-
-        return redirect('triage', tess_id=tess_id)
 
 
 class ChangePasswordView(PasswordChangeView):
@@ -758,6 +683,75 @@ class ApiTicAddView(View):
             return JsonResponse({'status': 'failure', 'error': 'tess_id not provided'}, status=400)
 
         return run_job(request, 'meta', tess_id)
+
+
+@method_decorator(login_required, name='dispatch')
+class ApiTriageView(View):
+    """
+    What the triage page of a TIC shows (see triage.state), and the changes that it makes:
+    a POST does what triage.change() describes, and answers with the `changes` and the new
+    `state`, or with the `error` that made it impossible.
+    """
+
+    def get(self, request, tess_id):
+        return JsonResponse(triage.state(get_object_or_404(TIC, tess_id=tess_id)))
+
+    def post(self, request, tess_id):
+        tic = get_object_or_404(TIC, tess_id=tess_id)
+        try:
+            changes = triage.change(tic, request.POST, request.user)
+        except ValidationError as error:
+            return JsonResponse({'error': ' '.join(error.messages)}, status=400)
+        except ValueError as error:
+            return JsonResponse({'error': str(error)}, status=400)
+        if 'preview' in request.POST:
+            return JsonResponse({'changes': changes})
+        return JsonResponse({'changes': changes, 'state': triage.state(tic)})
+
+
+@method_decorator(login_required, name='dispatch')
+class ApiNeighborsView(View):
+    """The stars around a TIC, whether or not they are in the database, as MAST lists them (see backend.neighbors)."""
+
+    def get(self, request, tess_id):
+        tic = get_object_or_404(TIC, tess_id=tess_id)
+        if None in (tic.ra, tic.dec):
+            return JsonResponse({'error': f'the position of TIC {tess_id} is not known; refresh its metadata'}, status=400)
+        try:
+            stars = backend.neighbors(tic.ra, tic.dec, triage.RADIUS)
+        except backend.ServiceUnavailable as error:
+            return JsonResponse({'error': str(error)}, status=503)
+        return JsonResponse({'stars': triage.relate(tic, [star for star in stars if star['tess_id'] != tic.tess_id])})
+
+
+@method_decorator(login_required, name='dispatch')
+class ApiDepthsView(View):
+    """
+    The eclipse depths of a TIC and of the stars around it, by TESS ID (see triage.depths).
+
+    GET parameters:
+    ---------------
+    provenance: str
+        Of the light curves to measure them on.
+    bjd0, period: float
+        The ephemeris.
+    start, end: float, optional
+        The times to use; by default all of them.
+
+    The answer has the `depths`, the `light_lost`, which can be compared between the stars, and
+    `lined_up`, the start and end of the times that they are from if the ephemeris is too far off
+    for all of the times that were asked for.
+    """
+
+    def get(self, request, tess_id):
+        tic = get_object_or_404(TIC, tess_id=tess_id)
+        try:
+            numbers = {name: float(request.GET[name]) for name in ('bjd0', 'period', 'start', 'end') if name in request.GET}
+            if not {'bjd0', 'period'} <= set(numbers) or not all(map(math.isfinite, numbers.values())) or numbers['period'] <= 0:
+                raise ValueError
+        except ValueError:
+            return JsonResponse({'error': 'bjd0 and period must be given, and all values must be numbers'}, status=400)
+        return JsonResponse(triage.depths(tic, request.GET.get('provenance', ''), **numbers))
 
 
 @method_decorator(login_required, name='dispatch')

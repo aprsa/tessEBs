@@ -39,11 +39,13 @@ class TimeoutAdapter(HTTPAdapter):
         return super().send(request, **kwargs)
 
 
-def with_timeout(query_class, timeout):
+def with_timeout(query_class, timeout, query_timeout=None):
     """
     Instantiates an astroquery class whose requests all time out after `timeout`,
     a (connect, read) tuple in seconds; the read timeout is how long the server
-    may send nothing, not how long a download may take as a whole.
+    may send nothing, not how long a download may take as a whole. A MAST query that
+    is still executing is given up after `query_timeout` seconds, by default
+    settings.MAST_QUERY_TIMEOUT.
     """
     instance = query_class()
     adapter = TimeoutAdapter(timeout)
@@ -51,7 +53,7 @@ def with_timeout(query_class, timeout):
     instance._session.mount('http://', adapter)
     if hasattr(instance, '_portal_api_connection'):
         # astroquery polls MAST queries that are still executing for up to 10 minutes by default:
-        instance._portal_api_connection.TIMEOUT = settings.MAST_QUERY_TIMEOUT
+        instance._portal_api_connection.TIMEOUT = query_timeout or settings.MAST_QUERY_TIMEOUT
     return instance
 
 
