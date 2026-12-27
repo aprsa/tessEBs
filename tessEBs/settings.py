@@ -216,25 +216,29 @@ MAST_DATA = env('MAST_DATA', '') and os.path.join(BASE_DIR, env('MAST_DATA'))
 
 # Timeouts (see .env.example). Remote services get (connect, read) timeouts in
 # seconds; the read timeout is how long a server may send nothing, not how long
-# a request may take as a whole.
+# a request may take as a whole. An overloaded MAST can take more than a minute to
+# answer a search, and gives up on one by itself after 90 seconds.
 
-# metadata lookups, which run while a curator waits for the page:
-MAST_LOOKUP_TIMEOUT = env_ints('MAST_LOOKUP_TIMEOUT', (5, 30))
+# metadata lookups:
+MAST_LOOKUP_TIMEOUT = env_ints('MAST_LOOKUP_TIMEOUT', (10, 180))
 SIMBAD_TIMEOUT = env_ints('SIMBAD_TIMEOUT', (5, 5))
 
-# light curve downloads, and how often (and how many seconds apart) a file that
-# MAST does not deliver is tried before the syndication gives up on it:
-MAST_DOWNLOAD_TIMEOUT = env_ints('MAST_DOWNLOAD_TIMEOUT', (10, 60))
-MAST_DOWNLOAD_ATTEMPTS = env_int('MAST_DOWNLOAD_ATTEMPTS', 3)
-MAST_RETRY_DELAY = env_int('MAST_RETRY_DELAY', 5)
+# light curve downloads, and the searches for them:
+MAST_DOWNLOAD_TIMEOUT = env_ints('MAST_DOWNLOAD_TIMEOUT', (10, 180))
 
 # how many seconds astroquery keeps polling a MAST portal query that is still
-# executing (astroquery's default is 600), in lookups and downloads alike:
-MAST_QUERY_TIMEOUT = env_int('MAST_QUERY_TIMEOUT', 60)
+# executing (astroquery's default is 600), in lookups and downloads alike; it also
+# throws away an answer that took longer, so this is more than the read timeouts:
+MAST_QUERY_TIMEOUT = env_int('MAST_QUERY_TIMEOUT', 300)
+
+# how often in all (and how many seconds apart) a request that MAST fails is made:
+MAST_ATTEMPTS = env_int('MAST_ATTEMPTS', 5)
+MAST_RETRY_DELAY = env_int('MAST_RETRY_DELAY', 5)
 
 # background jobs: a running job that has not updated its row for this long was
-# interrupted, say by a restart, and finished jobs are kept for the record this long:
-JOB_STALE_AFTER = timedelta(minutes=env_int('JOB_STALE_MINUTES', 5))
+# interrupted, say by a restart, and finished jobs are kept for the record this long.
+# A job can wait for MAST for MAST_QUERY_TIMEOUT plus a read timeout without an update:
+JOB_STALE_AFTER = timedelta(minutes=env_int('JOB_STALE_MINUTES', 10))
 JOB_KEEP_FOR = timedelta(days=env_int('JOB_KEEP_DAYS', 30))
 
 # the browser sends the login and csrf cookies over https only; the development server has no https:

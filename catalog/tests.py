@@ -17,7 +17,7 @@ import numpy as np
 import requests
 from astropy.io import fits
 from astropy.table import MaskedColumn, Table
-from astroquery.exceptions import TimeoutError as AstroqueryTimeout
+from astroquery.exceptions import RemoteServiceError, TimeoutError as AstroqueryTimeout
 from astroquery.simbad import conf as simbad_conf
 from axes.models import AccessAttempt
 from bokeh.util.paths import bokehjs_path
@@ -40,7 +40,7 @@ from scipy.signal import lombscargle
 
 from tessEBs import settings as project_settings
 
-from . import backend, geometry, jobs, pipeline, provenances
+from . import backend, geometry, jobs, pipeline, provenances, remote
 from .client import client_address
 from .models import EB, TIC, Comment, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Origin, Provenance, Sector
 from .progress import Progress
@@ -431,6 +431,7 @@ class DownloadMetaTests(SimpleTestCase):
             (backend._mast_observations, 'query_criteria', Table({'provenance_name': ['SPOC']})),
         ):
             self.enterContext(mock.patch.object(client, method, return_value=value))
+        self.enterContext(mock.patch.object(remote.time, 'sleep'))
 
         # a crossmatch that only knows TIC 123456789:
         xmatch = os.path.join(self.enterContext(tempfile.TemporaryDirectory()), 'tic_gaia.sqlite')
@@ -491,8 +492,20 @@ class DownloadMetaTests(SimpleTestCase):
     def test_mast_portal_timeout(self):
         # astroquery raises its own TimeoutError when MAST keeps a catalog query pending:
         backend._mast_catalogs.query_criteria.side_effect = AstroqueryTimeout('Timeout limit of 60 exceeded.')
-        with self.assertRaises(backend.ServiceUnavailable), self.assertLogs('catalog.backend', 'WARNING'):
+        with self.assertRaises(backend.ServiceUnavailable), self.assertLogs('catalog', 'WARNING'):
             backend.download_meta(123456789)
+        self.assertEqual(backend._mast_catalogs.query_criteria.call_count, settings.MAST_ATTEMPTS)
+
+    def test_a_lookup_that_mast_fails_is_tried_again(self):
+        for lookup in (backend._mast_catalogs.query_criteria, backend._mast_tesscut.get_sectors, backend._mast_observations.query_criteria):
+            lookup.side_effect = [RemoteServiceError('Request failed.'), mock.DEFAULT]
+        progress = mock.Mock(spec=Progress)
+        with self.simbad([]), self.assertLogs('catalog.remote', 'WARNING'):
+            meta = backend.download_meta(123456789, progress=progress)
+        self.assertEqual((meta['Tmag'], meta['sectors'], meta['provenances']), (10.0, [1], ['SPOC']))
+        self.assertEqual(progress.note.call_args_list, [mock.call('warning', f'MAST did not {task} (Request failed.); trying again.') for task in (
+            'look up the TIC', 'find the sectors', 'list the light curve provenances',
+        )])
 
     def test_columns_left_out_of_the_answer_are_none_and_named(self):
         # an overloaded MAST has answered with columns left out:
@@ -1964,7 +1977,7 @@ class LightCurvePagesTests(TestCase):
         self.assertContains(response, 'None of the light curves that MAST has for TIC 0123456789 has any data to show.')
 
 
-@override_settings(MAST_DOWNLOAD_ATTEMPTS=3, MAST_RETRY_DELAY=5)
+@override_settings(MAST_ATTEMPTS=3, MAST_RETRY_DELAY=5)
 class ProvenanceDownloadTests(SimpleTestCase):
     """Light curve downloads (provenances.Provenance.download), with MAST mocked."""
 
@@ -1981,7 +1994,7 @@ class ProvenanceDownloadTests(SimpleTestCase):
             'dataURL': [f'mast:TESS/product/{name}{end}' for name, end in zip(names, ('_lc.fits', '_lc.fits', '-lc.fits', '_dvt.fits'))],
         })
         self.s1, self.s2 = f'{names[1]}_lc.fits', f'{names[0]}_lc.fits'
-        self.sleep = self.enterContext(mock.patch.object(provenances.time, 'sleep'))
+        self.sleep = self.enterContext(mock.patch.object(remote.time, 'sleep'))
         self.progress = mock.Mock(spec=Progress)
 
     @staticmethod
@@ -2026,11 +2039,31 @@ class ProvenanceDownloadTests(SimpleTestCase):
         provenances.get_provenance('QLP').download(tess_id=123456789, progress=self.progress)
         self.assertEqual(self.downloaded(), [f'{names[2]}.fits', f'{names[0]}.fits'])
 
+    def test_a_search_that_mast_fails_is_tried_again(self):
+        # an overloaded MAST gives up on a search by itself, or does not answer in time:
+        self.mast.query_criteria.side_effect = [RemoteServiceError('Request failed.'), requests.ReadTimeout('Read timed out.'), mock.DEFAULT]
+        self.mast.download_products.return_value = self.manifest()
+        with self.assertLogs('catalog.remote', 'WARNING'):
+            self.assertEqual(len(self.download()), 2)
+        self.assertEqual(self.progress.note.call_args_list, [
+            mock.call('warning', 'MAST did not list the SPOC light curves (Request failed.); trying again.'),
+            mock.call('warning', 'MAST did not list the SPOC light curves (Read timed out.); trying again.'),
+        ])
+        self.assertEqual(self.sleep.call_args_list, [mock.call(5)] * 2)
+
+    def test_a_search_that_is_never_answered_stops_the_download(self):
+        self.mast.query_criteria.side_effect = requests.ReadTimeout('Read timed out.')
+        with self.assertLogs('catalog.remote', 'WARNING'), self.assertRaises(remote.MASTError) as raised:
+            self.download()
+        self.assertEqual(str(raised.exception), 'MAST did not list the SPOC light curves in 3 attempts; the last error was: Read timed out.')
+        self.assertEqual(self.mast.query_criteria.call_count, 3)
+        self.mast.download_products.assert_not_called()
+
     def test_a_file_that_times_out_is_tried_again(self):
         self.mast.download_products.side_effect = [
             requests.ReadTimeout('Read timed out.'), self.manifest('ERROR', 'HTTPError: 503'), self.manifest(), self.manifest(),
         ]
-        with self.assertLogs('catalog.provenances', 'WARNING'):
+        with self.assertLogs('catalog.remote', 'WARNING'):
             self.assertEqual(len(self.download()), 2)
         self.assertEqual(self.downloaded(), [self.s1] * 3 + [self.s2])
         self.assertIn(mock.call.note('warning', f'MAST did not deliver {self.s1} (Read timed out.); trying again.'), self.progress.mock_calls)
@@ -2038,17 +2071,17 @@ class ProvenanceDownloadTests(SimpleTestCase):
 
     def test_a_file_that_never_arrives_stops_the_download(self):
         self.mast.download_products.side_effect = requests.ReadTimeout('Read timed out.')
-        with self.assertLogs('catalog.provenances', 'WARNING'), self.assertRaises(provenances.DownloadError) as raised:
+        with self.assertLogs('catalog.remote', 'WARNING'), self.assertRaises(remote.MASTError) as raised:
             self.download()
         self.assertEqual(str(raised.exception), f'MAST did not deliver {self.s1} in 3 attempts; the last error was: Read timed out.')
         self.assertIsInstance(raised.exception, backend.SERVICE_ERRORS)
         self.assertEqual(self.downloaded(), [self.s1] * 3)
         self.assertEqual(self.sleep.call_args_list, [mock.call(5)] * 2)
 
-    @override_settings(MAST_DOWNLOAD_ATTEMPTS=1)
+    @override_settings(MAST_ATTEMPTS=1)
     def test_the_number_of_attempts_is_a_setting(self):
         self.mast.download_products.side_effect = requests.ReadTimeout('Read timed out.')
-        with self.assertLogs('catalog.provenances', 'WARNING'), self.assertRaises(provenances.DownloadError):
+        with self.assertLogs('catalog.remote', 'WARNING'), self.assertRaises(remote.MASTError):
             self.download()
         self.assertEqual(self.downloaded(), [self.s1])
         self.sleep.assert_not_called()
@@ -2178,6 +2211,13 @@ class SettingsTests(SimpleTestCase):
         with self.assertRaisesMessage(ImproperlyConfigured, 'SOME_TIMEOUT must be a positive whole number'):
             self.env_ints('0', default=(3,))
 
+    def test_the_timeouts_of_mast_go_together(self):
+        for connect, read in (settings.MAST_LOOKUP_TIMEOUT, settings.MAST_DOWNLOAD_TIMEOUT):
+            # astroquery throws away an answer that took longer than MAST_QUERY_TIMEOUT:
+            self.assertGreater(settings.MAST_QUERY_TIMEOUT, connect + read)
+            # it may ask for the last time right before that, and the job does not report anything until the answer:
+            self.assertGreater(settings.JOB_STALE_AFTER.total_seconds(), settings.MAST_QUERY_TIMEOUT + connect + read)
+
 
 class JobTests(TestCase):
     """The TIC page's buttons as jobs (jobs.py), which run in the test's thread here."""
@@ -2237,7 +2277,7 @@ class JobTests(TestCase):
             ],
         })
 
-    @mock.patch.object(TIC, 'syndicate_data', side_effect=provenances.DownloadError('MAST did not deliver a_lc.fits in 3 attempts'))
+    @mock.patch.object(TIC, 'syndicate_data', side_effect=remote.MASTError('MAST did not deliver a_lc.fits in 3 attempts'))
     def test_syndicate_job_when_mast_does_not_deliver(self, syndicate_data):
         job = self.poll(self.start('syndicate_data'))
         self.assertEqual(job['state'], 'failed')
