@@ -170,7 +170,7 @@ If a proposed ephemeris is available, the TIC can also be added to triage by usi
 MAST regularly adds high level science products (HLSP); the TESS EB catalog keeps a reference to all available provenances. To update the list for all EBs that are in the catalog, issue:
 ```python
 >>> from catalog.models import EB
->>> ebs = EB.objects.filter(in_catalog=True)
+>>> ebs = EB.objects.filter(disposition='confirmed')
 >>> tics = [eb.tic for eb in ebs]
 >>> for tic in tics:
 ...    tic.update_provenances()
@@ -187,6 +187,24 @@ A syndication still asks MAST which light curves it has, but only downloads thos
 >>> tic.syndicate_data(prefer_local=True)
 >>> tic.attach_spds_to_data()
 ```
+
+### Changing the disposition of an EB
+
+Every EB has a disposition: it is a `candidate`, `staged` (only shown to users who are logged in, until its data are released), `confirmed` or a `false_positive`. The confirmed EBs are the catalog. The disposition is changed by adding an entry to the disposition log of the EB, which says why; do not set `EB.disposition` itself. Curators can do that on the triage page of the TIC, and scripts can do:
+```python
+>>> from catalog.models import EB, DispositionEntry
+>>> eb = EB.objects.get(tic__tess_id=237117591, signal_id=1)
+>>> DispositionEntry.objects.create(
+...     eb=eb,
+...     disposition='false_positive',
+...     reason='The eclipses are deeper on TIC 237117602, 45 arcsec away.',
+...     attribution='A. Colleague, Some University',
+...     reference='priv. comm.',
+... )
+```
+Comments, attributions and references are shown to everyone on the page of the TIC. Only users who are logged in see who added an entry.
+
+A staged EB can have a tentative release date, which the page of its TIC announces. When it turns out to be a false positive, it stays hidden for as long as it has that date.
 
 ### Creating or updating static files
 

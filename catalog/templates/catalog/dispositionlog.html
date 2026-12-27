@@ -1,0 +1,28 @@
+{# The disposition logs of the EBs in `ebs`, if they have any entries; everything but who made an entry is public. #}
+{% for eb in ebs %}
+    {% with entries=eb.disposition_log.all %}
+        {% if entries %}
+            <br>
+            <table class="details-table disposition-log">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Disposition{% if ebs|length > 1 %} of signal {{ eb.signal_id }}{% endif %}</th>
+                        <th>Comment</th>
+                        <th>Attribution</th>
+                        {% if user.is_authenticated %}<th>Entered by</th>{% endif %}
+                    </tr>
+                </thead>
+                {% for entry in entries %}
+                    <tr>
+                        <td class="nowrap"> {{ entry.date_added|date:"M j, Y" }} </td>
+                        <td class="nowrap"> {{ entry.get_disposition_display|capfirst }} </td>
+                        <td> {{ entry.reason|urlize|linebreaksbr }} </td>
+                        <td> {{ entry.attribution }}{% if entry.attribution and entry.reference %}, {% endif %}{{ entry.reference|urlize }} </td>
+                        {% if user.is_authenticated %}<td> {{ entry.user|default:"(script)" }} </td>{% endif %}
+                    </tr>
+                {% endfor %}
+            </table>
+        {% endif %}
+    {% endwith %}
+{% endfor %}

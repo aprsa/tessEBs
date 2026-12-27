@@ -43,10 +43,14 @@ Use the form below to narrow your TESS EB catalog search results.<br><br>
         <option value="tic__abun">Chemical abundances</option>
         <option value="tic__Tmag">TIC magnitude</option>
     </select> 
-    <input type="checkbox" id="incat_only" name="incat_only" checked="1"> Query confirmed EBs only
-    {% if user.is_authenticated %}
-        <input type="checkbox" id="staged_only" name="staged_only"> Query staged EBs only
-    {% endif %}
+    &nbsp; &nbsp; &nbsp;
+    <label for="disposition">Disposition:</label>
+    <select id="disposition" name="disposition">
+        {% for value, name in dispositions %}
+            <option value="{{ value }}" {% if value == 'confirmed' %}selected{% endif %}>{{ name|capfirst }}{% if value == 'confirmed' %} (in the catalog){% endif %}</option>
+        {% endfor %}
+        <option value="">Any</option>
+    </select>
     <!-- <input type="checkbox" id="ambiguous" name="ambiguous" checked="1"> Include ambiguous
     <input type="checkbox" id="single" name="single" checked="1"> Include single events
     <input type="checkbox" id="pulsating" name="pulsating" checked="1"> Include pulsating components
@@ -96,7 +100,7 @@ Use the form below to narrow your TESS EB catalog search results.<br><br>
     &nbsp; &nbsp; &nbsp;
     <label for="c">Columns to include:</label>
     <select name="c" id="c" multiple>
-        <option value="in_catalog"> In catalog </option>
+        <option value="disposition"> Disposition </option>
         <option value="tic__tess_id" selected="true"> TESS ID </option>
         <option value="date_added"> Date added </option>
         <option value="date_modified"> Date modified </option>

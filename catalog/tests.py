@@ -28,7 +28,7 @@ from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.paginator import Paginator
-from django.db import IntegrityError, connection, transaction
+from django.db import connection
 from django.forms.models import model_to_dict
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
@@ -42,7 +42,7 @@ from tessEBs import settings as project_settings
 
 from . import backend, geometry, jobs, pipeline, provenances, remote
 from .client import client_address
-from .models import EB, TIC, Comment, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Origin, Provenance, Sector
+from .models import EB, TIC, Comment, Disposition, DispositionEntry, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Origin, Provenance, Sector
 from .progress import Progress
 from .views import SearchResultsView
 
@@ -63,12 +63,12 @@ class EBHistoryTests(TestCase):
         source = EphemerisSource.objects.create(model='manual', author='A. Curator')
         cls.eph1 = Ephemeris.objects.create(tic=cls.tic, source=source, bjd0=1000.0, period=1.5)
         cls.eph2 = Ephemeris.objects.create(tic=cls.tic, source=source, bjd0=1000.1, period=3.0)
-        cls.eb = EB(tic=cls.tic, in_catalog=True, ephemeris=cls.eph1)
+        cls.eb = EB(tic=cls.tic, disposition=Disposition.CONFIRMED, ephemeris=cls.eph1)
         cls.eb.save()
         cls.eb.origin.add(cls.origin)
-        cls.eb2 = EB(tic=cls.tic, signal_id=2, in_catalog=False)
+        cls.eb2 = EB(tic=cls.tic, signal_id=2)
         cls.eb2.save()
-        cls.other_eb = EB(tic=TIC.objects.create(tess_id=987654321), in_catalog=True)
+        cls.other_eb = EB(tic=TIC.objects.create(tess_id=987654321), disposition=Disposition.CONFIRMED)
         cls.other_eb.save()
 
     def test_add_history(self):
@@ -116,8 +116,8 @@ class EBHistoryTests(TestCase):
                 self.assertContains(response, 'second signal found')
 
     def test_details_page_plots_the_signal_in_the_catalog(self):
-        EB.objects.filter(pk=self.eb.pk).update(in_catalog=False)
-        EB.objects.filter(pk=self.eb2.pk).update(in_catalog=True)
+        EB.objects.filter(pk=self.eb.pk).update(disposition=Disposition.CANDIDATE)
+        EB.objects.filter(pk=self.eb2.pk).update(disposition=Disposition.CONFIRMED)
         self.assertEqual(self.details('/0123456789')[1:], ([2], 2))
 
     def test_details_page_shows_sectors_as_ranges(self):
@@ -126,7 +126,7 @@ class EBHistoryTests(TestCase):
         self.assertContains(self.client.get(f'/{self.tic.tess_id}'), '<td> 14-26, 40-41, 47-60, 73-86, 90 </td>')
 
     def test_details_page_of_a_tic_without_signals_in_the_catalog(self):
-        EB.objects.filter(tic=self.tic).update(in_catalog=False)
+        EB.objects.filter(tic=self.tic).update(disposition=Disposition.CANDIDATE)
         response, shown, plotted = self.details('/0123456789')
         self.assertEqual((shown, plotted), ([1, 2], 1))
         self.assertNotContains(response, 'not in the catalog')
@@ -203,11 +203,11 @@ class EBHistoryTests(TestCase):
 
     def test_admin_change_is_recorded(self):
         other = Origin.objects.create(name='other')
-        self._admin_edit(in_catalog='', source='FFI', origin=[self.origin.pk, other.pk])
+        self._admin_edit(heartbeat='on', source='FFI', origin=[self.origin.pk, other.pk])
 
         entry = self.eb.history.get()
         self.assertEqual(entry.username, 'curator')
-        self.assertIn('in_catalog: True -> False', entry.description)
+        self.assertIn('heartbeat: False -> True', entry.description)
         self.assertIn('source: LCF -> FFI', entry.description)
         self.assertIn('origin: test -> test, other', entry.description)
 
@@ -287,7 +287,7 @@ class EBHistoryTests(TestCase):
 
         HistoryEntry.bulk_add('shared', [self.eb, self.eb2])
         before = queries()
-        EB(tic=self.tic, signal_id=3, in_catalog=False, ephemeris=self.eph2).save()
+        EB(tic=self.tic, signal_id=3, ephemeris=self.eph2).save()
         EB.objects.get(signal_id=3).add_history('third signal found')
         self.assertLessEqual(queries() - before, 1)  # the new signal's ephemeris
 
@@ -303,7 +303,7 @@ class EBIngestTests(TestCase):
         return Ephemeris.objects.create(tic=self.tic, source=self.source, bjd0=1000.0, period=period)
 
     def _ingest(self, period=None, **kwargs):
-        eb = EB(tic=self.tic, in_catalog=False, ephemeris=self._ephemeris(period) if period else None)
+        eb = EB(tic=self.tic, ephemeris=self._ephemeris(period) if period else None)
         eb.save(origin=self.origin, **kwargs)
         return eb
 
@@ -313,7 +313,7 @@ class EBIngestTests(TestCase):
         self.assertEqual(list(eb.origin.all()), [self.origin])
 
     def test_period_fills_in_eb_without_period(self):
-        existing = EB(tic=self.tic, in_catalog=True, heartbeat=True)
+        existing = EB(tic=self.tic, disposition=Disposition.CONFIRMED, heartbeat=True)
         existing.save()
 
         eb = self._ingest(period=1.5)
@@ -328,8 +328,8 @@ class EBIngestTests(TestCase):
         self.assertIn('ephemeris filled in on ingest: none ->', existing.history.get().description)
 
     def test_duplicate_period_is_refused_before_filling_in(self):
-        EB(tic=self.tic, in_catalog=True).save()
-        EB(tic=self.tic, signal_id=2, in_catalog=True, ephemeris=self._ephemeris(1.5)).save()
+        EB(tic=self.tic, disposition=Disposition.CONFIRMED).save()
+        EB(tic=self.tic, signal_id=2, disposition=Disposition.CONFIRMED, ephemeris=self._ephemeris(1.5)).save()
 
         eb = self._ingest(period=1.5 + 1e-4)
         self.assertIsNone(eb.pk)
@@ -342,8 +342,8 @@ class EBIngestTests(TestCase):
         self.assertEqual(EB.objects.count(), 1)
 
     def test_new_signal_is_numbered_after_highest(self):
-        EB(tic=self.tic, in_catalog=True, ephemeris=self._ephemeris(1.5)).save()
-        EB(tic=self.tic, signal_id=3, in_catalog=True, ephemeris=self._ephemeris(3.0)).save()  # signal 2 was deleted
+        EB(tic=self.tic, disposition=Disposition.CONFIRMED, ephemeris=self._ephemeris(1.5)).save()
+        EB(tic=self.tic, signal_id=3, disposition=Disposition.CONFIRMED, ephemeris=self._ephemeris(3.0)).save()  # signal 2 was deleted
 
         eb = self._ingest(period=5.0)
         self.assertEqual(eb.signal_id, 4)
@@ -357,7 +357,7 @@ class EBIngestTests(TestCase):
         self.assertEqual(set(self.tic.sectors.all()), set(sectors[:2]))
 
     def test_force_adding_adds_new_signal(self):
-        existing = EB(tic=self.tic, in_catalog=True)
+        existing = EB(tic=self.tic, disposition=Disposition.CONFIRMED)
         existing.save()
 
         eb = self._ingest(period=1.5, force_adding=True)
@@ -374,7 +374,7 @@ class EBIngestTests(TestCase):
 
     def test_objects_create_skips_ingest_checks(self):
         self._ingest(period=1.5)
-        eb = EB.objects.create(tic=self.tic, signal_id=2, in_catalog=True)
+        eb = EB.objects.create(tic=self.tic, signal_id=2, disposition=Disposition.CONFIRMED)
         self.assertEqual(EB.objects.get(pk=eb.pk).signal_id, 2)
 
 
@@ -562,7 +562,7 @@ class TICUpdateMetaTests(TestCase):
     def setUpTestData(cls):
         cls.user = User.objects.create_user('curator', password='x', is_staff=True)
         cls.tic = TIC.objects.create(tess_id=123456789, Tmag=10.0, asas_id='135715-5255.4', kepler_id=10001167)
-        cls.eb = EB(tic=cls.tic, in_catalog=True)
+        cls.eb = EB(tic=cls.tic, disposition=Disposition.CONFIRMED)
         cls.eb.save()
         cls.sector = make_sector(1)
         cls.tic.sectors.add(cls.sector)
@@ -712,7 +712,7 @@ class SearchTests(TestCase):
                 tic.sectors.add(sectors[sector_id])
             for signal_id, period in enumerate(periods, start=1):
                 ephemeris = Ephemeris.objects.create(tic=tic, source=source, bjd0=1000.0, period=period)
-                EB.objects.create(tic=tic, signal_id=signal_id, in_catalog=True, ephemeris=ephemeris)
+                EB.objects.create(tic=tic, signal_id=signal_id, disposition=Disposition.CONFIRMED, ephemeris=ephemeris)
 
     def search(self, **params):
         response = self.client.get(reverse('search_results'), params)
@@ -731,8 +731,8 @@ class SearchTests(TestCase):
                 self.assertEqual(found, [(91961, 1), (91961, 2), (191961, 1), (919610, 1)])
 
     def test_quick_search_hides_a_signal_outside_the_catalog_next_to_one_in_it(self):
-        EB.objects.filter(tic__tess_id=91961, signal_id=1).update(in_catalog=False)
-        EB.objects.filter(tic__tess_id=191961).update(in_catalog=False)  # the only signal of its TIC
+        EB.objects.filter(tic__tess_id=91961, signal_id=1).update(disposition=Disposition.CANDIDATE)
+        EB.objects.filter(tic__tess_id=191961).update(disposition=Disposition.CANDIDATE)  # the only signal of its TIC
         self.assertEqual(self.search(tic='91961')[1], [(91961, 2), (191961, 1), (919610, 1)])
 
     def test_quick_search_shows_the_ephemeris(self):
@@ -819,7 +819,7 @@ class SearchTests(TestCase):
             tic.sectors.add(*Sector.objects.all())
             tic.provenances.add(provenance)
             ephemeris = Ephemeris.objects.create(tic=tic, source=EphemerisSource.objects.get(), period=1.0)
-            EB.objects.create(tic=tic, in_catalog=True, ephemeris=ephemeris)
+            EB.objects.create(tic=tic, disposition=Disposition.CONFIRMED, ephemeris=ephemeris)
         self.assertEqual(queries(), before)
 
     def test_csv_dates_around_new_year(self):
@@ -865,18 +865,18 @@ class StagedTests(TestCase):
     def setUpTestData(cls):
         cls.source = EphemerisSource.objects.create(model='QATS', author='A. Searcher')
         cls.user = User.objects.create_user('curator')
-        # TESS ID, and for each signal its period, whether it is in the catalog and whether it is staged:
+        # TESS ID, and the period and disposition of each signal:
         for tess_id, signals in (
-            (100, [(1.111, True, False)]),
-            (101, [(2.222, False, False)]),
-            (102, [(3.333, False, True)]),                        # only a staged signal
-            (103, [(4.444, True, False), (5.555, False, True)]),  # a staged signal next to one in the catalog
-            (104, [(6.666, False, False), (7.777, False, True)]), # and next to one that is not in it
+            (100, [(1.111, 'confirmed')]),
+            (101, [(2.222, 'candidate')]),
+            (102, [(3.333, 'staged')]),                        # only a staged signal
+            (103, [(4.444, 'confirmed'), (5.555, 'staged')]),  # a staged signal next to one in the catalog
+            (104, [(6.666, 'candidate'), (7.777, 'staged')]),  # and next to one that is not in it
         ):
             tic = TIC.objects.create(tess_id=tess_id, ra=12.345678)
-            for signal_id, (period, in_catalog, staged) in enumerate(signals, start=1):
+            for signal_id, (period, disposition) in enumerate(signals, start=1):
                 ephemeris = Ephemeris.objects.create(tic=tic, source=cls.source, bjd0=1000.0, period=period)
-                EB.objects.create(tic=tic, signal_id=signal_id, in_catalog=in_catalog, staged=staged, ephemeris=ephemeris)
+                EB.objects.create(tic=tic, signal_id=signal_id, disposition=disposition, ephemeris=ephemeris)
         cls.public = [(100, 1), (101, 1), (103, 1), (104, 1)]
         cls.all = [(100, 1), (101, 1), (102, 1), (103, 1), (103, 2), (104, 1), (104, 2)]
 
@@ -902,16 +902,14 @@ class StagedTests(TestCase):
         response, found = self.search()
         self.assertEqual(found, self.public)
         self.assertContains(response, '4 objects satisfy')
-        for params in ({'ephemeris__period_min': '3', 'ephemeris__period_max': '4'}, {'signal_id_min': '2'}, {'staged_only': 'on'}):
+        for params in ({'ephemeris__period_min': '3', 'ephemeris__period_max': '4'}, {'signal_id_min': '2'}, {'disposition': 'staged'}, {'staged_only': 'on'}):
             with self.subTest(params=params):
                 self.assertEqual(self.search(**params)[1], [])
 
     def test_search_when_logged_in(self):
         self.client.force_login(self.user)
         self.assertEqual(self.search()[1], self.all)
-        self.assertEqual(self.search(incat_only='on')[1], [(100, 1), (103, 1)])
-        # the other box is ticked by default, so it must not turn this into an empty list:
-        self.assertEqual(self.search(staged_only='on', incat_only='on')[1], [(102, 1), (103, 2), (104, 2)])
+        self.assertEqual(self.search(disposition='staged')[1], [(102, 1), (103, 2), (104, 2)])
 
     def test_csv(self):
         columns = {'display_format': 'csv', 'c': ['tic__tess_id', 'period', 'flags']}
@@ -930,7 +928,7 @@ class StagedTests(TestCase):
     def test_the_search_form_offers_staged_ebs_when_logged_in(self):
         self.assertNotContains(self.client.get(reverse('search')), 'staged')
         self.client.force_login(self.user)
-        self.assertContains(self.client.get(reverse('search')), 'name="staged_only"')
+        self.assertContains(self.client.get(reverse('search')), '<option value="staged" >Staged</option>')
 
     def test_catalog_and_mast_export_have_no_staged_ebs(self):
         self.client.force_login(self.user)
@@ -971,7 +969,7 @@ class StagedTests(TestCase):
         EB.objects.filter(tic__tess_id=102).update(release_date=date(2027, 1, 10))
         response = self.page('0000000102')
         self.assertContains(response, '3.333')
-        self.assertContains(response, 'Staged (Jan 10, 2027)')
+        self.assertContains(response, 'Staged (withheld until Jan 10, 2027)')
         self.assertNotContains(response, 'currently staged')
         self.assertContains(self.page('0000000103'), '1 other signal of this TIC is not in the catalog')
         self.assertContains(self.page('0000000103.02'), '5.555')
@@ -991,42 +989,155 @@ class StagedTests(TestCase):
             self.client.force_login(self.user)
             self.assertEqual(status(102), 200)
 
-    def test_an_eb_in_the_catalog_cannot_be_staged(self):
-        eb = EB.objects.get(tic__tess_id=100)
-        eb.staged = True
-        with self.assertRaisesMessage(ValidationError, 'cannot be staged and in the catalog'):
-            eb.full_clean()
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            eb.save()
+    def test_an_unreleased_false_positive_stays_hidden(self):
+        eb = EB.objects.get(tic__tess_id=102)
+        EB.objects.filter(pk=eb.pk).update(release_date=timezone.localdate() + timedelta(days=20))
+        DispositionEntry.objects.create(eb=eb, disposition='false_positive', reason='Too shallow.')
+        self.assertEqual(self.search(tic='102')[1], [])
+        self.assertEqual(self.search(disposition='false_positive')[1], [])
+        response = self.page('0000000102')
+        for leak in ('3.333', 'Too shallow', 'alse positive'):
+            self.assertNotContains(response, leak)
 
-    def triage(self, tess_id, **data):
-        eb = EB.objects.filter(tic__tess_id=tess_id).last()
-        response = self.client.post(reverse('triage', kwargs={'tess_id': tess_id}), {'update_staged': '', 'eb': eb.pk, **data})
+        # until it has no release date anymore:
+        EB.objects.filter(pk=eb.pk).update(release_date=None)
+        self.assertEqual(self.search(disposition='false_positive')[1], [(102, 1)])
+        self.assertContains(self.page('0000000102'), 'Too shallow')
+
+
+class DispositionTests(TestCase):
+    """The disposition of an EB, the log that sets it, and the pages that show and change them."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user('curator', is_staff=True, is_superuser=True)
+        cls.ebs = {}
+        for tess_id, disposition in enumerate(Disposition.values, start=1):
+            cls.ebs[disposition] = EB.objects.create(tic=TIC.objects.create(tess_id=tess_id), disposition=disposition)
+
+    def entries(self, eb):
+        return [(entry.disposition, entry.reason) for entry in eb.disposition_log.all()]
+
+    def test_a_new_eb_is_a_candidate(self):
+        self.assertEqual(EB.objects.create(tic=TIC.objects.create(tess_id=9)).disposition, 'candidate')
+
+    def test_the_latest_entry_sets_the_disposition(self):
+        eb, before = self.ebs['candidate'], timezone.now()
+        DispositionEntry.objects.create(eb=eb, disposition='confirmed', reason='Deep eclipses.')
+        DispositionEntry.objects.create(eb=eb, disposition='false_positive', reason='Of the neighbor, though.')
+        eb.save()  # the instance that the entries were made with is up to date
         eb.refresh_from_db()
-        return response.status_code, eb.staged, eb.release_date
+        self.assertEqual(eb.disposition, 'false_positive')
+        self.assertGreater(eb.date_modified, before)
+        self.assertEqual(self.entries(eb), [('false_positive', 'Of the neighbor, though.'), ('confirmed', 'Deep eclipses.')])
+
+    def test_an_entry_does_not_change(self):
+        entry = DispositionEntry.objects.create(eb=self.ebs['candidate'], disposition='confirmed', reason='Deep eclipses.')
+        entry.reason = 'Something else.'
+        with self.assertRaisesMessage(ValueError, 'only added to'):
+            entry.save()
+
+    def search(self, **params):
+        response = self.client.get(reverse('search_results'), params)
+        return response, [eb.disposition for eb in response.context['page_of_EBs']]
+
+    def test_search(self):
+        self.assertEqual(self.search()[1], ['candidate', 'confirmed', 'false_positive'])
+        self.assertEqual(self.search(disposition='')[1], ['candidate', 'confirmed', 'false_positive'])
+        for disposition in ('candidate', 'confirmed', 'false_positive'):
+            with self.subTest(disposition=disposition):
+                self.assertEqual(self.search(disposition=disposition)[1], [disposition])
+        self.assertEqual(self.client.get(reverse('search_results'), {'disposition': 'perhaps'}).status_code, 400)
+
+    def test_addresses_of_earlier_searches(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.search(incat_only='on')[1], ['confirmed'])
+        self.assertEqual(self.search(staged_only='on')[1], ['staged'])
+        self.assertEqual(self.search(staged_only='on', incat_only='on')[1], ['staged'])
+        content = self.search(display_format='csv', c=['in_catalog', 'tic__tess_id'])[0].content.decode()
+        self.assertRegex(content, r'in_catalog,tic__tess_id')
+        self.assertRegex(content, r'False,\s*0000000001,')
+        self.assertRegex(content, r'True,\s*0000000003,')
+
+    def test_search_results_mark_false_positives(self):
+        self.assertContains(self.search(tic='4')[0], 'False positive')  # among the flags, which the quick search shows
+        content = self.search(display_format='csv', c=['disposition', 'tic__tess_id', 'flags'])[0].content.decode()
+        self.assertRegex(content, r'false_positive,\s*0000000004,\s*F,')
+
+    def test_the_search_form_starts_with_the_catalog(self):
+        response = self.client.get(reverse('search'))
+        self.assertContains(response, '<option value="confirmed" selected>Confirmed (in the catalog)</option>', html=True)
+
+    def test_the_log_is_public_except_for_who_made_the_entries(self):
+        self.assertNotContains(self.client.get('/1'), 'Attribution')  # nothing in it yet
+        DispositionEntry.objects.create(
+            eb=self.ebs['candidate'], disposition='false_positive', reason='Deeper on <TIC 2>.', user=self.user,
+            attribution='A. Colleague', reference='https://example.org/paper',
+        )
+        response = self.client.get('/1')
+        self.assertContains(response, 'Deeper on &lt;TIC 2&gt;.')
+        self.assertContains(response, 'A. Colleague, <a href="https://example.org/paper"')
+        self.assertNotContains(response, 'curator')
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get('/1'), '<td> curator </td>')
+
+    def change(self, name, **data):
+        eb = self.ebs[name]
+        data = {'update_disposition': '', 'eb': eb.pk, 'disposition': 'false_positive', 'reason': 'Seen on TIC 2.', **data}
+        status = self.client.post(reverse('triage', kwargs={'tess_id': eb.tic.tess_id}), data).status_code
+        eb = EB.objects.get(pk=eb.pk)
+        return status, eb.disposition, eb.release_date
+
+    def test_triage_needs_a_login(self):
+        self.assertEqual(self.change('candidate'), (302, 'candidate', None))
 
     def test_triage(self):
-        self.assertEqual(self.triage(102), (302, True, None))  # not logged in: nothing changes
         self.client.force_login(self.user)
-        self.assertContains(self.client.get(reverse('triage', kwargs={'tess_id': 102})), 'name="staged" checked')
-        self.assertContains(self.client.get(reverse('triage', kwargs={'tess_id': 100})), 'cannot be staged')
-        self.assertEqual(self.triage(101, staged='on', release_date='2027-01-10'), (302, True, date(2027, 1, 10)))
-        self.assertEqual(self.triage(101, staged='on', release_date='2027-01-10'), (302, True, date(2027, 1, 10)))
-        self.assertEqual(self.triage(101), (302, False, None))
-        history = EB.objects.get(tic__tess_id=101).history.order_by('pk')
-        self.assertEqual([(entry.username, entry.description) for entry in history], [
-            ('curator', 'changed in triage: staged: False -> True; release_date: None -> 2027-01-10'),
-            ('curator', 'changed in triage: staged: True -> False; release_date: 2027-01-10 -> None'),
+        self.assertContains(self.client.get(reverse('triage', kwargs={'tess_id': 2})), '<option value="staged" selected>Staged</option>')
+        self.assertEqual(self.change('candidate', attribution=' A. Colleague ', reference='priv. comm.'), (302, 'false_positive', None))
+        entry = self.ebs['candidate'].disposition_log.get()
+        self.assertEqual((entry.reason, entry.attribution, entry.reference, entry.user), ('Seen on TIC 2.', 'A. Colleague', 'priv. comm.', self.user))
+
+    def test_triage_release_date(self):
+        self.client.force_login(self.user)
+        day = date(2027, 1, 10)
+        self.assertEqual(self.change('staged', disposition='staged', release_date=day), (302, 'staged', day))
+        self.assertEqual(self.change('staged', release_date=day), (302, 'false_positive', day))
+        self.assertEqual(self.change('staged', disposition='confirmed', release_date=day), (302, 'confirmed', None))  # public from now on
+        self.assertEqual([(entry.username, entry.description) for entry in self.ebs['staged'].history.order_by('pk')], [
+            ('curator', 'changed in triage: release_date: None -> 2027-01-10'),
+            ('curator', 'changed in triage: release_date: 2027-01-10 -> None'),
         ])
 
     def test_triage_refuses(self):
         self.client.force_login(self.user)
-        self.assertEqual(self.triage(100, staged='on'), (400, False, None))  # it is in the catalog
-        for value in ('soon', '2027-02-30'):
-            with self.subTest(value=value):
-                self.assertEqual(self.triage(101, staged='on', release_date=value), (400, False, None))
-        other = EB.objects.get(tic__tess_id=102)
-        self.assertEqual(self.triage(101, eb=other.pk)[0], 404)  # of another TIC
+        for data in (
+            {'reason': ' '}, {'disposition': 'perhaps'}, {'attribution': 'x' * 201}, {'release_date': 'soon'}, {'release_date': '2027-02-30'},
+            {'attribution': 'A. Colleague <colleague@example.org>'}, {'reason': 'Mail from colleague@example.org.'},
+        ):
+            with self.subTest(data=data):
+                self.assertEqual(self.change('candidate', **data), (400, 'candidate', None))
+        self.assertEqual(self.change('candidate', eb=self.ebs['confirmed'].pk)[0], 404)  # of another TIC
+        self.assertFalse(DispositionEntry.objects.exists())
+
+    def test_admin(self):
+        self.client.force_login(self.user)
+        eb = self.ebs['candidate']
+        eb.origin.add(Origin.objects.create(name='test'))
+        DispositionEntry.objects.create(eb=eb, disposition='candidate', reason='First look.')
+        url = reverse('admin:catalog_eb_change', args=[eb.pk])
+        self.assertNotContains(self.client.get(url), 'name="disposition"')  # only shown
+        response = self.client.post(url, {
+            'tic': eb.tic.pk, 'origin': [eb.origin.get().pk], 'signal_id': 1, 'source': 'LCF',
+            'disposition_log-TOTAL_FORMS': 1, 'disposition_log-INITIAL_FORMS': 0,
+            'disposition_log-0-disposition': 'confirmed', 'disposition_log-0-reason': 'Deep eclipses.', 'disposition_log-0-eb': eb.pk,
+            'EB_history-TOTAL_FORMS': 0, 'EB_history-INITIAL_FORMS': 0,
+        })
+        self.assertEqual(response.status_code, 302, getattr(response, 'context', None) and response.context['errors'])
+        eb.refresh_from_db()
+        self.assertEqual(eb.disposition, 'confirmed')
+        self.assertEqual(self.entries(eb), [('confirmed', 'Deep eclipses.'), ('candidate', 'First look.')])
+        self.assertEqual(eb.disposition_log.first().user, self.user)
 
 
 class ProvenanceFilesTests(SimpleTestCase):
@@ -1425,7 +1536,7 @@ class EBGeometryTests(TestCase):
         cls.tic = TIC.objects.create(tess_id=123456789)
         source = EphemerisSource.objects.create(model='manual', author='A. Curator')
         ephemeris = Ephemeris.objects.create(tic=cls.tic, source=source, bjd0=cls.BJD0, period=cls.PERIOD, period_uncert=1e-5)
-        cls.eb = EB.objects.create(tic=cls.tic, signal_id=1, in_catalog=True, ephemeris=ephemeris)
+        cls.eb = EB.objects.create(tic=cls.tic, signal_id=1, disposition=Disposition.CONFIRMED, ephemeris=ephemeris)
 
     def setUp(self):
         base_dir = self.enterContext(tempfile.TemporaryDirectory())
@@ -1593,7 +1704,7 @@ class PlottedProvenancesTests(TestCase):
         cls.tic = TIC.objects.create(tess_id=123456789)
         for name in ('QLP', 'T16', 'TESS-SPOC', 'VU_FFIEB'):
             cls.tic.provenances.add(Provenance.objects.create(name=name))
-        EB.objects.create(tic=cls.tic, signal_id=1, in_catalog=True)
+        EB.objects.create(tic=cls.tic, signal_id=1, disposition=Disposition.CONFIRMED)
         cls.user = User.objects.create_user('curator')
 
     def setUp(self):
@@ -1851,7 +1962,7 @@ class LightCurvePagesTests(TestCase):
     def test_syndicate_button_makes_the_missing_plots(self, syndicate_data, attach_spds_to_data):
         # syndicated, with periodograms, for a TIC with one EB; plots go to the temporary directory:
         write_fits(self.fits_file, ['SPOC', 'QLP'], spds=['SPOC', 'QLP'])
-        EB.objects.create(tic=self.tic, signal_id=1, in_catalog=True)
+        EB.objects.create(tic=self.tic, signal_id=1, disposition=Disposition.CONFIRMED)
         self.enterContext(contextlib.chdir(self.data_dir))
         plots = [
             f'static/catalog/plots/{provenance}/789/tic0123456789.{name}.png' for provenance in ('SPOC', 'QLP')
@@ -2297,7 +2408,7 @@ class JobTests(TestCase):
 
     @mock.patch('catalog.backend.download_meta', return_value=meta(Tmag=10.5))
     def test_meta_job(self, download_meta):
-        eb = EB.objects.create(tic=self.tic, in_catalog=True)
+        eb = EB.objects.create(tic=self.tic, disposition=Disposition.CONFIRMED)
         job = self.poll(self.start('add_or_update_tic'))
         self.assertEqual(job['title'], 'Looking up the metadata of TIC 123456789')
         self.assertEqual((job['state'], job['steps']), ('done', ['Saving the metadata']))
@@ -2310,7 +2421,7 @@ class JobTests(TestCase):
 
     @mock.patch('catalog.backend.download_meta', return_value=meta(Tmag=10.5))
     def test_meta_job_started_without_a_user_records_a_script(self, download_meta):
-        eb = EB.objects.create(tic=self.tic, in_catalog=True)
+        eb = EB.objects.create(tic=self.tic, disposition=Disposition.CONFIRMED)
         jobs.start('meta', self.tic.tess_id, background=False)
         self.assertIsNone(eb.history.get().username)
 
