@@ -10,6 +10,7 @@ from .provenances import supported_provenances
 
 import logging
 import os
+import re
 import uuid
 import numpy as np
 from astropy.io import fits
@@ -708,6 +709,15 @@ class HistoryEntry(models.Model):
         )
 
 
+class Disposition(models.TextChoices):
+    """What an EB is considered to be; the catalog consists of the confirmed ones."""
+
+    CANDIDATE = 'candidate', 'candidate'  # proposed as an EB, and not vetted yet
+    STAGED = 'staged', 'staged'  # waits to be released, for example until the paper on it is out
+    CONFIRMED = 'confirmed', 'confirmed'  # vetted, and in the catalog
+    FALSE_POSITIVE = 'false_positive', 'false positive'  # vetted, and not an EB
+
+
 class EBQuerySet(models.QuerySet):
     def with_related(self, *names):
         """
@@ -727,32 +737,35 @@ class EBQuerySet(models.QuerySet):
         TICs that have none in it. A signal outside the catalog is thus left out
         when its TIC has another one in the catalog.
         """
-        in_catalog = EB.objects.filter(tic=models.OuterRef('tic'), in_catalog=True)
-        return self.filter(models.Q(in_catalog=True) | ~models.Exists(in_catalog))
+        confirmed = EB.objects.filter(tic=models.OuterRef('tic'), disposition=Disposition.CONFIRMED)
+        return self.filter(models.Q(disposition=Disposition.CONFIRMED) | ~models.Exists(confirmed))
 
     def visible_to(self, user):
         """
         The EBs that `user` may see: all of them for users who are logged in, and
-        those that are not staged for everyone else. Every page that shows EBs
-        outside the catalog has to start from this.
+        those that are public (see EB.UNRELEASED) for everyone else. Every page that
+        shows EBs outside the catalog has to start from this.
         """
-        return self.all() if user.is_authenticated else self.filter(staged=False)
+        return self.all() if user.is_authenticated else self.exclude(EB.UNRELEASED)
 
     def withheld_from(self, user):
         """The EBs that `user` may not see; the others are visible_to() them."""
-        return self.none() if user.is_authenticated else self.filter(staged=True)
+        return self.none() if user.is_authenticated else self.filter(EB.UNRELEASED)
 
 
 class EB(models.Model):
     tic = models.ForeignKey('catalog.TIC', on_delete=models.PROTECT)
     origin = models.ManyToManyField(Origin)
     signal_id = models.IntegerField('signal id', default=1)
-    in_catalog = models.BooleanField('in catalog')
 
-    # EBs that wait to be released, for example until the paper on them is out; see EBQuerySet.visible_to().
-    # The database has the default too, so that a release from before this field can still add EBs:
-    staged = models.BooleanField('staged', default=False, db_default=False, help_text='Only users who are logged in see a staged EB. It cannot be in the catalog at the same time.')
-    release_date = models.DateField('tentative release date', null=True, blank=True, help_text="Shown on the page of a staged EB to visitors who are not logged in, until it has passed.")
+    # what the latest entry of the disposition log says; it is changed by adding an entry (see
+    # DispositionEntry). The database has the default too, so that bulk inserts can leave it out:
+    disposition = models.CharField('disposition', max_length=16, choices=Disposition.choices, default=Disposition.CANDIDATE, db_default=Disposition.CANDIDATE)
+    release_date = models.DateField('tentative release date', null=True, blank=True, help_text='When a staged EB is expected to become public; its page says so. A false positive with a date is withheld from visitors too.')
+
+    # the EBs that only users who are logged in may see. A staged EB that turns out to be a false
+    # positive keeps its release date, because its data are as unpublished as they were:
+    UNRELEASED = models.Q(disposition=Disposition.STAGED) | models.Q(disposition=Disposition.FALSE_POSITIVE, release_date__isnull=False)
 
     date_added = models.DateTimeField('date added', auto_now_add=True)
     date_modified = models.DateTimeField('date modified', null=True, blank=True, auto_now=True)
@@ -799,7 +812,9 @@ class EB(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['tic', 'signal_id'], name='eb_id'),
-            models.CheckConstraint(condition=~models.Q(in_catalog=True, staged=True), name='eb_staged_not_in_catalog', violation_error_message='An EB cannot be staged and in the catalog at the same time.'),
+        ]
+        indexes = [
+            models.Index(fields=['disposition'], name='eb_disposition'),
         ]
         verbose_name_plural = 'EBs'
 
@@ -911,6 +926,11 @@ class EB(models.Model):
         self.tic.sectors.add(*sectors)
         if origin is not None:
             self.origin.add(origin)
+
+    @property
+    def in_catalog(self):
+        """Whether the EB is in the catalog, which is what its disposition says."""
+        return self.disposition == Disposition.CONFIRMED
 
     def add_history(self, description, username=None):
         """
@@ -1027,7 +1047,7 @@ class EB(models.Model):
         return (
             f"<EB(tic={self.tic}, "
             f"signal_id={self.signal_id}, "
-            f"in_catalog={self.in_catalog}, "
+            f"disposition='{self.disposition}', "
             f"date_added={self.date_added}, "
             f"date_modified={self.date_modified}, "
             f"source='{self.source}', "
@@ -1176,6 +1196,66 @@ class Ephemeris(models.Model):
             title=f'TIC {self.tic.tess_id:010d}, period {period:0.4f} days',
             xlabel='Phase',
             ylabel='Normalized PDC flux'
+        )
+
+
+def validate_no_email(value):
+    """Refuses a text with an email address in it, as it would be shown on a public page."""
+    if re.search(r'[^\s@]+@[^\s@]+\.[^\s@]+', value):
+        raise ValidationError('This is shown to everyone, so it cannot contain an email address.')
+
+
+class DispositionEntry(models.Model):
+    """
+    An entry in the disposition log of an EB: what the EB was considered to be from
+    then on, and why. The log is shown on the page of the TIC to everyone who may see
+    the EB, except for who made the entry, which only users who are logged in see.
+
+    The log is only ever added to. A new entry sets the disposition of its EB; one that
+    repeats the disposition adds evidence for it. Whoever changes their mind adds another
+    entry, so that the log shows how the EB got to where it is. It starts with version
+    1.3; what was done before that is in the EB's history.
+    """
+
+    eb = models.ForeignKey(EB, on_delete=models.CASCADE, related_name='disposition_log')
+    disposition = models.CharField('disposition', max_length=16, choices=Disposition.choices)
+    reason = models.TextField('comment', validators=[validate_no_email], help_text='Why: what was looked at, and what it showed. Public.')
+
+    # credit for what the entry rests on, such as someone's message that a star is a false positive:
+    attribution = models.CharField('attribution', max_length=200, blank=True, validators=[validate_no_email], help_text='Who found it: a name, and an affiliation. Public.')
+    reference = models.CharField('reference', max_length=200, blank=True, validators=[validate_no_email], help_text='Where it is from: a paper, or "priv. comm.". Public.')
+
+    # who made the entry; None if it was a script:
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    date_added = models.DateTimeField('date added', auto_now_add=True)
+
+    class Meta:
+        ordering = ['-pk']  # the latest first
+        verbose_name = 'disposition log entry'
+        verbose_name_plural = 'disposition log entries'
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError('The disposition log is only added to; its entries do not change.')
+        with transaction.atomic():
+            # one entry at a time per EB, so that the EB always shows what its latest entry says:
+            EB.objects.select_for_update().only('pk').get(pk=self.eb_id)
+            super().save(*args, **kwargs)
+            EB.objects.filter(pk=self.eb_id).update(disposition=self.disposition, date_modified=timezone.now())
+        self.eb.disposition = self.disposition  # or saving this instance would undo it
+
+    def __str__(self):
+        return f'{self.eb}: {self.get_disposition_display()}'
+
+    def __repr__(self):
+        return (
+            f"<DispositionEntry(eb={self.eb}, "
+            f"disposition='{self.disposition}', "
+            f"reason='{self.reason}', "
+            f"attribution='{self.attribution}', "
+            f"reference='{self.reference}', "
+            f"user={self.user}, "
+            f"date_added={self.date_added})>"
         )
 
 

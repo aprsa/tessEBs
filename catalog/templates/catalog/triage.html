@@ -11,19 +11,30 @@
     <h1> TIC {{ tic.tess_id }} </h1>
 
     {% for eb in list_of_ebs %}
-        <form method="post" action="">
-            {% csrf_token %}
-            <input type="hidden" name="eb" value="{{ eb.pk }}">
-            Signal {{ eb.signal_id }}:
-            {% if eb.in_catalog %}
-                in the catalog, so it cannot be staged.
-            {% else %}
-                <label class="checkbox-label"><input type="checkbox" name="staged" {% if eb.staged %}checked{% endif %}>Staged (only visible when logged in)</label>
-                <label>Tentative release date: <input type="date" name="release_date" value="{{ eb.release_date|date:'Y-m-d' }}"></label>
-                <button type="submit" name="update_staged">Apply</button>
-            {% endif %}
-        </form>
+        <details>
+            <summary>Signal {{ eb.signal_id }}: {{ eb.get_disposition_display }}{% if eb.release_date %}, withheld until {{ eb.release_date|date:"M j, Y" }}{% endif %} (change)</summary>
+            <form method="post" action="" class="disposition-form">
+                {% csrf_token %}
+                <input type="hidden" name="eb" value="{{ eb.pk }}">
+                <label>Disposition:
+                    <select name="disposition">
+                        {% for value, name in dispositions %}
+                            <option value="{{ value }}" {% if value == eb.disposition %}selected{% endif %}>{{ name|capfirst }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Tentative release date:
+                    <input type="date" name="release_date" value="{{ eb.release_date|date:'Y-m-d' }}">
+                    (a staged EB is withheld from visitors who are not logged in, and so is a false positive with a release date)
+                </label>
+                <label>Comment (public): <textarea name="reason" rows="3" required></textarea></label>
+                <label>Attribution for the change (public): <input type="text" name="attribution" maxlength="200" placeholder="name, affiliation; optional"></label>
+                <label>Reference (public): <input type="text" name="reference" maxlength="200" placeholder="priv. comm., or a paper; optional"></label>
+                <button type="submit" name="update_disposition">Apply</button>
+            </form>
+        </details>
     {% endfor %}
+    <br>
 
     <form method="post" action="">
         {% csrf_token %}
