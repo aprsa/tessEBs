@@ -8,7 +8,7 @@ import numpy as np
 from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import FileResponse, HttpResponse, JsonResponse
-from django.core.exceptions import BadRequest
+from django.core.exceptions import BadRequest, ValidationError
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -34,7 +34,7 @@ from . import backend
 from . import jobs
 from . import pipeline as pl
 from .ephemeris_ui import NoLightCurveData, create_ephemeris_ui
-from .models import EB, TIC, Ephemeris, EphemerisSource, Job, News, Sector
+from .models import EB, TIC, Disposition, DispositionEntry, Ephemeris, EphemerisSource, Job, News, Sector
 from .provenances import by_preference
 
 
@@ -42,7 +42,7 @@ class MainView(ListView):
     template_name = 'catalog/mainlist.html'
 
     def __init__(self):
-        EBs = EB.objects.filter(in_catalog=True).order_by('tic__tess_id').with_related('sectors')
+        EBs = EB.objects.filter(disposition=Disposition.CONFIRMED).order_by('tic__tess_id').with_related('sectors')
         self.paginator = Paginator(EBs, 100)
 
     def get_context_data(self, **kwargs):
@@ -95,13 +95,13 @@ class DetailsView(TemplateView):
 
         ebs = EB.objects.visible_to(self.request.user).filter(tic__tess_id=tess_id).order_by('signal_id')
 
-        # visitors only get to know that an EB is staged, and until when; that goes for a
-        # TIC that has no other EBs, and for an address that asks for a staged signal:
+        # visitors only get to know that an EB is not public yet, and until when; that goes for
+        # a TIC that has no other EBs, and for an address that asks for a signal that is withheld:
         withheld = EB.objects.withheld_from(self.request.user).filter(tic__tess_id=tess_id)
         if ebs.exists():
             withheld = withheld.filter(signal_id=context.get('signal_id'))
         if withheld.exists():
-            context['staged'] = True
+            context['withheld'] = True
             context['release_date'] = withheld.filter(release_date__gte=timezone.localdate()).aggregate(Min('release_date'))['release_date__min']
             return context
 
@@ -111,7 +111,8 @@ class DetailsView(TemplateView):
         hidden = ebs.exclude(pk__in=shown.values_list('pk', flat=True).order_by())
         if self.request.GET.get('signals') == 'all' or hidden.filter(signal_id=context.get('signal_id')).exists():
             shown, hidden = ebs, ebs.none()
-        shown = shown.prefetch_related('history')  # each signal's row opens its history
+        # each signal's row opens its history; the disposition log is a table of its own:
+        shown = shown.prefetch_related('history', 'disposition_log__user')
         context['list_of_ebs'] = shown
         context['hidden_ebs'] = hidden
 
@@ -203,7 +204,7 @@ class MASTExport(CSVExportView):
     )
 
     def get_queryset(self):
-        return self.model.objects.filter(in_catalog=True).with_related('sectors')
+        return self.model.objects.filter(disposition=Disposition.CONFIRMED).with_related('sectors')
 
     def get_field_value(self, obj, field_name):
         # overloading this to strip timezone info.
@@ -229,6 +230,10 @@ class SearchView(TemplateView):
         context = super().get_context_data(**kwargs)
         # the sector fields go up to the latest sector in the sector table:
         context['max_sector'] = Sector.objects.aggregate(Max('sector_id'))['sector_id__max'] or ''
+        # only users who are logged in find staged EBs:
+        context['dispositions'] = [
+            choice for choice in Disposition.choices if self.request.user.is_authenticated or choice[0] != Disposition.STAGED
+        ]
         return context
 
 
@@ -280,9 +285,10 @@ class SearchResultsView(ListView):
     ]
 
     # the columns that the search form offers, in the order that the results table and
-    # the csv rows have them, so that the csv header lines up with its rows:
+    # the csv rows have them, so that the csv header lines up with its rows; in_catalog, which
+    # the form offered before there were dispositions, stays for the addresses that ask for it:
     columns = [
-        'in_catalog', 'tic__tess_id', 'date_added', 'date_modified', 'sectors', 'tic__provenances',
+        'in_catalog', 'disposition', 'tic__tess_id', 'date_added', 'date_modified', 'sectors', 'tic__provenances',
         'tic__ra', 'tic__dec', 'tic__Tmag', 'tic__glon', 'tic__glat', 'tic__pmra', 'tic__pmdec',
         'bjd0', 'bjd0_uncert', 'period', 'period_uncert', 'morph_coeff', 'tic__teff', 'tic__logg',
         'tic__abun', 'source', 'flags',
@@ -300,7 +306,7 @@ class SearchResultsView(ListView):
         return number
 
     def filter(self):
-        """The form's <field>_min and <field>_max as filter() arguments: a list of conditions and a dict of lookups."""
+        """The form's <field>_min and <field>_max, and disposition, as filter() arguments: a list of conditions and a dict of lookups."""
         filter_list = {}
         for field in self.filters:
             ll = self.request.GET.get(field+'_min', None)
@@ -309,6 +315,19 @@ class SearchResultsView(ListView):
                 filter_list[f'{field}__gte'] = self.number(field+'_min', ll)
             if ul is not None and ul != '':
                 filter_list[f'{field}__lte'] = self.number(field+'_max', ul)
+
+        # any disposition, unless one is asked for; the form had a checkbox each for the EBs in the
+        # catalog and the staged ones before, of which the latter overrode the former:
+        disposition = self.request.GET.get('disposition')
+        if disposition is None:
+            if self.request.GET.get('staged_only') == 'on':
+                disposition = Disposition.STAGED
+            elif self.request.GET.get('incat_only') == 'on':
+                disposition = Disposition.CONFIRMED
+        if disposition:
+            if disposition not in Disposition.values:
+                raise BadRequest(f'disposition must be one of {", ".join(Disposition.values)}.')
+            filter_list['disposition'] = disposition
 
         # observed sectors are matched with a subquery on the ids of the sectors in range;
         # joining the TIC sectors instead takes seconds and multiplies the nsectors count:
@@ -373,13 +392,6 @@ class SearchResultsView(ListView):
 
             conditions, filter_list = self.filter()
 
-            # no staged EB is in the catalog, so asking for the staged ones overrides
-            # the other box, which is ticked by default:
-            if self.request.GET.get('staged_only') == 'on':
-                filter_list['staged'] = True
-            elif self.request.GET.get('incat_only') == 'on':
-                filter_list['in_catalog'] = True
-
             self.object_list = EB.objects.visible_to(self.request.user)
             if any(lookup.startswith('nsectors__') for lookup in filter_list):
                 sectors = TIC.sectors.through.objects.filter(tic_id=OuterRef('tic_id')).order_by()
@@ -432,14 +444,15 @@ class TriageView(TemplateView):
         context['plots'] = {provenance: f'catalog/{backend.plot_path(tess_id, provenance, "lc")}' for provenance in context['provenances']}
 
         context['ephem_ids_of_ebs'] = set(context['list_of_ebs'].values_list('ephemeris_id', flat=True))
-        context['ephem_ids_in_catalog'] = set(context['list_of_ebs'].filter(in_catalog=True).values_list('ephemeris_id', flat=True))
+        context['ephem_ids_in_catalog'] = set(context['list_of_ebs'].filter(disposition=Disposition.CONFIRMED).values_list('ephemeris_id', flat=True))
+        context['dispositions'] = Disposition.choices
 
         return context
 
     @method_decorator(login_required)
     def post(self, request, tess_id):
-        if 'update_staged' in request.POST:
-            return self.update_staged(request, tess_id)
+        if 'update_disposition' in request.POST:
+            return self.update_disposition(request, tess_id)
         if 'update_in_catalog' not in request.POST:
             return self.http_method_not_allowed(request)  # 'Add to catalog' is not wired up yet
 
@@ -470,9 +483,8 @@ class TriageView(TemplateView):
 
         return redirect('triage', tess_id=tess_id)
 
-    def update_staged(self, request, tess_id):
-        """Stages or releases one of the TIC's EBs, with its tentative release date."""
-        staged = request.POST.get('staged') == 'on'
+    def update_disposition(self, request, tess_id):
+        """Adds an entry to the disposition log of one of the TIC's EBs, and sets its tentative release date."""
         date = request.POST.get('release_date', '')
         try:
             eb_pk = int(request.POST['eb'])
@@ -484,16 +496,22 @@ class TriageView(TemplateView):
 
         with transaction.atomic():
             eb = get_object_or_404(EB.objects.select_for_update(), pk=eb_pk, tic__tess_id=tess_id)
-            if staged and eb.in_catalog:
-                raise BadRequest('an EB that is in the catalog cannot be staged.')
-            changes = [
-                f'{name}: {getattr(eb, name)} -> {value}'
-                for name, value in (('staged', staged), ('release_date', release_date)) if getattr(eb, name) != value
-            ]
-            if changes:
-                eb.staged, eb.release_date = staged, release_date
+            entry = DispositionEntry(eb=eb, user=request.user, **{
+                name: request.POST.get(name, '').strip() for name in ('disposition', 'reason', 'attribution', 'reference')
+            })
+            try:
+                entry.full_clean()
+            except ValidationError as error:
+                raise BadRequest(' '.join(f'{field}: {" ".join(errors)}' for field, errors in error.message_dict.items()))
+            entry.save()
+
+            # the date goes when the EB becomes public, as a candidate or in the catalog:
+            if entry.disposition not in (Disposition.STAGED, Disposition.FALSE_POSITIVE):
+                release_date = None
+            if release_date != eb.release_date:
+                eb.add_history(f'changed in triage: release_date: {eb.release_date} -> {release_date}', username=request.user.get_username())
+                eb.release_date = release_date
                 eb.save()
-                eb.add_history('changed in triage: ' + '; '.join(changes), username=request.user.get_username())
 
         return redirect('triage', tess_id=tess_id)
 

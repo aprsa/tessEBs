@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import TIC, EB, Origin, Sector, Provenance, EphemerisSource, Ephemeris, Comment, BLS_run, News
+from .models import TIC, EB, DispositionEntry, Origin, Sector, Provenance, EphemerisSource, Ephemeris, Comment, BLS_run, News
 
 #class EBAdmin(admin.ModelAdmin):
 #    model = EB
@@ -68,14 +68,32 @@ class HistoryInline(admin.TabularInline):
         return link.historyentry.description
 
 
+class DispositionInline(admin.TabularInline):
+    # the log is only added to, and the disposition of the EB is changed by adding an entry to it:
+    model = DispositionEntry
+    extra = 0
+    fields = ('disposition', 'reason', 'attribution', 'reference', 'user', 'date_added')
+    readonly_fields = ('user', 'date_added')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user')
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 class EBAdmin(admin.ModelAdmin):
     model = EB
     exclude = ('history',)  # would otherwise list every history entry in the database; shown by HistoryInline
-    inlines = [HistoryInline]
+    inlines = [DispositionInline, HistoryInline]
+    readonly_fields = ('disposition',)
     autocomplete_fields = ('tic', 'ephemeris')
     ordering = ('-pk',)
     search_fields = ('tic__tess_id',)
-    list_filter = ('in_catalog', 'staged', 'release_date')
+    list_filter = ('disposition', 'release_date')
     list_select_related = ('tic',)
     # list_display = ('ephemerides',)
 
@@ -98,6 +116,11 @@ class EBAdmin(admin.ModelAdmin):
             changes.append(f'{name}: {before} -> {after}')
 
         obj.add_history('changed in admin: ' + '; '.join(changes), username=request.user.get_username())
+
+    def save_formset(self, request, form, formset, change):
+        for entry in formset.save(commit=False):
+            entry.user = request.user
+            entry.save()
 
 
 class NewsAdmin(admin.ModelAdmin):
