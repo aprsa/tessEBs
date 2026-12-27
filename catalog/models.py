@@ -829,7 +829,7 @@ class SharedSignal(models.Model):
                     # only the date keeps a false positive from becoming public (see EB.UNRELEASED):
                     raise ValueError(f'{eb} is staged without a release date, so it would become public as a false positive; set the date first.')
             if reason is not None or eb.disposition != disposition:
-                DispositionEntry.add(eb, disposition, reason or self.SETTLED, attribution=attribution, reference=reference, user=user)
+                DispositionEntry.add(eb, disposition, self.SETTLED if reason is None else reason, attribution=attribution, reference=reference, user=user)
 
     def __str__(self):
         ebs = ', '.join(str(eb) for eb in self.ebs.select_related('tic').order_by('tic__tess_id'))
@@ -1064,10 +1064,9 @@ class EB(models.Model):
             for eb in ebs:
                 if eb.shared_signal_id is not None and eb.shared_signal_id == self.shared_signal_id:
                     return eb
-            differences = {eb: abs(eb.ephemeris.period / ephemeris.period - 1) for eb in ebs if eb.ephemeris and eb.ephemeris.period}
-            closest = min(differences, key=differences.get, default=None)
-            if closest is not None and differences[closest] < 1e-3:
-                return closest
+            same = ephemeris.with_same_period(ebs)
+            if same is not None:
+                return same
 
             if ephemeris.tic_id != tic.pk:
                 ephemeris = Ephemeris.objects.create(
@@ -1075,7 +1074,7 @@ class EB(models.Model):
                     **{name: getattr(ephemeris, name) for name in ('bjd0', 'bjd0_uncert', 'period', 'period_uncert')}
                 )
             for eb in ebs:
-                if eb not in differences and not self.is_unreleased:
+                if not (eb.ephemeris and eb.ephemeris.period) and not self.is_unreleased:
                     eb.ephemeris = ephemeris
                     eb.save()
                     eb.add_history(f'ephemeris filled in on linking: none -> {ephemeris} ({ephemeris.source})', username=user and user.get_username())
@@ -1364,6 +1363,10 @@ class Ephemeris(models.Model):
     triage_period = models.CharField(max_length=16, null=False, blank=False, default='period')
     triage_username = models.CharField(max_length=32, null=True, blank=True)
 
+    # how much the signals of two stars may differ and still be the same one:
+    SAME_PERIOD = 1e-3  # relative
+    SAME_EPOCH = 0.05  # in phase
+
     class Meta:
         verbose_name_plural = 'Ephemerides'
 
@@ -1384,6 +1387,19 @@ class Ephemeris(models.Model):
             f"triage_period='{self.triage_period}', "
             f"triage_username='{self.triage_username}')>"
         )
+
+    def with_same_period(self, ebs):
+        """The one of `ebs`, the EBs of a star, whose period is the closest to this one, if it is the same to 0.1%; otherwise None."""
+        differences = {eb: abs(eb.ephemeris.period / self.period - 1) for eb in ebs if eb.ephemeris and eb.ephemeris.period}
+        closest = min(differences, key=differences.get, default=None)
+        return closest if closest is not None and differences[closest] < self.SAME_PERIOD else None
+
+    def has_same_epoch(self, other):
+        """Whether the bjd0 of the ephemeris `other` is at phase 0 of this one, to 0.05 in phase; False if either is not known."""
+        if None in (self.bjd0, other.bjd0):
+            return False
+        cycles = (other.bjd0 - self.bjd0) / self.period
+        return abs(cycles - round(cycles)) < self.SAME_EPOCH
 
     def generate_plots(self, static_dir='static/catalog', provenance=None, force_overwrite=False):
         """

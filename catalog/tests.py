@@ -42,7 +42,7 @@ from scipy.signal import lombscargle
 
 from tessEBs import settings as project_settings
 
-from . import backend, geometry, jobs, pipeline, provenances, remote
+from . import backend, geometry, jobs, pipeline, provenances, remote, triage
 from .client import client_address
 from .models import EB, TIC, Comment, Disposition, DispositionEntry, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Origin, Provenance, Sector, SharedSignal
 from .progress import Progress
@@ -133,33 +133,25 @@ class EBHistoryTests(TestCase):
         self.assertEqual((shown, plotted), ([1, 2], 1))
         self.assertNotContains(response, 'not in the catalog')
 
-    def test_triage_marks_only_ephemerides_in_the_catalog(self):
-        self.client.force_login(self.user)
-        self.eb2.ephemeris = self.eph2
-        self.eb2.save()
-        response = self.client.get(reverse('triage', kwargs={'tess_id': self.tic.tess_id}))
-        self.assertContains(response, f'{self.eph1} (in catalog)')
-        self.assertContains(response, f'{self.eph2} </option>')
-
     def test_triage_ephemeris_change_is_recorded(self):
         self.client.force_login(self.user)
-        url = reverse('triage', kwargs={'tess_id': self.tic.tess_id})
+        url = reverse('triage_api', kwargs={'tess_id': self.tic.tess_id})
 
-        self.client.post(url, {'update_in_catalog': '', 'ephemeris': self.eph2.pk, 'eb': self.eb.pk})
+        self.client.post(url, {'action': 'ephemeris', 'ephemeris': self.eph2.pk, 'eb': self.eb.pk})
         entry = self.eb.history.get()
         self.assertEqual(entry.username, 'curator')
         self.assertIn(f'{self.eph1} (A. Curator (manual)) -> {self.eph2}', entry.description)
 
         # applying the ephemeris that is already in the catalog is not a change:
-        self.client.post(url, {'update_in_catalog': '', 'ephemeris': self.eph2.pk, 'eb': self.eb.pk})
+        self.client.post(url, {'action': 'ephemeris', 'ephemeris': self.eph2.pk, 'eb': self.eb.pk})
         self.assertEqual(self.eb.history.count(), 1)
 
     def test_triage_applies_ephemeris_shared_with_another_eb(self):
         self.client.force_login(self.user)
-        url = reverse('triage', kwargs={'tess_id': self.tic.tess_id})
+        url = reverse('triage_api', kwargs={'tess_id': self.tic.tess_id})
 
         # eph1 is already applied to self.eb; applying it to eb2 as well leaves self.eb as it was:
-        self.client.post(url, {'update_in_catalog': '', 'ephemeris': self.eph1.pk, 'eb': self.eb2.pk})
+        self.client.post(url, {'action': 'ephemeris', 'ephemeris': self.eph1.pk, 'eb': self.eb2.pk})
         self.eb.refresh_from_db()
         self.eb2.refresh_from_db()
         self.assertEqual(self.eb.ephemeris, self.eph1)
@@ -1094,8 +1086,8 @@ class DispositionTests(TestCase):
 
     def change(self, name, **data):
         eb = self.ebs[name]
-        data = {'update_disposition': '', 'eb': eb.pk, 'disposition': 'false_positive', 'reason': 'Seen on TIC 2.', **data}
-        status = self.client.post(reverse('triage', kwargs={'tess_id': eb.tic.tess_id}), data).status_code
+        data = {'action': 'disposition', 'eb': eb.pk, 'disposition': 'false_positive', 'reason': 'Seen on TIC 2.', **data}
+        status = self.client.post(reverse('triage_api', kwargs={'tess_id': eb.tic.tess_id}), data).status_code
         eb = EB.objects.get(pk=eb.pk)
         return status, eb.disposition, eb.release_date
 
@@ -1104,17 +1096,16 @@ class DispositionTests(TestCase):
 
     def test_triage(self):
         self.client.force_login(self.user)
-        self.assertContains(self.client.get(reverse('triage', kwargs={'tess_id': 2})), '<option value="staged" selected>Staged</option>')
-        self.assertEqual(self.change('candidate', attribution=' A. Colleague ', reference='priv. comm.'), (302, 'false_positive', None))
+        self.assertEqual(self.change('candidate', attribution=' A. Colleague ', reference='priv. comm.'), (200, 'false_positive', None))
         entry = self.ebs['candidate'].disposition_log.get()
         self.assertEqual((entry.reason, entry.attribution, entry.reference, entry.user), ('Seen on TIC 2.', 'A. Colleague', 'priv. comm.', self.user))
 
     def test_triage_release_date(self):
         self.client.force_login(self.user)
         day = date(2027, 1, 10)
-        self.assertEqual(self.change('staged', disposition='staged', release_date=day), (302, 'staged', day))
-        self.assertEqual(self.change('staged', release_date=day), (302, 'false_positive', day))
-        self.assertEqual(self.change('staged', disposition='confirmed', release_date=day), (302, 'confirmed', None))  # public from now on
+        self.assertEqual(self.change('staged', disposition='staged', release_date=day), (200, 'staged', day))
+        self.assertEqual(self.change('staged', release_date=day), (200, 'false_positive', day))
+        self.assertEqual(self.change('staged', disposition='confirmed', release_date=day), (200, 'confirmed', None))  # public from now on
         self.assertEqual([(entry.username, entry.description) for entry in self.ebs['staged'].history.order_by('pk')], [
             ('curator', 'changed in triage: release_date: None -> 2027-01-10'),
             ('curator', 'changed in triage: release_date: 2027-01-10 -> None'),
@@ -1128,7 +1119,7 @@ class DispositionTests(TestCase):
         ):
             with self.subTest(data=data):
                 self.assertEqual(self.change('candidate', **data), (400, 'candidate', None))
-        self.assertEqual(self.change('candidate', eb=self.ebs['confirmed'].pk)[0], 404)  # of another TIC
+        self.assertEqual(self.change('candidate', eb=self.ebs['confirmed'].pk)[0], 400)  # of another TIC
         self.assertFalse(DispositionEntry.objects.exists())
 
     def test_admin(self):
@@ -1374,10 +1365,10 @@ class SharedSignalTests(TestCase):
             with self.subTest(eb=eb):
                 with self.assertRaisesMessage(ValidationError, message):
                     DispositionEntry.add(eb, disposition, 'Something else.')
-                response = self.client.post(reverse('triage', kwargs={'tess_id': eb.tic.tess_id}), {
-                    'update_disposition': '', 'eb': eb.pk, 'disposition': disposition, 'reason': 'Something else.', 'release_date': '',
+                response = self.client.post(reverse('triage_api', kwargs={'tess_id': eb.tic.tess_id}), {
+                    'action': 'disposition', 'eb': eb.pk, 'disposition': disposition, 'reason': 'Something else.', 'release_date': '',
                 })
-                self.assertEqual(response.status_code, 400)
+                self.assertContains(response, message, status_code=400)
         DispositionEntry.add(self.staged, 'false_positive', 'More evidence.')
         self.assertEqual(self.state(), {self.CONFIRMED: 'confirmed*', self.STAGED: 'false_positive+'})
 
@@ -1816,6 +1807,302 @@ class GeometryTests(SimpleTestCase):
             geometry.fit_geometry(self.phases[:8], self.fluxes[:8], self.ferrs[:8])
 
 
+class TriageTests(TestCase):
+    """The triage page: the stars around a TIC, their eclipse depths, and what its buttons do."""
+
+    TARGET, STAGED, ORIGIN, FAR = 237117591, 237117595, 237117602, 5
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user('curator')
+        cls.source = EphemerisSource.objects.create(model='QATS', version='1.0', author='A. Author')
+        cls.tics = {
+            tess_id: TIC.objects.create(tess_id=tess_id, ra=ra, dec=dec, Tmag=Tmag) for tess_id, ra, dec, Tmag in (
+                (cls.TARGET, 269.902752, 55.038084, 9.33), (cls.STAGED, 269.905148, 55.036812, 13.33),
+                (cls.ORIGIN, 269.893583, 55.026623, 11.51), (cls.FAR, 269.902752, 55.138084, 10.0),
+            )
+        }
+        cls.eb = cls.add(cls.TARGET, 1955.55, 6.79669, Disposition.CONFIRMED)
+        cls.staged = cls.add(cls.STAGED, 1772.0, 6.79808, Disposition.STAGED, release_date=date(2100, 1, 1))
+        cls.better = Ephemeris.objects.create(tic=cls.tics[cls.ORIGIN], source=cls.source, bjd0=1955.546, period=6.797985)
+
+    @classmethod
+    def add(cls, tess_id, bjd0, period, disposition, **fields):
+        ephemeris = Ephemeris.objects.create(tic=cls.tics[tess_id], source=cls.source, bjd0=bjd0, period=period)
+        return EB.objects.create(tic=cls.tics[tess_id], ephemeris=ephemeris, disposition=disposition, **fields)
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.data_dir = self.enterContext(tempfile.TemporaryDirectory())
+        for name in ('syndicated_provenances', 'eclipse_depth', 'load_data'):
+            self.enterContext(mock.patch.object(backend, name, functools.partial(getattr(backend, name), data_dir=self.data_dir)))
+        self.fit_geometry = self.enterContext(mock.patch.object(EB, 'fit_geometry'))
+
+    def url(self, name, tess_id=TARGET):
+        return reverse(name, kwargs={'tess_id': tess_id})
+
+    def post(self, action, status=200, **data):
+        response = self.client.post(self.url('triage_api'), {'action': action, 'eb': self.eb.pk, **data})
+        self.assertEqual(response.status_code, status, response.content)
+        return response.json()
+
+    def texts(self, answer):
+        return {change['tess_id']: change['text'] for change in answer['changes']}
+
+    def dispositions(self):
+        return {eb.tic.tess_id: eb.disposition + ('*' if eb.shared_signal and eb.shared_signal.true_source == eb else '') for eb in EB.objects.all()}
+
+    def light_curve(self, tess_id, depth, period=6.797985, noise=0.0):
+        """Syndicates a QLP light curve with eclipses that are `depth` deep, from three sectors over two years."""
+        times = np.concatenate([np.arange(start, start + 27, 0.02) for start in (1683.0, 1950.0, 2400.0)])
+        phases = backend.bjd2phase(times, 1955.546, period)
+        fluxes = np.where(np.abs(phases) < 0.02, 1 - depth, 1.0) + noise * np.random.default_rng(1).normal(size=len(times))
+        table = Table([times, fluxes, np.full(len(times), 0.01)], names=('times', 'fluxes', 'ferrs'), meta={'extname': 'QLP'})
+        fits.HDUList([fits.PrimaryHDU(header=fits.Header({'provs': 'QLP'})), fits.table_to_hdu(table)]).writeto(f'{self.data_dir}/tic{tess_id:010d}.fits')
+
+    def test_only_for_curators(self):
+        self.client.logout()
+        for name in ('triage', 'triage_api', 'neighbors', 'depths'):
+            self.assertRedirects(self.client.get(self.url(name)), f'{reverse("login")}?next={self.url(name)}')
+        self.assertEqual(self.client.post(self.url('triage_api'), {'action': 'link', 'eb': self.eb.pk, 'star': self.STAGED}).status_code, 302)
+        self.assertFalse(SharedSignal.objects.exists())
+
+    def test_page(self):
+        response = self.client.get(self.url('triage'))
+        config = response.context['config']
+        self.assertEqual(sorted(config['own_brightness']), ['QLP', 'TESS-SPOC'])
+        self.assertEqual(config['urls']['lightcurve'], '/api/tic/TESS_ID/lightcurve/PROVENANCE')
+        self.assertEqual((config['urls']['page'], config['urls']['ephemerides']), ('/TESS_ID', '/ephem/TESS_ID'))
+        self.assertNotContains(response, '<img src="/static/catalog/plots')
+        self.assertEqual(config['state'], self.client.get(self.url('triage_api')).json())
+
+    def test_state(self):
+        self.light_curve(self.TARGET, 0.02)
+        target, staged, origin = self.client.get(self.url('triage_api')).json()['stars']
+        self.assertEqual((target['tess_id'], target['provenances']), (self.TARGET, ['QLP']))
+        self.assertEqual((staged['tess_id'], round(staged['separation']), staged['direction'], staged['provenances']), (self.STAGED, 7, 'SE', []))
+        self.assertEqual((origin['tess_id'], round(origin['separation']), origin['direction'], origin['signals']), (self.ORIGIN, 45, 'SSW', []))
+        self.assertEqual([ephemeris['text'] for ephemeris in origin['ephemerides']], ['1955.546000 + E × 6.797985 (QATS 1.0)'])
+        [signal] = staged['signals']
+        self.assertEqual((signal['label'], signal['release_date'], signal['group'], signal['origin']), ('staged', '2100-01-01', None, False))
+        self.assertEqual([round(star['dilution'], 1) for star in (target, staged, origin)], [2.0, 40.8, 8.4])  # 0, 4 and 2.18 mag fainter
+
+    def test_dilution_without_a_magnitude(self):
+        for tess_id, unknown in ((self.STAGED, [self.STAGED]), (self.TARGET, [self.TARGET, self.STAGED, self.ORIGIN])):
+            TIC.objects.filter(tess_id=tess_id).update(Tmag=None)
+            stars = self.client.get(self.url('triage_api')).json()['stars']
+            self.assertEqual([star['tess_id'] for star in stars if star['dilution'] is None], unknown)
+
+    def test_similar_signals(self):
+        farther = self.add(self.ORIGIN, 1955.55, 6.7990, Disposition.CANDIDATE)  # the same to 0.1% as well, but not the closest
+        closest = self.add(self.ORIGIN, 1955.546 + 10 * 6.798 + 0.2, 6.7980, Disposition.CANDIDATE, signal_id=2)
+        EB.objects.create(tic=self.tics[self.ORIGIN], signal_id=3)  # it has no ephemeris
+        double = Ephemeris.objects.create(tic=self.tics[self.TARGET], source=self.source, bjd0=1955.55, period=13.5934)
+        undated = Ephemeris.objects.create(tic=self.tics[self.TARGET], source=self.source, period=6.79669)
+        ephemerides = {ephemeris['id']: ephemeris for star in self.client.get(self.url('triage_api')).json()['stars'] for ephemeris in star['ephemerides']}
+
+        self.assertLess(farther.pk, closest.pk)
+        same = [self.eb.pk, self.staged.pk, closest.pk]
+        for ephemeris, same_period, same_epoch in (
+            # the epoch of the staged star is 27 cycles earlier than that of the target, and 0.006 off in phase:
+            (self.eb.ephemeris, same, same), (closest.ephemeris, same, same),
+            (double, [], []), (undated, same, []),
+        ):
+            with self.subTest(ephemeris=ephemeris):
+                found = ephemerides[ephemeris.pk]
+                self.assertEqual((sorted(found['same_period']), sorted(found['same_epoch'])), (same_period, same_epoch))
+
+        # it is what linking takes to be the same signal:
+        self.assertEqual(self.eb.counterpart(self.tics[self.ORIGIN]), closest)
+        self.assertEqual(self.eb.counterpart(self.tics[self.STAGED]), self.staged)
+
+    def test_same_epoch(self):
+        ephemeris = Ephemeris(bjd0=1000.0, period=2.0)
+        for bjd0, is_same in ((1000.0, True), (1020.08, True), (979.92, True), (1020.12, False), (1001.0, False), (None, False)):
+            with self.subTest(bjd0=bjd0):
+                self.assertIs(ephemeris.has_same_epoch(Ephemeris(bjd0=bjd0, period=2.0)), is_same)
+        self.assertIs(Ephemeris(period=2.0).has_same_epoch(ephemeris), False)
+
+    def test_linked_stars_are_shown_however_far_they_are(self):
+        self.assertNotIn(self.tics[self.FAR], triage.neighborhood(self.tics[self.TARGET]))
+        self.eb.link(self.add(self.FAR, 1955.55, 6.7967, Disposition.CANDIDATE))
+        self.assertIn(self.tics[self.FAR], triage.neighborhood(self.tics[self.TARGET]))
+
+    def test_neighborhood_across_ra_0_and_at_the_pole(self):
+        for tess_id, ra, dec in ((10, 0.01, -30.0), (11, 359.99, -30.0), (12, 0.5, -30.0), (20, 10.0, 89.99), (21, 190.0, 89.99), (30, None, None)):
+            TIC.objects.create(tess_id=tess_id, ra=ra, dec=dec)
+        for tess_id, neighbors in ((10, [11]), (11, [10]), (20, [21]), (30, [])):
+            self.assertEqual([star.tess_id for star in triage.neighborhood(TIC.objects.get(tess_id=tess_id))], neighbors)
+        [_, neighbor] = triage.state(TIC.objects.get(tess_id=11))['stars']
+        self.assertEqual((round(neighbor['separation']), neighbor['direction']), (62, 'E'))
+
+    def neighbors(self, **result):
+        with mock.patch.object(backend._mast_neighbors, 'query_region', **result) as query:
+            response = self.client.get(self.url('neighbors'))
+        self.assertEqual(query.call_count, 1)  # the page waits for it, so it is not tried again
+        self.assertEqual(query.call_args.kwargs, {'radius': 300 / 3600, 'catalog': 'TIC'})
+        return response
+
+    def test_neighbors(self):
+        table = Table(rows=[
+            (str(self.TARGET), 269.902752, 55.038084, 9.33, 'STAR', ''), ('7', 269.902752, 55.048084, 12.5, 'STAR', ''),
+            ('8', 269.9, 55.04, 12.0, 'STAR', 'DUPLICATE'), ('9', 269.9, 55.04, 12.0, 'EXTENDED', ''), ('10', 269.9, 55.04, np.nan, 'STAR', ''),
+        ], names=('ID', 'ra', 'dec', 'Tmag', 'objType', 'disposition'))
+        table['disposition'] = MaskedColumn(table['disposition'], mask=[value == '' for value in table['disposition']])
+        [star] = self.neighbors(return_value=table).json()['stars']
+        self.assertEqual((star['tess_id'], round(star['separation'], 1), star['direction'], star['Tmag'], round(star['dilution'], 1)), (7, 36.0, 'N', 12.5, 19.5))
+
+    def test_neighbors_when_mast_does_not_answer(self):
+        with self.assertLogs(backend.logger, 'WARNING'):
+            response = self.neighbors(side_effect=requests.exceptions.ReadTimeout('Read timed out.'))
+        self.assertEqual((response.status_code, response.json()), (503, {'error': 'MAST is not responding at mast.stsci.edu'}))
+
+    def test_neighbors_without_a_position(self):
+        TIC.objects.filter(tess_id=self.TARGET).update(ra=None)
+        self.assertContains(self.client.get(self.url('neighbors')), 'refresh its metadata', status_code=400)
+
+    def depths(self, status=200, **data):
+        response = self.client.get(self.url('depths'), {'provenance': 'QLP', 'bjd0': 1955.546, 'period': 6.797985, **data})
+        self.assertEqual(response.status_code, status)
+        answer = response.json()
+        return answer if status != 200 else ({int(tess_id): round(depth, 3) for tess_id, depth in answer['depths'].items()}, answer['lined_up'])
+
+    def test_depths(self):
+        self.light_curve(self.TARGET, 0.02, noise=0.001)
+        self.light_curve(self.ORIGIN, 0.17, noise=0.001)
+        deep = {self.TARGET: 0.02, self.ORIGIN: 0.17}
+        self.assertEqual(self.depths(), (deep, None))
+        self.assertEqual(self.depths(start=1950, end=1977), (deep, None))
+        self.assertEqual(self.depths(start=1950, end=1951), ({}, None))  # no eclipse in these times
+        self.assertEqual(self.depths(bjd0=1953.0), ({self.TARGET: 0.0, self.ORIGIN: 0.0}, None))
+        self.assertEqual(self.depths(provenance='SPOC'), ({}, None))
+
+    def light_lost(self, provenance='QLP'):
+        answer = self.client.get(self.url('depths'), {'provenance': provenance, 'bjd0': 1955.546, 'period': 6.797985}).json()
+        return {int(tess_id): round(lost, 4) for tess_id, lost in answer['light_lost'].items()}
+
+    def test_light_lost(self):
+        # the staged star has the deepest eclipses, but it is 40 times fainter than the target, so it loses the least light:
+        for tess_id, depth in ((self.TARGET, 0.018), (self.STAGED, 0.55), (self.ORIGIN, 0.17)):
+            self.light_curve(tess_id, depth)
+        self.assertEqual(self.depths()[0], {self.TARGET: 0.018, self.STAGED: 0.55, self.ORIGIN: 0.17})
+        self.assertEqual(self.light_lost(), {self.TARGET: 0.018, self.STAGED: 0.0138, self.ORIGIN: 0.0228})
+        self.assertEqual(self.light_lost('SPOC'), {})
+        self.assertEqual(self.light_lost('unknown'), {})
+
+        TIC.objects.filter(tess_id=self.STAGED).update(Tmag=None)
+        self.assertEqual(self.light_lost(), {self.TARGET: 0.018, self.ORIGIN: 0.0228})
+        with mock.patch.object(provenances.QLPProvenance, 'own_brightness', False):
+            self.assertEqual((len(self.depths()[0]), self.light_lost()), (3, {}))
+        TIC.objects.filter(tess_id=self.TARGET).update(Tmag=None)
+        self.assertEqual((len(self.depths()[0]), self.light_lost()), (3, {}))
+
+    def test_depths_with_a_period_that_is_a_little_off(self):
+        self.light_curve(self.TARGET, 0.02, noise=0.001)
+        self.light_curve(self.ORIGIN, 0.17, noise=0.001)
+        self.assertEqual(backend.eclipse_depth(self.TARGET, 'QLP', 1955.546, 6.79)[0] < 0.01, True)
+        depths, (start, end) = self.depths(period=6.79)
+        self.assertEqual(depths, {self.TARGET: 0.02, self.ORIGIN: 0.17})
+        self.assertAlmostEqual((start + end) / 2, 1955.546)
+
+    def test_depths_need_an_ephemeris(self):
+        for data in ({'period': 0}, {'period': 'x'}, {'bjd0': 'nan'}, {'end': 'inf'}, {'bjd0': ''}):
+            with self.subTest(data=data):
+                self.assertIn('must be', self.depths(400, **data)['error'])
+
+    def test_link_and_unlink(self):
+        answer = self.post('link', star=self.STAGED, ephemeris=self.better.pk)
+        self.assertEqual(self.texts(answer), {self.TARGET: 'linked', self.STAGED: 'linked; withheld until 2100-01-01'})
+        groups = {signal['group'] for star in answer['state']['stars'] for signal in star['signals']}
+        self.assertEqual(groups, {SharedSignal.objects.get().pk})
+
+        # a star without the signal gets it, with the ephemeris that is selected on the page:
+        text = self.texts(self.post('link', star=self.ORIGIN, ephemeris=self.better.pk))[self.ORIGIN]
+        self.assertEqual(text, 'added with the ephemeris 1955.546000 + E × 6.797985 (QATS 1.0); candidate; public from now on')
+        added = EB.objects.get(tic=self.tics[self.ORIGIN])
+        self.assertEqual((added.ephemeris, added.shared_signal), (self.better, SharedSignal.objects.get()))
+
+        self.assertEqual(self.texts(self.post('unlink', eb=added.pk)), {self.ORIGIN: 'removed again, as only the link had added it'})
+        self.assertEqual(self.texts(self.post('unlink')), {self.TARGET: 'not linked anymore', self.STAGED: 'not linked anymore; withheld until 2100-01-01'})
+        self.assertFalse(SharedSignal.objects.exists())
+
+    def test_set_as_origin(self):
+        data = {'star': self.ORIGIN, 'also': [self.STAGED], 'ephemeris': self.better.pk}
+        changes = {
+            self.TARGET: 'confirmed → false positive; linked',
+            self.STAGED: 'staged → false positive; linked; withheld until 2100-01-01',
+            self.ORIGIN: 'added with the ephemeris 1955.546000 + E × 6.797985 (QATS 1.0); confirmed; the origin of the signal; public from now on; '
+                         'its eclipse depths and widths stay empty, as it has no light curves yet',
+        }
+        # a preview says what would change, without a comment, and changes nothing:
+        answer = self.post('origin', preview=1, **data)
+        self.assertEqual((self.texts(answer), 'state' in answer), (changes, False))
+        self.assertEqual(self.dispositions(), {self.TARGET: 'confirmed', self.STAGED: 'staged'})
+        self.assertFalse(SharedSignal.objects.exists() or DispositionEntry.objects.exists() or HistoryEntry.objects.exists())
+
+        answer = self.post('origin', reason='Only it fades.', attribution=' A. Colleague ', reference='priv. comm.', **data)
+        self.assertEqual(self.texts(answer), changes)
+        self.assertEqual(self.dispositions(), {self.TARGET: 'false_positive', self.STAGED: 'false_positive', self.ORIGIN: 'confirmed*'})
+        for eb in EB.objects.all():
+            entry = eb.disposition_log.first()
+            self.assertEqual((entry.reason, entry.attribution, entry.reference, entry.user), ('Only it fades.', 'A. Colleague', 'priv. comm.', self.user))
+        self.fit_geometry.assert_not_called()
+
+        # another origin, which has the signal already:
+        self.assertEqual(self.texts(self.post('origin', star=self.TARGET, reason='No, it is this one.')), {
+            self.TARGET: 'false positive → confirmed; the origin of the signal; its eclipse depths and widths stay empty, as it has no light curves yet',
+            self.STAGED: 'stays false positive; withheld until 2100-01-01',
+            self.ORIGIN: 'confirmed → false positive; not the origin anymore',
+        })
+
+    def test_the_eclipses_of_a_new_origin_are_measured(self):
+        self.light_curve(self.ORIGIN, 0.17)
+        data = {'star': self.ORIGIN, 'ephemeris': self.better.pk}
+        self.assertIn('are measured on its own light curve', self.texts(self.post('origin', preview=1, **data))[self.ORIGIN])
+        self.fit_geometry.assert_not_called()
+        self.assertIn('are measured on its own light curve', self.texts(self.post('origin', reason='Deeper.', **data))[self.ORIGIN])
+        self.fit_geometry.assert_called_once_with(username='curator')
+
+    def test_an_origin_whose_eclipses_cannot_be_measured(self):
+        self.light_curve(self.ORIGIN, 0.17)
+        self.fit_geometry.side_effect = ValueError('no fit')
+        with self.assertLogs(triage.logger, 'ERROR'):
+            answer = self.post('origin', star=self.ORIGIN, ephemeris=self.better.pk, reason='Deeper.')
+        self.assertIn('could not be measured (no fit)', self.texts(answer)[self.ORIGIN])
+        self.assertEqual(self.dispositions()[self.ORIGIN], 'confirmed*')
+
+    def test_the_target_as_the_origin(self):
+        answer = self.post('origin', star=self.TARGET, also=[self.STAGED], reason='Its own.')
+        self.assertTrue(self.texts(answer)[self.TARGET].startswith('stays confirmed; linked; the origin of the signal'))
+        self.assertEqual(self.dispositions(), {self.TARGET: 'confirmed*', self.STAGED: 'false_positive'})
+
+    def test_refusals(self):
+        others = self.add(self.FAR, 1955.0, 2.5, Disposition.CANDIDATE)
+        for action, data, message in (
+            ('nothing', {}, 'There is no such action.'),
+            ('link', {'star': 7}, 'TIC 7 is not in the database yet; add it first.'),
+            ('link', {'star': self.TARGET}, 'cannot be linked to its own star'),
+            ('link', {'star': self.STAGED, 'eb': others.pk}, f'Select a signal of TIC {self.TARGET}.'),
+            ('link', {'star': self.STAGED, 'ephemeris': 'x'}, 'Select an ephemeris.'),
+            ('link', {}, 'is not in the database yet'),
+            ('unlink', {'eb': self.eb.pk}, 'not linked anymore'),
+            ('unlink', {'eb': others.pk}, 'not linked anymore'),
+            ('origin', {'star': self.STAGED, 'reason': ' '}, 'cannot be blank'),
+            ('origin', {'star': self.STAGED, 'reason': 'Mail from someone@example.org.'}, 'cannot contain an email address'),
+            ('ephemeris', {'ephemeris': self.better.pk}, f'Select an ephemeris of TIC {self.TARGET}.'),
+        ):
+            with self.subTest(action=action, data=data):
+                self.assertIn(message, self.post(action, 400, **data)['error'])
+        self.assertFalse(SharedSignal.objects.exists() or DispositionEntry.objects.exists() or HistoryEntry.objects.exists())
+
+    def test_disposition(self):
+        answer = self.post('disposition', disposition='staged', release_date='2100-02-01', reason='Waits for the paper.')
+        self.assertEqual(self.texts(answer), {self.TARGET: 'confirmed → staged; release date: none → 2100-02-01; withheld until 2100-02-01'})
+        answer = self.post('disposition', disposition='candidate', reason='Look again.')
+        self.assertEqual(self.texts(answer), {self.TARGET: 'staged → candidate; release date: 2100-02-01 → none; public from now on'})
+        self.assertEqual(self.texts(self.post('disposition', disposition='candidate', reason='Still.')), {self.TARGET: 'stays candidate'})
+
+
 class EBGeometryTests(TestCase):
     """Fitting the geometric models to the syndicated light curve of an EB."""
 
@@ -2015,12 +2302,7 @@ class PlottedProvenancesTests(TestCase):
             self.enterContext(mock.patch.object(backend, name, functools.partial(getattr(backend, name), data_dir=self.data_dir)))
 
     def syndicate(self, *names, **options):
-        """Leaves the syndicated file, and the plots that the triage page looks for."""
         write_fits(os.path.join(self.data_dir, 'tic0123456789.fits'), names, **options)
-        for name in names:
-            path = os.path.join(self.base_dir, 'static', 'catalog', 'plots', name, '789', f'tic0123456789.{name}.lc.png')
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            open(path, 'w').close()
 
     def page(self, address='0123456789'):
         """The page, the provenances to choose from, and the one that is plotted."""
@@ -2103,9 +2385,9 @@ class PlottedProvenancesTests(TestCase):
     def test_triage(self):
         self.syndicate('VU_FFIEB', 'QLP')
         self.client.force_login(self.user)
-        html = self.client.get(reverse('triage', kwargs={'tess_id': 123456789})).content.decode()
-        self.assertEqual(re.findall(r"<img src='/static/catalog/plots/([\w-]+)/789/tic0123456789\.\1\.lc\.png'", html), ['VU_FFIEB', 'QLP'])
-        self.assertEqual(re.findall(r'<option value="([A-Z][\w-]+)">', html), ['VU_FFIEB', 'QLP'])
+        response = self.client.get(reverse('triage', kwargs={'tess_id': 123456789}))
+        self.assertNotContains(response, 'catalog/plots/')
+        self.assertEqual(response.context['config']['state']['stars'][0]['provenances'], ['VU_FFIEB', 'QLP'])
 
     def test_ephemerides_page_opens_with_the_same_one(self):
         self.assertEqual(provenances.by_preference(['QLP', 'VU_FFIEB', 'T16']), ['VU_FFIEB', 'QLP', 'T16'])
@@ -2371,13 +2653,6 @@ class LightCurvePagesTests(TestCase):
             'TIC 123456789: MAST did not deliver the light curves (Timeout limit of 60 exceeded.). '
             'The files downloaded so far are kept, so syndicating again later continues where this stopped.'
         ))])
-
-    def test_triage_page_hides_the_unwired_controls(self):
-        self.client.force_login(self.user)
-        response = self.client.get(reverse('triage', kwargs={'tess_id': self.tic.tess_id}))
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'Add to catalog')
-        self.assertNotContains(response, 'flag_ambiguous')
 
     def syndicate(self, empty=(), force_overwrite=False):
         """Syndicates the TIC; returns the provenances read anew, and the rows of each table in the file."""

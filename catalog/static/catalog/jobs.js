@@ -5,9 +5,9 @@
 // once; the dialog then polls the job and shows its steps, how far the current
 // step is, and how it ended. A job keeps running when the dialog is hidden or
 // the page is left, and the page shows it again when it is opened while the job
-// is still running. The buttons whose forms have a data-loading (ephemerides,
-// triage) open a page that takes a while to build; the dialog says so until it
-// opens. Without JavaScript, the forms work as they always did.
+// is still running. The button whose form has a data-loading (ephemerides) opens
+// a page that takes a while to build; the dialog says so until it opens. Without
+// JavaScript, the forms work as they always did.
 
 (() => {
     const dialog = document.getElementById('job-dialog');

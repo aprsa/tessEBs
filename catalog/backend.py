@@ -50,6 +50,9 @@ _mast_catalogs = _with_timeout(CatalogsClass, settings.MAST_LOOKUP_TIMEOUT)
 _mast_observations = _with_timeout(ObservationsClass, settings.MAST_LOOKUP_TIMEOUT)
 _mast_tesscut = _with_timeout(TesscutClass, settings.MAST_LOOKUP_TIMEOUT)
 
+# the triage page waits for the answer, so this one gives up before the proxy would:
+_mast_neighbors = _with_timeout(CatalogsClass, (5, 30), query_timeout=30)
+
 # a SIMBAD client for each mirror that astroquery knows, in its order of preference:
 _simbad_mirrors = {server: _with_timeout(SimbadClass, settings.SIMBAD_TIMEOUT) for server in simbad_conf.servers_list}
 for _server, _client in _simbad_mirrors.items():
@@ -494,6 +497,95 @@ def load_data(tess_id, datatype='lc', provenance=None, data_dir='static/catalog/
                     result[prov] = hdul[extname].data
 
         return result
+
+
+def neighbors(ra, dec, radius):
+    """
+    Looks up the stars around a position in the TIC at MAST. Entries that the TIC marks as
+    artifacts or duplicates, extended objects and stars without a TESS magnitude are left out.
+
+    Parameters
+    ----------
+    ra, dec : float
+        The position, in degrees.
+    radius : float
+        How far from it to look, in arcsec.
+
+    Returns
+    -------
+    list of dict
+        The `tess_id`, `ra`, `dec` and `Tmag` of each star.
+
+    Raises
+    ------
+    ServiceUnavailable
+        If MAST does not answer; it is only asked once, as a page waits for the answer.
+    """
+    try:
+        table = _mast_neighbors.query_region(SkyCoord(ra, dec, unit='deg'), radius=radius / 3600, catalog='TIC')
+    except SERVICE_ERRORS as error:
+        logger.warning('MAST did not list the stars around %s, %s: %s', ra, dec, error)
+        raise ServiceUnavailable('MAST', {'mast.stsci.edu': error}) from error
+
+    def is_star(row):
+        disposition = row['disposition']
+        return (
+            str(row['objType']) == 'STAR' and (np.ma.is_masked(disposition) or not str(disposition).strip())
+            and not np.ma.is_masked(row['Tmag']) and np.isfinite(row['Tmag'])
+        )
+
+    return [
+        {'tess_id': int(row['ID']), 'ra': float(row['ra']), 'dec': float(row['dec']), 'Tmag': float(row['Tmag'])}
+        for row in table if is_star(row)
+    ]
+
+
+def eclipse_depth(tess_id, provenance, bjd0, period, start=None, end=None, data_dir='static/catalog/lc_data'):
+    """
+    How deep the eclipse at phase 0 is in a syndicated light curve: the drop of the median
+    flux at mid-eclipse below that of the phases without a primary eclipse. It only takes
+    an ephemeris, so that it can be measured on any star in the same way, whether or not
+    the star shows the eclipses; see fit_geometry() for the shape of the eclipses.
+
+    Parameters
+    ----------
+    tess_id : int
+        TESS ID of the target.
+    provenance : str
+        The provenance of the light curve.
+    bjd0, period : float
+        The ephemeris.
+    start, end : float, optional
+        The times to use, in the units of the light curve (BJD-2457000); by default all of them.
+    data_dir : str
+        Directory where the FITS file is located.
+
+    Returns
+    -------
+    depth : float or None
+        The depth, as a fraction of the flux; None if there are too few points to tell.
+    uncertainty : float or None
+        How well the scatter of the points lets the depth be known.
+
+    Raises
+    ------
+    FileNotFoundError, KeyError, ValueError
+        If there is no such light curve; see load_data().
+    """
+    lc = load_data(tess_id, provenance=provenance, data_dir=data_dir)[provenance]
+    times, fluxes = (np.asarray(lc[column], dtype=np.float64) for column in ('times', 'fluxes'))
+    usable = np.isfinite(times) & np.isfinite(fluxes)
+    usable &= (times >= (-np.inf if start is None else start)) & (times <= (np.inf if end is None else end))
+    fluxes, phases = fluxes[usable], np.abs(bjd2phase(times[usable], bjd0, period))
+
+    # mid-eclipse is within 0.004 of phase 0, but no more than an hour, as long periods have short eclipses in phase:
+    eclipsed = fluxes[phases < min(0.004, 1 / 24 / period)]
+    others = fluxes[(phases > 0.05) & (phases < 0.4)]
+    if len(eclipsed) < 5 or len(others) < 5 or not np.median(others):
+        return None, None
+    flux = np.median(others)
+    scatter = 1.4826 * np.median(np.abs(eclipsed - np.median(eclipsed)))  # as a standard deviation
+    return float(1 - np.median(eclipsed) / flux), float(1.25 * scatter / np.sqrt(len(eclipsed)) / flux)
 
 
 def syndicated_provenances(tess_id, data_dir='static/catalog/lc_data'):

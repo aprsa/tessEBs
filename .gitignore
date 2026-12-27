@@ -19,7 +19,9 @@ catalog/static/catalog/*
 !catalog/static/catalog/jobs.js
 !catalog/static/catalog/lightcurves.js
 !catalog/static/catalog/logo.png
+!catalog/static/catalog/phasing.js
 !catalog/static/catalog/styles.css
+!catalog/static/catalog/triage.js
 
 # Python and Jupyter caches, virtual environments made inside the checkout:
 __pycache__/

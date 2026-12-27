@@ -3,8 +3,9 @@
 //
 // The page has them empty, and in #lightcurves-config what to fill them with: the addresses
 // of the light curves and periodograms, and of the page itself, with PROVENANCE where its name
-// goes, the ephemeris, and the opacities of the phase plot. They take their place at once but are seen only when
-// they are drawn, so that no empty plots flash by while the page loads (.drawing).
+// goes, the ephemeris, and the opacities of the phase plot. They take their place at once but
+// are seen only when they are drawn, so that no empty plots flash by while the page loads
+// (.drawing). What the triage page needs as well is in phasing.js.
 
 (() => {
     const config = JSON.parse(document.getElementById('lightcurves-config').textContent);
@@ -14,68 +15,28 @@
     const {bjd0, period, signal, opacities} = config;
 
     let shown = null;  // the provenance that the plots show, and its light curve:
-    let time = new Float64Array(0), flux = new Float32Array(0), first = 0, last = 0;
+    let lightCurve = null;
 
     const model = name => Bokeh.documents.map(document => document.get_model_by_name(name)).find(found => found !== null);
 
     const setRange = (name, start, end) => model(name).setv({start, end, reset_start: start, reset_end: end});
 
-    // The lowest and the highest flux to show, with a margin. Eclipses can be a few points among many
-    // thousands, so the lowest one is always in view; of the highest, one in 2000 may be out of it:
-    function fluxLimits() {
-        const sorted = flux.filter(Number.isFinite).sort();
-        const lowest = sorted[0], highest = sorted[Math.floor(0.9995 * (sorted.length - 1))];
-        const margin = 0.08 * (highest - lowest) || 0.01;
-        return [lowest - margin, highest + margin];
-    }
-
-    // Phases the points that are in view in the light curve plot; a tenth of a cycle is repeated on either side:
+    // Phases the points that are in view in the light curve plot:
     function phase() {
-        const {start, end} = model('time-range');
-        const phases = new Float32Array(2 * time.length), fluxes = new Float32Array(2 * time.length);
-        let inView = 0, n = 0;
-        for (let i = 0; i < time.length; i++) {
-            if (time[i] < start || time[i] > end) {
-                continue;
-            }
-            inView++;
-            if (!period) {
-                continue;
-            }
-            const cycles = (time[i] - bjd0) / period;
-            const x = cycles - Math.round(cycles);
-            phases[n] = x;
-            fluxes[n++] = flux[i];
-            if (Math.abs(x) > 0.4) {
-                phases[n] = x - Math.sign(x);
-                fluxes[n++] = flux[i];
-            }
-        }
+        const {inView, ...phased} = Phasing.fold(lightCurve, model('time-range'), {bjd0, period});
         const [, opacity] = opacities.find(([points]) => inView >= points);
         model('phased-points').setv({fill_alpha: opacity, line_alpha: opacity});
-        model('phased').data = {phase: phases.slice(0, n), flux: fluxes.slice(0, n)};
-
-        const count = number => number.toLocaleString('en-US');
-        if (!period) {
-            note.textContent = `${count(time.length)} points`;
-        } else if (inView === time.length) {
-            note.textContent = `${count(time.length)} points, all phased; zoom in on the light curve to phase only a part of it`;
-        } else {
-            note.textContent = `${count(inView)} of ${count(time.length)} points phased: those in view`;
-        }
+        model('phased').data = phased;
+        note.textContent = Phasing.describe(inView, lightCurve.time.length, period);
     }
 
     function showLightCurve(buffer) {
-        const n = buffer.byteLength / 12;  // see ApiLightCurveView for the format
-        time = new Float64Array(buffer, 0, n);
-        flux = new Float32Array(buffer, 8 * n, n);
-
+        lightCurve = Phasing.read(buffer);
+        const {time, flux, first, last} = lightCurve;
         model('light-curve').data = {time, flux};
-        first = time.reduce((least, value) => Math.min(least, value), Infinity);
-        last = time.reduce((most, value) => Math.max(most, value), -Infinity);
         const margin = 0.02 * (last - first) || 1;
         setRange('time-range', first - margin, last + margin);
-        const limits = fluxLimits();
+        const limits = Phasing.fluxLimits(lightCurve);
         setRange('flux-range', ...limits);
         setRange('phased-flux-range', ...limits);
         if (period) {
@@ -108,21 +69,21 @@
     // Shows another provenance; the plots keep what they show until it has loaded:
     async function show(provenance) {
         try {
-            const [lightCurve, periodogram] = await Promise.all([
+            const [buffer, periodogram] = await Promise.all([
                 load(config.lightcurve_url, provenance).then(response => response?.arrayBuffer()),
                 load(config.periodogram_url, provenance).then(response => response?.json()),
             ]);
             if (select.value !== provenance) {
                 return;  // switched again meanwhile
             }
-            if (!lightCurve) {
+            if (!buffer) {
                 throw new Error('it is not there anymore');
             }
             if (shown !== null) {  // switched: the address follows, to share or reload
                 history.replaceState(null, '', config.page_url.replace('PROVENANCE', provenance) + location.search);
             }
             shown = provenance;
-            showLightCurve(lightCurve);
+            showLightCurve(buffer);
             showPeriodogram(periodogram);
         } catch (error) {
             console.error(error);
@@ -136,15 +97,8 @@
             }
             return;
         }
-        // Bokeh sizes and paints the plots in the frames after they get their data:
-        let frames = 4;
-        requestAnimationFrame(function painted() {
-            if (--frames) {
-                requestAnimationFrame(painted);
-            } else {
-                plots.classList.remove('drawing');
-            }
-        });
+        await Phasing.painted();
+        plots.classList.remove('drawing');
     }
 
     function start() {
@@ -166,7 +120,7 @@
         range.properties.end.change.connect(rephase);
 
         select.addEventListener('change', () => show(select.value));
-        document.getElementById('first-days').addEventListener('click', () => range.setv({start: first - 0.1, end: first + 10.1}));
+        document.getElementById('first-days').addEventListener('click', () => range.setv({start: lightCurve.first - 0.1, end: lightCurve.first + 10.1}));
         document.getElementById('all-days').addEventListener('click', () => range.setv({start: range.reset_start, end: range.reset_end}));
         show(select.value);
     }

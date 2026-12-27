@@ -323,11 +323,62 @@ input[type=number], input[type=text] {
 }
 @keyframes drawing-late { to { opacity: 1; } }
 
-/* The form that changes a disposition, on the triage page: */
-.disposition-form { margin: 0.6em 0 1.2em 1.2em; }
-.disposition-form label { display: block; margin-bottom: 0.6em; }
-.disposition-form textarea { display: block; width: min(50em, 90%); }
-.disposition-form input[type=text] { margin-left: 0; width: min(30em, 60%); }
+/* The triage page (see triage.js): */
+.triage [hidden] { display: none; }
+.triage h1 { margin: 18px 0 10px; font-size: 28px; }
+.triage select, .triage input[type=text], .triage input[type=date] { margin: 0 0 0 8px; padding: 5px 8px; font: inherit; font-size: 15px; border: 1px solid #b3c3da; border-radius: 4px; background: white; max-width: 100%; box-sizing: border-box; }
+.triage input[type=radio], .triage input[type=checkbox] { margin: 0 6px 0 0; }
+.triage button.small, .triage dialog button { font-size: 14px; padding: 5px 12px; margin: 0; }
+.triage button.secondary { background: white; color: #2b71b1; border-color: #b3c3da; }
+.triage button.secondary:hover { background: #eaf2fa; }
+.triage button:disabled { opacity: 0.45; cursor: default; }
+.triage .number { text-align: right; }
+.triage .picked td { background: #eaf2fa; }
+.triage .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin: 18px 0 10px; }
+.triage .fold { border: 1px solid #ccd7e6; border-radius: 4px; margin: 16px 0; }
+.triage .fold > summary { cursor: pointer; padding: 10px 14px; background: #f4f8fc; border-radius: 4px; }
+.triage .fold > summary b { color: #2b71b1; }
+.triage .fold > div { padding: 4px 14px 12px; }
+.triage .fold p { margin: 8px 0; }
+.triage .fold .tools { margin-right: 10px; }
+.triage .wide { overflow-x: auto; }
+
+/* Icon buttons that are joined into one group, with tooltips: */
+.tools { display: inline-flex; vertical-align: middle; font-weight: normal; }
+.tools > * { position: relative; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; height: 30px; padding: 0; margin: 0 0 0 -1px; background: white; border: 1px solid #b3c3da; border-radius: 0; color: #3b5f8f; font-size: 13px; }
+.tools > :first-child { margin-left: 0; border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.tools > :last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.tools > :hover, .tools > :focus-visible { background: #eaf2fa; color: #1d4677; z-index: 2; }
+.tools > :disabled, .triage .tools > :disabled { opacity: 1; color: #bcc6d4; background: #fafbfd; cursor: default; }
+.tools svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tools [data-tip]:hover::after, .tools [data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 6px); padding: 4px 8px; border-radius: 4px; background: #3b5f8f; color: white; white-space: nowrap; pointer-events: none; }
+h1 .tools [data-tip]:hover::after, h1 .tools [data-tip]:focus-visible::after { right: auto; left: 0; }
+.busy { width: 13px; height: 13px; border: 2px solid #7593c0; border-top-color: transparent; border-radius: 50%; animation: job-spin 0.9s linear infinite; }
+
+/* The disposition of a star next to its name: */
+.badge { display: inline-block; padding: 3px 8px; border: 1px solid #b3c3da; border-radius: 4px; background: #f4f8fc; color: #3b5f8f; font-size: 13px; font-weight: normal; white-space: nowrap; }
+.badge-origin { background: #e8f5e9; border-color: #2e7d32; color: #1b5e20; }
+.badge-false { background: #fdecea; border-color: #c0392b; color: #8e2a1f; }
+
+/* The plots of each star, as many next to each other as fit; three from a window of about 1250 px: */
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; }
+.columns > div { min-width: 0; }
+.columns h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 2px; min-height: 32px; font-size: 20px; }
+.columns h2 .link-button { font-size: 14px; font-weight: normal; }
+.columns p { margin: 4px 0; }
+.columns .plots { min-height: 550px; }
+
+/* What came of an action, at the bottom of the window: */
+.said { position: sticky; bottom: 12px; z-index: 3; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25); }
+.said .link-button { float: right; margin-left: 1.5em; }
+
+.triage dialog ul { margin: 6px 0 14px; padding-left: 22px; }
+.triage dialog li { margin: 4px 0; }
+.triage dialog .also, .triage dialog .field { display: block; margin: 10px 0; }
+.triage dialog .radios label { margin-right: 22px; }
+.triage dialog textarea { display: block; width: 100%; height: 60px; box-sizing: border-box; margin-top: 4px; padding: 8px; font: inherit; border: 1px solid #b3c3da; border-radius: 4px; }
+.triage dialog .field input[type=text] { width: 330px; }
+.triage #problem { color: #c62828; margin-right: 1em; }
 
 /* The progress of a job (see jobs.js): */
 .job-dialog { width: min(40em, 90vw); }
