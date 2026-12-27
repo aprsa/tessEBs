@@ -7,7 +7,7 @@ import math
 import numpy as np
 from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import JsonResponse, FileResponse
+from django.http import FileResponse, HttpResponse, JsonResponse
 from django.core.exceptions import BadRequest
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
@@ -660,6 +660,34 @@ class ApiLombScargleView(View):
             return JsonResponse({'error': str(e)}, status=400)
 
 
+def is_withheld(tess_id, user):
+    """Whether the data of a TIC are not for `user` to see yet, as all of its EBs are staged."""
+    ebs = EB.objects.filter(tic__tess_id=tess_id)
+    return ebs.withheld_from(user).exists() and not ebs.visible_to(user).exists()
+
+
+class ApiLightCurveView(View):
+    """
+    The syndicated light curve of one provenance of a TIC, for the pages to plot: the
+    times of its n points as 64-bit floats, followed by their n fluxes as 32-bit floats,
+    all little-endian; 404 if the TIC has not been syndicated or has no data for that
+    provenance. Public, unless all EBs of the TIC are staged.
+    """
+
+    def get(self, request, tess_id, provenance):
+        try:
+            if is_withheld(tess_id, request.user):
+                raise FileNotFoundError
+            lc = backend.load_data(tess_id, provenance=provenance)[provenance]
+            if len(lc) <= 1:  # empty, or a placeholder (see backend.is_placeholder)
+                raise ValueError
+        except (FileNotFoundError, KeyError, ValueError):
+            return JsonResponse({'error': f'TIC {tess_id} has no {provenance} light curve'}, status=404)
+
+        data = np.asarray(lc['times'], '<f8').tobytes() + np.asarray(lc['fluxes'], '<f4').tobytes()
+        return HttpResponse(data, content_type='application/octet-stream')
+
+
 class ApiPeriodogramView(View):
     """
     The periodogram attached to the syndicated light curve of one provenance of a TIC,
@@ -671,8 +699,7 @@ class ApiPeriodogramView(View):
 
     def get(self, request, tess_id, provenance):
         try:
-            ebs = EB.objects.filter(tic__tess_id=tess_id)
-            if ebs.withheld_from(request.user).exists() and not ebs.visible_to(request.user).exists():
+            if is_withheld(tess_id, request.user):
                 raise FileNotFoundError
             spd = backend.load_data(tess_id, datatype='spd', provenance=provenance)[provenance]
         except (FileNotFoundError, KeyError, ValueError):
