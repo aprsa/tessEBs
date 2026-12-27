@@ -83,7 +83,7 @@ TOOL_DESCRIPTIONS = {
 OPACITIES = [(100_000, 0.15), (20_000, 0.4), (0, 0.8)]
 
 
-def _style_toolbar(fig):
+def style_toolbar(fig):
     """Gives the toolbar of figure `fig` the style and tooltips above, and drops Bokeh's logo."""
     fig.toolbar.logo = None
     fig.toolbar.stylesheets = [TOOLBAR_CSS]
@@ -241,7 +241,7 @@ def create_ephemeris_ui(tess_id):
         height=300,
     )
     lcf.toolbar.active_inspect = None
-    _style_toolbar(lcf)
+    style_toolbar(lcf)
 
     # dragging across the periodogram sets the period, and across the phase plot
     # shifts t0 (see below), each with a tool of its own; the periodogram opens with
@@ -258,7 +258,7 @@ def create_ephemeris_ui(tess_id):
         sizing_mode='stretch_width',
         height=300,
     )
-    _style_toolbar(spdf)
+    style_toolbar(spdf)
 
     ph_shift_t0 = _drag_tool('--tessebs-shift-t0-icon', 'Shift t0: drag the light curve sideways')
     phf = figure(
@@ -273,7 +273,7 @@ def create_ephemeris_ui(tess_id):
         width=45,
         height=300,
     )
-    _style_toolbar(phf)
+    style_toolbar(phf)
 
     # Callback definitions:
     def update_display(args):
