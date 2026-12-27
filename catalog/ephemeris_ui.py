@@ -14,7 +14,6 @@ from bokeh import events
 from bokeh.plotting import figure
 from bokeh.models import ColumnDataSource, Div, Spinner, Select, Button, HelpButton, InlineStyleSheet, Tooltip, Dialog, TextInput
 from bokeh.models import BoxAnnotation, BoxSelectTool, BoxZoomTool, CrosshairTool, HoverTool, PanTool, ResetTool, SaveTool, WheelZoomTool
-from bokeh.models import BooleanFilter, CDSView
 from bokeh.models.callbacks import CustomJS
 from bokeh.layouts import row, column
 from bokeh.embed import components
@@ -40,7 +39,7 @@ ICON_COLOR, ACTIVE_COLOR = '#747679', '#267bb6'
 # toolbars look like rows of toggle buttons instead: a selected tool's button is
 # filled in, with its icon in blue. This styles Bokeh's own markup (the toolbar's
 # .bk-OnOffButton and .bk-ClickButton buttons, .bk-active when selected), which
-# a Bokeh upgrade can change; ToolbarStyleTests checks that it is still there. It's
+# a Bokeh upgrade can change; BokehJSTests checks that it is still there. It's
 # CSS text rather than an InlineStyleSheet, which could serve only one page's plots:
 TOOLBAR_CSS = f"""
     :host {{
@@ -78,6 +77,10 @@ TOOL_DESCRIPTIONS = {
     HoverTool: 'Hover: show the values under the mouse',
     CrosshairTool: 'Crosshair: draw lines through the mouse',
 }
+
+# the opacity of the points in the phase plot, by the number of points from which it applies:
+# many opaque points would merge into a band that hides shallow eclipses.
+OPACITIES = [(100_000, 0.15), (20_000, 0.4), (0, 0.8)]
 
 
 def _style_toolbar(fig):
@@ -193,25 +196,22 @@ def create_ephemeris_ui(tess_id):
         """
     )
 
-    original_data = {provenance: ColumnDataSource({
-        'time': lcs[provenance]['times'],
-        'flux': lcs[provenance]['fluxes'],
-        'dflux': np.diff(lcs[provenance]['fluxes'], append=[lcs[provenance]['fluxes'][-1],]),
-    }) for provenance in provenances}
+    # the page comes with the light curve of the active provenance alone; the others are
+    # loaded when the provenance is switched (see below), as all of them together can take
+    # tens of MB. What the plots show are the selected provenance, thinned, as fluxes or
+    # flux differences (see update_display below), and the part of it within the time range
+    # of the light curve plot, phased with the ephemeris in the widgets (see update_phases):
+    times, fluxes = np.asarray(lc['times'], 'f8'), np.asarray(lc['fluxes'], 'f4')
+    displayed_data = ColumnDataSource({'time': times, 'flux': fluxes})
+    phased_data = ColumnDataSource({'phase': backend.bjd2phase(times, 0, 1).astype('f4'), 'flux': fluxes})
 
-    # data that will be displayed: the selected provenance, thinned and phased with
-    # the ephemeris in the widgets (see update_display below):
-    displayed_data = ColumnDataSource({
-        'time': lc['times'],
-        'phase': backend.bjd2phase(lc['times'], 0, 1),
-        'flux': lc['fluxes'],
-        'dflux': np.diff(lc['fluxes'], append=[lc['fluxes'][-1],]),
-    })
+    # the light curve that these are made from, and its provenance; it is empty until it
+    # is first needed, because displayed_data has the same points until then:
+    light_curve = ColumnDataSource({'time': [], 'flux': []}, tags=[active_provenance])
 
-    # periodogram of the active provenance, as attached when syndicating; the other
-    # provenances are loaded when the provenance is switched (see below), as sending
-    # them all with the page would nearly double its size. Without one, the plot
-    # starts empty and the Lomb-Scargle button below computes it:
+    # periodogram of the active provenance, as attached when syndicating; those of the
+    # others are loaded along with their light curves. Without one, the plot starts
+    # empty and the Lomb-Scargle button below computes it:
     try:
         spd = backend.load_data(tess_id, datatype='spd', provenance=active_provenance)[active_provenance]
         spd_title = f'TIC {tess_id} periodogram ({active_provenance})'
@@ -233,7 +233,8 @@ def create_ephemeris_ui(tess_id):
         tools='pan,box_zoom,save,reset',  # also available: help, hover, box_select, wheel_zoom, lasso_select, poly_select, tap, crosshair
         tooltips=tooltips,
         active_drag='box_zoom',
-        title=f'TIC {tess_id} timeseries',
+        output_backend='webgl',
+        title=f'TIC {tess_id} timeseries ({active_provenance})',
         x_axis_label='Time [days]',
         y_axis_label='Normalized flux',
         sizing_mode='stretch_width',
@@ -249,6 +250,7 @@ def create_ephemeris_ui(tess_id):
     spd_box_zoom = BoxZoomTool(dimensions='both')
     spdf = figure(
         tools=[CrosshairTool(), spd_set_period, PanTool(), spd_box_zoom, ResetTool()],
+        output_backend='webgl',
         active_drag=spd_box_zoom,
         title=spd_title,
         x_axis_label='Period [days]',
@@ -261,6 +263,7 @@ def create_ephemeris_ui(tess_id):
     ph_shift_t0 = _drag_tool('--tessebs-shift-t0-icon', 'Shift t0: drag the light curve sideways')
     phf = figure(
         tools=[ph_shift_t0, PanTool(), BoxZoomTool(dimensions='both'), WheelZoomTool(), SaveTool(), ResetTool()],
+        output_backend='webgl',
         active_drag=ph_shift_t0,
         title=f'TIC {tess_id} phase plot',
         x_axis_label='Phase',
@@ -273,35 +276,39 @@ def create_ephemeris_ui(tess_id):
     _style_toolbar(phf)
 
     # Callback definitions:
-    def switch_yaxis(args):
+    def update_display(args):
+        # every thinning-th point of the loaded light curve, as fluxes or flux differences;
+        # the widgets are read when it runs, so a change to one of them keeps the others' values:
         callback = CustomJS(
             args=args,
             code="""
-                const yaxis = cb_obj.value;
-                const data = source.data;
+                if (light_curve.data.time.length === 0) {  // the one that the page came with
+                    light_curve.data.time = displayed.data.time;
+                    light_curve.data.flux = displayed.data.flux;
+                }
+                const full = light_curve.data;
+                const step = thinning_widget.value || 1;
+                const differences = yaxis_widget.value !== 'flux';
 
-                plots.forEach(plot => {
-                    if (yaxis === 'flux') {
-                        plot.glyph.y = {'field': 'flux'};
-                    } else {
-                        plot.glyph.y = {'field': 'dflux'};
-                    }
-                });
-
-                source.change.emit();
+                const length = full.time.length, n = Math.ceil(length / step);
+                const time = new Float64Array(n), flux = new Float32Array(n);
+                for (let i = 0, j = 0; i < length; i += step, j++) {
+                    time[j] = full.time[i];
+                    flux[j] = differences ? full.flux[Math.min(i + 1, length - 1)] - full.flux[i] : full.flux[i];
+                }
+                displayed.data = {time, flux};
             """
         )
         return callback
 
-    def update_display(args):
-        # every thinning-th point of the selected provenance, phased with the
-        # ephemeris in the widgets, as in backend.bjd2phase; the widgets are read
-        # when it runs, so a change to any one of them keeps the others' values:
+    def update_phases(args):
+        # the displayed points within the time range of the light curve plot, phased with
+        # the ephemeris in the widgets, as in backend.bjd2phase:
         callback = CustomJS(
             args=args,
             code="""
-                const full = original[provenance_widget.value].data;
-                const step = thinning_widget.value;
+                const {time, flux} = displayed.data;
+                const start = time_range.start ?? -Infinity, end = time_range.end ?? Infinity;
                 const t0 = t0_widget.value;
                 const P = period_widget.value;
 
@@ -309,14 +316,19 @@ def create_ephemeris_ui(tess_id):
                     return ((n % m) + m) % m;
                 }
 
-                const time = [], phase = [], flux = [], dflux = [];
-                for (let i = 0; i < full.time.length; i += step) {
-                    time.push(full.time[i]);
-                    phase.push(-0.5 + mod(full.time[i] - t0 - 0.5 * P, P) / P);
-                    flux.push(full.flux[i]);
-                    dflux.push(full.dflux[i]);
+                const phase = new Float32Array(time.length), phased_flux = new Float32Array(time.length);
+                let n = 0;
+                for (let i = 0; i < time.length; i++) {
+                    if (time[i] < start || time[i] > end) {
+                        continue;
+                    }
+                    phase[n] = -0.5 + mod(time[i] - t0 - 0.5 * P, P) / P;
+                    phased_flux[n] = flux[i];
+                    n++;
                 }
-                displayed.data = {time, phase, flux, dflux};
+                const [, opacity] = opacities.find(([points]) => n >= points);
+                markers.setv({fill_alpha: opacity, line_alpha: opacity});
+                phased.data = {phase: phase.slice(0, n), flux: phased_flux.slice(0, n)};
             """
         )
         return callback
@@ -478,8 +490,8 @@ def create_ephemeris_ui(tess_id):
     run_ls_widget.js_on_click(
         CustomJS(
             args=dict(
-                button=run_ls_widget, source=displayed_data, spd=spd_data, fig=lcf, spd_fig=spdf, tess_id=tess_id,
-                provenance_widget=provenance_widget, pmin=pmin_widget, pmax=pmax_widget, pstep=pstep_widget, yaxis_widget=yaxis_widget,
+                button=run_ls_widget, source=displayed_data, light_curve=light_curve, spd=spd_data, fig=lcf, spd_fig=spdf,
+                tess_id=tess_id, provenance_widget=provenance_widget, pmin=pmin_widget, pmax=pmax_widget, pstep=pstep_widget,
             ),
             code="""
             // disable the button while the calculation is running:
@@ -487,10 +499,7 @@ def create_ephemeris_ui(tess_id):
 
             // the provenance whose data it runs on; a result that comes back after
             // the provenance was switched is not shown:
-            const provenance = provenance_widget.value;
-
-            // allow switching between fluxes and flux differences:
-            const yaxis = yaxis_widget.value === 'flux' ? 'flux' : 'dflux';
+            const [provenance] = light_curve.tags;
 
             // figure out data span to be used for LS:
             const xmin = fig.x_range.start;
@@ -503,7 +512,7 @@ def create_ephemeris_ui(tess_id):
                 }
             }
             const filtered_time = Array.from(indices.map(i => source.data['time'][i]));
-            const filtered_flux = Array.from(indices.map(i => source.data[yaxis][i]));
+            const filtered_flux = Array.from(indices.map(i => source.data['flux'][i]));
             console.log('length of the filtered data:', filtered_time.length);
 
             fetch('/api/lombscargle', {
@@ -733,37 +742,82 @@ def create_ephemeris_ui(tess_id):
     )
 
     # Plot data:
-    lc_plot = lcf.scatter('time', 'flux', size=2, color='blue', nonselection_alpha=0.1, source=displayed_data)
-    sp_plot = spdf.line('period', 'power', color='blue', source=spd_data)
+    lcf.scatter('time', 'flux', size=2, color='blue', source=displayed_data)
+    spdf.line('period', 'power', color='blue', source=spd_data)
 
-    # the phase plot shows only the points within the time range of the light curve
-    # plot, the data the Lomb-Scargle button runs on, so zooming in on part of the
-    # light curve phases that part alone; the filter follows the range as it changes,
-    # and the data as update_display() replaces them:
-    in_range = BooleanFilter()  # every point, until the range is first set
-    ph_plot = phf.scatter('phase', 'flux', size=2, color='blue', nonselection_alpha=0.1, source=displayed_data, view=CDSView(filter=in_range))
-    filter_callback = CustomJS(
-        args=dict(source=displayed_data, time_range=lcf.x_range, in_range=in_range),
-        code="""
-            const {start, end} = time_range;
-            in_range.booleans = Array.from(source.data.time, time => time >= start && time <= end);
-        """,
-    )
-    for bound in ('start', 'end'):
-        lcf.x_range.js_on_change(bound, filter_callback)
-    displayed_data.js_on_change('data', filter_callback)
+    opacity = next(opacity for points, opacity in OPACITIES if len(lc) >= points)
+    ph_plot = phf.scatter('phase', 'flux', size=2, color='blue', alpha=opacity, source=phased_data)
 
     # Attach callbacks:
     display_callback = update_display(args={
-        'original': original_data,
+        'light_curve': light_curve,
         'displayed': displayed_data,
-        'provenance_widget': provenance_widget,
         'thinning_widget': thinning_widget,
+        'yaxis_widget': yaxis_widget,
+    })
+    light_curve.js_on_change('data', display_callback)
+    for widget in (thinning_widget, yaxis_widget):
+        widget.js_on_change('value', display_callback)
+
+    # the phase plot shows only the points within the time range of the light curve
+    # plot, the data the Lomb-Scargle button runs on, so zooming in on part of the
+    # light curve phases that part alone:
+    phases_callback = update_phases(args={
+        'displayed': displayed_data,
+        'phased': phased_data,
+        'markers': ph_plot.glyph,
+        'opacities': OPACITIES,
+        'time_range': lcf.x_range,
         't0_widget': t0_widget,
         'period_widget': period_widget,
     })
-    for widget in (provenance_widget, thinning_widget, t0_widget, period_widget):
-        widget.js_on_change('value', display_callback)
+    displayed_data.js_on_change('data', phases_callback)
+    for bound in ('start', 'end'):
+        lcf.x_range.js_on_change(bound, phases_callback)
+    for widget in (t0_widget, period_widget):
+        widget.js_on_change('value', phases_callback)
+
+    # the plots keep the old light curve until the one of the selected provenance has
+    # loaded (see ApiLightCurveView for its format); if it cannot be, the selection goes back:
+    provenance_widget.js_on_change('value', CustomJS(
+        args=dict(
+            light_curve=light_curve, fig=lcf, tess_id=tess_id,
+            url=reverse('lightcurve', kwargs={'tess_id': tess_id, 'provenance': 'PROVENANCE'}),
+        ),
+        code="""
+            const provenance = cb_obj.value;
+            const title = note => { fig.title.text = `TIC ${tess_id} timeseries (${provenance}${note})`; };
+
+            if (provenance === light_curve.tags[0]) {
+                title('');
+                return;
+            }
+            title(': loading');
+            fetch(url.replace('PROVENANCE', encodeURIComponent(provenance)))
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`${response.status} ${response.statusText}`);
+                    }
+                    return response.arrayBuffer();
+                })
+                .then(buffer => {
+                    if (cb_obj.value !== provenance) {
+                        return;  // switched again meanwhile; that switch loads its own
+                    }
+                    const n = buffer.byteLength / 12;
+                    light_curve.tags = [provenance];
+                    light_curve.data = {time: new Float64Array(buffer, 0, n), flux: new Float32Array(buffer, 8 * n, n)};
+                    title('');
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    if (cb_obj.value === provenance) {
+                        alert(`The ${provenance} light curve could not be loaded: ${error.message}`);
+                        cb_obj.value = light_curve.tags[0];
+                    }
+                });
+        """,
+    ))
 
     # the periodogram follows the provenance: its stored one is loaded on switching,
     # and one computed with the Lomb-Scargle button goes, as it was of the other data:
@@ -799,8 +853,6 @@ def create_ephemeris_ui(tess_id):
                 });
         """,
     ))
-
-    yaxis_widget.js_on_change('value', switch_yaxis(args={'plots': [lc_plot, ph_plot], 'source': displayed_data}))
 
     # UI layout:
     layout = row(

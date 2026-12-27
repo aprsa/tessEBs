@@ -980,6 +980,15 @@ class StagedTests(TestCase):
         self.client.force_login(self.user)
         self.assertContains(self.page('0000000104'), 'period: 7')
 
+    def test_light_curve(self):
+        lc = {'QLP': np.array([(1.0, 1.0), (2.0, 1.0)], dtype=[('times', 'f8'), ('fluxes', 'f8')])}
+        with mock.patch.object(backend, 'load_data', return_value=lc):
+            def status(tess_id):
+                return self.client.get(reverse('lightcurve', kwargs={'tess_id': tess_id, 'provenance': 'QLP'})).status_code
+            self.assertEqual([status(tess_id) for tess_id in (101, 102, 103)], [200, 404, 200])
+            self.client.force_login(self.user)
+            self.assertEqual(status(102), 200)
+
     def test_periodogram(self):
         spd = {'QLP': {'periods': np.array([1.0]), 'powers': np.array([2.0])}}
         with mock.patch.object(backend, 'load_data', return_value=spd):
@@ -1647,8 +1656,16 @@ class EBGeometryTests(TestCase):
         self.assertFalse(self.eb.history.exists())
 
 
-class ToolbarStyleTests(SimpleTestCase):
-    """The ephemerides page's toolbar style relies on BokehJS's markup, which a Bokeh upgrade can change."""
+class BokehJSTests(SimpleTestCase):
+    """What the ephemerides page relies on in BokehJS, which a Bokeh upgrade can change."""
+
+    def test_bokehjs_has_the_webgl_script(self):
+        # without it, the plots are drawn without WebGL, which takes seconds for large light curves:
+        with open('catalog/templates/catalog/ephem.html') as f:
+            scripts = re.findall(r'<script src="/static/bokeh/([^"]+)">', f.read())
+        self.assertIn('bokeh-gl.min.js', scripts)
+        for script in scripts:
+            self.assertTrue(os.path.exists(os.path.join(bokehjs_path(), 'js', script)), script)
 
     def test_bokehjs_still_has_the_markup_the_toolbar_style_relies_on(self):
         with open(os.path.join(bokehjs_path(), 'js', 'bokeh.min.js')) as f:
@@ -1659,9 +1676,9 @@ class ToolbarStyleTests(SimpleTestCase):
             self.assertIn(markup, bokehjs)
 
 
-def write_fits(path, lcs, spds=(), empty=(), placeholders=(), missing=()):
+def write_fits(path, lcs, spds=(), empty=(), placeholders=(), missing=(), points=50):
     """
-    A syndicated FITS file that lists the provenances in lcs, with 50-point light curves; empty ones
+    A syndicated FITS file that lists the provenances in lcs, with light curves of `points` points; empty ones
     for those in empty, the one-row placeholders of older versions for those in placeholders, and none
     for those in missing. Periodograms are attached for the provenances in spds.
     """
@@ -1674,7 +1691,7 @@ def write_fits(path, lcs, spds=(), empty=(), placeholders=(), missing=()):
         if provenance in placeholders:
             columns = [[np.nan], [np.nan], [np.nan]]
         else:
-            times = np.linspace(0.0, 10.0, 0 if provenance in empty else 50)
+            times = np.linspace(0.0, 10.0, 0 if provenance in empty else points)
             columns = [times, np.sin(times), np.full(len(times), 0.01)]
         hdus.append(fits.table_to_hdu(Table(columns, names=('times', 'fluxes', 'ferrs'), meta={'extname': provenance})))
     for provenance in spds:
@@ -1822,6 +1839,28 @@ class LightCurvePagesTests(TestCase):
         self.assertNotIn('"SPOC"', script)
         self.assertIn('TIC 123456789 periodogram (QLP: none stored, run Lomb-Scargle)', script)
 
+    def test_ephem_page_draws_with_webgl(self):
+        write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
+        self.assertEqual(self.ephem_page().context['bokeh_script'].count('"output_backend":"webgl"'), 3)
+
+    def test_ephem_page_loads_the_light_curve_on_switching(self):
+        # only the first provenance's light curve comes with the page, however many there are:
+        sizes = []
+        for names in (['SPOC'], ['SPOC', 'QLP', 'TASOC', 'T16']):
+            write_fits(self.fits_file, names, points=5000)
+            script = self.ephem_page().context['bokeh_script']
+            self.assertIn('TIC 123456789 timeseries (SPOC)', script)
+            self.assertIn('/api/tic/123456789/lightcurve/PROVENANCE', script)
+            sizes.append(len(script))
+        self.assertLess(sizes[1] - sizes[0], 1000)
+
+    def test_ephem_page_draws_many_points_see_through(self):
+        for points, opacity in ((50, 0.8), (20_000, 0.4), (99_999, 0.4), (100_000, 0.15)):
+            with self.subTest(points=points):
+                write_fits(self.fits_file, ['SPOC'], points=points)
+                script = self.ephem_page().context['bokeh_script']
+                self.assertIn(f'"fill_alpha":{{"type":"value","value":{opacity}}}', script)
+
     def test_ephem_page_loads_the_periodogram_on_switching(self):
         # only the first provenance's periodogram comes with the page; the others are fetched:
         write_fits(self.fits_file, ['SPOC', 'QLP'], spds=['SPOC', 'QLP'])
@@ -1856,11 +1895,10 @@ class LightCurvePagesTests(TestCase):
 
     def test_ephem_page_phases_only_the_time_range_of_the_light_curve_plot(self):
         # zooming in on part of the light curve leaves only that part in the phase plot, as in the
-        # data the Lomb-Scargle button runs on; the filter follows the range, and the data shown:
+        # data the Lomb-Scargle button runs on; the phases follow the range, and the data shown:
         write_fits(self.fits_file, ['SPOC'], spds=['SPOC'])
         script = self.ephem_page().context['bokeh_script']
-        self.assertIn('"BooleanFilter"', script)
-        self.assertIn('in_range.booleans = Array.from(source.data.time, time', script)
+        self.assertIn('const start = time_range.start ?? -Infinity, end = time_range.end ?? Infinity;', script)
         for change in ('"change:start"', '"change:end"', '"change:data"'):
             self.assertIn(change, script)
 
@@ -1870,6 +1908,24 @@ class LightCurvePagesTests(TestCase):
         self.assertIn('.bk-active, .bk-active:hover', script)
         for tooltip in ('Pan: drag', 'Box zoom: drag', 'Wheel zoom: scroll', 'Save the plot', 'Reset the view', 'Hover: show', 'Crosshair: draw'):
             self.assertIn(tooltip, script)
+
+    def light_curve(self, provenance, tess_id=123456789):
+        return self.client.get(reverse('lightcurve', kwargs={'tess_id': tess_id, 'provenance': provenance}))
+
+    def test_light_curve_endpoint(self):
+        write_fits(self.fits_file, ['SPOC', 'QLP', 'T16', 'TGLC'], empty=['QLP'], placeholders=['T16'], missing=['TGLC'])
+        self.client.logout()  # it is public
+        response = self.light_curve('SPOC')
+        self.assertEqual((response.status_code, response['Content-Type'], len(response.content)), (200, 'application/octet-stream', 50 * 12))
+        times = np.linspace(0.0, 10.0, 50)
+        np.testing.assert_array_equal(np.frombuffer(response.content, '<f8', 50), times)
+        np.testing.assert_array_equal(np.frombuffer(response.content, '<f4', 50, offset=50 * 8), np.sin(times).astype('f4'))
+
+        # an empty one, a placeholder, one missing from the file, one not listed in it, a TIC never syndicated:
+        for provenance, tess_id in (('QLP', 123456789), ('T16', 123456789), ('TGLC', 123456789), ('CDIPS', 123456789), ('SPOC', 5)):
+            with self.subTest(provenance=provenance, tess_id=tess_id):
+                response = self.light_curve(provenance, tess_id)
+                self.assertEqual((response.status_code, response.json()), (404, {'error': f'TIC {tess_id} has no {provenance} light curve'}))
 
     def periodogram(self, provenance, tess_id=123456789):
         response = self.client.get(reverse('periodogram', kwargs={'tess_id': tess_id, 'provenance': provenance}))
