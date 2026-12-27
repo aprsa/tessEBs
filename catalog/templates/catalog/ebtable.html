@@ -23,6 +23,7 @@
     <thead>
         <tr>
             {% if 'in_catalog' in fields %}       <th>In catalog</th>          {% endif %}
+            {% if 'disposition' in fields %}      <th>Disposition</th>         {% endif %}
             {% if 'tic__tess_id' in fields %}     <th>TESS ID</th>             {% endif %}
             {% if 'date_added' in fields %}       <th>Date added</th>          {% endif %}
             {% if 'date_modified' in fields %}    <th>Last update</th>         {% endif %}
@@ -52,6 +53,7 @@
         {% for eb in ebs %}
             <tr>
                 {% if 'in_catalog' in fields %}       <td> {{eb.in_catalog}} </td> {% endif %}
+                {% if 'disposition' in fields %}      <td> {{ eb.get_disposition_display|capfirst }} </td> {% endif %}
                 {% if 'tic__tess_id' in fields %}     <td> <a href="{{eb.tic.tess_id|stringformat:"010d"}}"> {{eb.tic.tess_id|stringformat:"010d"}} </a></td> {% endif %}
                 {% if 'date_added' in fields %}       <td> {{ eb.date_added }} </td> {% endif %}
                 {% if 'date_modified' in fields %}    <td> {{ eb.date_modified }} </td> {% endif %}
@@ -75,7 +77,8 @@
                 {% if 'source' in fields %}           <td> {{ eb.source }} </td> {% endif %}
                 {% if 'flags' in fields %}
                 <td>
-                    {% if eb.staged %}       <div class="tooltip">S<span class="tooltiptext">Staged: not public yet</span></div> {% endif %}
+                    {% if eb.disposition == 'staged' %} <div class="tooltip">S<span class="tooltiptext">Staged: not public yet</span></div> {% endif %}
+                    {% if eb.disposition == 'false_positive' %} <div class="tooltip">F<span class="tooltiptext">False positive</span></div> {% endif %}
                     {% if eb.ambiguous %}    <div class="tooltip">A<span class="tooltiptext">Ambiguous</span></div> {% endif %}
                     {% if eb.insufficient %} <div class="tooltip">I<span class="tooltiptext">Insufficient temporal coverage</span></div> {% endif %}
                     {% if eb.pulscomp %}     <div class="tooltip">P<span class="tooltiptext">Pulsating component</span></div> {% endif %}

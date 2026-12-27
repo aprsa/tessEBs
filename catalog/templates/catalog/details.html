@@ -19,7 +19,7 @@
         </form>
     {% endif %}
 
-{% elif staged %}
+{% elif withheld %}
 
     <p class="message message-info">
         This system is currently staged for inclusion in the TESS EB catalog.
@@ -132,7 +132,7 @@
     <table class="details-table">
         <thead>
             <th><div class="tooltip">Signal<span class="tooltiptext">TIC signal ID</span></div></th>
-            <th><div class="tooltip">In catalog?<span class="tooltiptext">Is this signal in the EB catalog?</span></div></th>
+            <th><div class="tooltip">Disposition<span class="tooltiptext">What this signal is considered to be; the confirmed ones are in the EB catalog</span></div></th>
             <th><div class="tooltip">t<sub>0</sub> [days]<span class="tooltiptext">Time of superior conjunction</span></div></th>
             <th><div class="tooltip">&sigma;<sub>t0</sub> [days]<span class="tooltiptext">Uncertainty of t0</span></div></th>
             <th><div class="tooltip">P [days]<span class="tooltiptext">Orbital period in days</span></div></th>
@@ -144,7 +144,7 @@
         {% for eb in list_of_ebs %}
             <tr>
                 <td> <a href="{{tess_id|stringformat:'010d'}}.{{eb.signal_id|stringformat:'02d'}}">{{ eb.signal_id }}</a> </td>
-                <td> {% if eb.staged %}Staged{% if eb.release_date %} ({{ eb.release_date|date:"M j, Y" }}){% endif %}{% else %}{{ eb.in_catalog }}{% endif %} </td>
+                <td> {{ eb.get_disposition_display|capfirst }}{% if eb.release_date %} (withheld until {{ eb.release_date|date:"M j, Y" }}){% endif %} </td>
                 <td> {{ eb.ephemeris.bjd0 }} </td>
                 <td> {{ eb.ephemeris.bjd0_uncert }} </td>
                 <td> {{ eb.ephemeris.period }} </td>
@@ -237,6 +237,8 @@
             </tr>
         {% endfor %}
     </table>
+
+    {% include "catalog/dispositionlog.html" with ebs=list_of_ebs %}
 
     <div class="centered">
         {% if plots %}

@@ -303,6 +303,15 @@ input[type=number], input[type=text] {
 .history-entries th { position: sticky; top: 0; }
 .history-entries td { overflow-wrap: anywhere; vertical-align: top; }
 
+/* The disposition log, whose comments can be long: */
+.disposition-log td { overflow-wrap: anywhere; text-align: left; vertical-align: top; }
+
+/* The form that changes a disposition, on the triage page: */
+.disposition-form { margin: 0.6em 0 1.2em 1.2em; }
+.disposition-form label { display: block; margin-bottom: 0.6em; }
+.disposition-form textarea { display: block; width: min(50em, 90%); }
+.disposition-form input[type=text] { margin-left: 0; width: min(30em, 60%); }
+
 /* The progress of a job (see jobs.js): */
 .job-dialog { width: min(40em, 90vw); }
 .job-steps { list-style: none; padding: 0; margin: 0 0 0.8em 0; }
