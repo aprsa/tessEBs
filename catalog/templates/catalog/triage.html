@@ -1,88 +1,98 @@
 {% extends "catalog/base.html" %}
-{% load custom_tags %}
 {% load static %}
 
-{% block title %} Triage {% endblock %}
+{% block title %}Triage: TIC {{ tic.tess_id }}{% endblock %}
+
+{% block extra_header %}
+<script src="/static/bokeh/bokeh.min.js"></script>
+<script src="/static/bokeh/bokeh-gl.min.js"></script>
+{% endblock %}
 
 {% block content %}
 
-{% if user.is_authenticated %}
+{# triage.js fills all of this in, from the state in #triage-config. #}
+<div class="triage">
+    {% csrf_token %}
+    <svg hidden>
+        <symbol id="icon-add" viewBox="0 0 24 24"><path d="M12 5V19M5 12H19"/></symbol>
+        <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20.5 4V10H14.5M20 10A8.5 8.5 0 1 0 20 15"/></symbol>
+        <symbol id="icon-syndicate" viewBox="0 0 24 24"><path d="M12 3V15M7 10.5L12 15.5L17 10.5M4 20.5H20"/></symbol>
+        <symbol id="icon-ephemerides" viewBox="0 0 24 24"><path d="M2 7H7C9.2 7 9.8 18 12 18C14.2 18 14.8 7 17 7H22"/></symbol>
+        <symbol id="icon-page" viewBox="0 0 24 24"><path d="M6 3H14L19 8V21H6ZM14 3V8H19M9 13H16M9 17H16"/></symbol>
+    </svg>
 
-    <h1> TIC {{ tic.tess_id }} </h1>
+    <h1>Triage: TIC {{ tic.tess_id }} <span class="tools" id="own-tools"></span></h1>
 
-    {% for eb in list_of_ebs %}
-        <details>
-            <summary>Signal {{ eb.signal_id }}: {{ eb.get_disposition_display }}{% if eb.release_date %}, withheld until {{ eb.release_date|date:"M j, Y" }}{% endif %} (change)</summary>
-            <form method="post" action="" class="disposition-form">
-                {% csrf_token %}
-                <input type="hidden" name="eb" value="{{ eb.pk }}">
-                <label>Disposition:
-                    <select name="disposition">
-                        {% for value, name in dispositions %}
-                            <option value="{{ value }}" {% if value == eb.disposition %}selected{% endif %}>{{ name|capfirst }}</option>
-                        {% endfor %}
-                    </select>
+    <table class="details-table" id="signals">
+        <thead><tr><th>Signal</th><th>Ephemeris</th><th>Disposition</th><th>Same signal on</th><th>Contributed by</th></tr></thead>
+        <tbody></tbody>
+    </table>
+    <p class="message message-info" id="no-signals" hidden>
+        This star has no signals yet. It gets one when it is linked to a star that shows the same signal, on the triage page of that star.
+    </p>
+
+    <details class="fold">
+        <summary><b>Target neighborhood</b> <span id="summary"></span></summary>
+        <div>
+            <div class="controls">
+                <label>Stars within
+                    <select id="radius" autocomplete="off"><option value="150">150&Prime;</option><option value="300">300&Prime;</option></select>
                 </label>
-                <label>Tentative release date:
-                    <input type="date" name="release_date" value="{{ eb.release_date|date:'Y-m-d' }}">
-                    (a staged EB is withheld from visitors who are not logged in, and so is a false positive with a release date)
-                </label>
-                <label>Comment (public): <textarea name="reason" rows="3" required></textarea></label>
-                <label>Attribution for the change (public): <input type="text" name="attribution" maxlength="200" placeholder="name, affiliation; optional"></label>
-                <label>Reference (public): <input type="text" name="reference" maxlength="200" placeholder="priv. comm., or a paper; optional"></label>
-                <button type="submit" name="update_disposition">Apply</button>
-            </form>
-        </details>
-    {% endfor %}
-    <br>
+                <label><input type="checkbox" id="faint" autocomplete="off">also those too faint to cause the signal</label>
+            </div>
+            <p class="message message-warning" id="mast" hidden></p>
+            <div class="wide">
+                <table class="details-table" id="neighborhood">
+                    <thead><tr>
+                        <th>TIC</th><th>Separation</th><th>Direction</th><th>Tmag</th><th>Depth it needs</th><th>Depth</th><th>Light lost</th><th>In the database</th><th>Signals</th><th></th>
+                    </tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p id="listed" hidden>Only the nearest 200 of them are listed.</p>
+            <p>
+                Light lost: the depth times the star’s brightness, in units of the target’s brightness. The source loses the most; depths alone can mislead, as
+                QLP divides by each star’s own brightness. Depth it needs: the least that gives the <span id="own-depth"></span> seen on the target. Depths are
+                measured at phase 0 of the ephemeris that is selected below, in the times that are in view there.
+            </p>
+            <p id="not-scaled" hidden>The light curves of this provenance are not relative to the brightness of the star alone, so the light lost is not known; QLP and TESS-SPOC have it.</p>
+        </div>
+    </details>
 
-    <form method="post" action="">
-        {% csrf_token %}
-        <label for="provenance">Provenance:</label>
-        <select id="provenance" name="provenance">
-            {% for provenance in provenances %}
-                <option value="{{ provenance }}"> {{ provenance }} </option>
-            {% endfor %}
-        </select>
-        <label for="ephemeris">Ephemeris:</label>
-        <select id="ephemeris" name="ephemeris">
-            {% for ephemeris in tic.ephemerides.all %}
-                <option value="{{ ephemeris.pk }}" {% if ephemeris.pk in ephem_ids_of_ebs %}selected{% endif %}> {{ ephemeris }}{% if ephemeris.pk in ephem_ids_in_catalog %} (in catalog){% endif %} </option>
-            {% endfor %}
-        </select>
-        {% if list_of_ebs and tic.ephemerides.exists %}
-            {% if list_of_ebs|length > 1 %}
-                <select name="eb">
-                    {% for eb in list_of_ebs %}
-                        <option value="{{ eb.pk }}"> {{ eb }} </option>
-                    {% endfor %}
-                </select>
-            {% endif %}
-            {# disable after a tick, not immediately: a disabled button's name isn't submitted #}
-            <button type="submit" name="update_in_catalog" onclick="setTimeout(() => { this.disabled = true; this.textContent = 'Applying...'; })">Apply to catalog entry</button>
-        {% endif %}
-        <br><br>
+    <div class="controls">
+        <label>Provenance <select id="provenance" autocomplete="off"></select></label>
+        <label>Ephemeris <select id="ephemeris" autocomplete="off"></select></label>
+        <button type="button" class="small secondary" id="use" hidden></button>
+        <label id="scale-label" hidden>Flux scale
+            <select id="scale" autocomplete="off"><option value="own">each its own</option><option value="same">the same</option></select>
+        </label>
+    </div>
+    <p class="message message-warning" id="smeared" hidden>
+        With this ephemeris, the eclipses do not line up over all of these times, so their depths are only measured near its t<sub>0</sub>, where they do.
+        <button type="button" class="link-button" id="lined-up">Zoom in there</button>, or select a better ephemeris.
+    </p>
+    <div class="columns" id="columns"></div>
 
-        {% for provenance in provenances %}
-            <img src='{% static plots|get_item:provenance %}' alt="lightcurve"><br>
-        {% endfor %}
+    <div id="said" role="status" hidden></div>
 
-        {% comment "hidden until TriageView.post handles them; until then they only got a 405" %}
-        <br><br>
+    <!-- for the changes that go into the disposition log: -->
+    <dialog id="dialog" class="history-dialog" aria-labelledby="dialog-title">
+        <div id="dialog-title" class="dialog-title"></div>
+        <div id="changes"></div>
+        <div id="extra"></div>
+        <div class="field"><label for="comment">Comment (public<span id="each-star">, on the page of each star listed here</span>)</label><textarea id="comment"></textarea></div>
+        <label class="field">Attribution for the change (public) <input type="text" id="attribution" maxlength="200" placeholder="name, affiliation; optional"></label>
+        <label class="field">Reference (public) <input type="text" id="reference" maxlength="200" placeholder="priv. comm., or a paper; optional"></label>
+        <div class="dialog-buttons">
+            <span id="problem" role="alert"></span>
+            <button type="button" class="secondary" id="cancel">Cancel</button>
+            <button type="button" id="send"></button>
+        </div>
+    </dialog>
+</div>
 
-        Flags:
-            <label class="checkbox-label"><input type="checkbox" name="flag_ambiguous" value="0">Ambiguous</label>
-            <label class="checkbox-label"><input type="checkbox" name="flag_pulsating" value="0">Pulsating</label>
-            <label class="checkbox-label"><input type="checkbox" name="flag_heartbeat" value="0">Heartbeat</label>
-            <label class="checkbox-label"><input type="checkbox" name="flag_multis" value="0">Multi</label>
-            <label class="checkbox-label"><input type="checkbox" name="flag_single" value="0">Single eclipse</label>
-            <br>
-        <input type="submit" value="Add to catalog">
-        {% endcomment %}
-    </form>
-
-{% else %}
-    Please authenticate first in order to access the triage area.
-{% endif %}
+{{ config|json_script:"triage-config" }}
+<script src="{% static 'catalog/phasing.js' %}?v=1.3"></script>
+<script src="{% static 'catalog/triage.js' %}?v=1.3"></script>
 
 {% endblock %}

@@ -208,7 +208,7 @@ A staged EB can have a tentative release date, which the page of its TIC announc
 
 ### Linking EBs that show the same signal
 
-TESS has large pixels, so the eclipses of an EB can show up in the light curves of its neighbors too. The EBs with the same signal are linked to one `SharedSignal`, whether or not it is known which star the signal comes from:
+TESS has large pixels, so the eclipses of an EB can show up in the light curves of its neighbors too. The EBs with the same signal are linked to one `SharedSignal`, whether or not it is known which star the signal comes from. Curators can do that on the triage page of the TIC, which compares its light curve with those of its neighbors, or via the script:
 ```python
 >>> from catalog.models import EB, TIC
 >>> eb = EB.objects.get(tic__tess_id=237117591, signal_id=1)

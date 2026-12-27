@@ -107,7 +107,8 @@
                         </form>
 
                         <!-- TRIAGE BUTTON -->
-                        <form action="triage/{{tess_id}}" class="inline-block" data-loading="Opening the triage of TIC {{ tess_id }}">
+                        <form action="triage/{{tess_id}}" class="inline-block">
+                            <input type="hidden" name="signal" value="{{ signal_id }}">
                             <div class="tooltip">
                                 <button class="triage-button" id="triage"></button>
                                 <span class="tooltiptext">Triage</span>
@@ -284,6 +285,7 @@
         </div>
         {{ bokeh_script|safe }}
         {{ lightcurves|json_script:"lightcurves-config" }}
+        <script src="{% static 'catalog/phasing.js' %}?v=1.3"></script>
         <script src="{% static 'catalog/lightcurves.js' %}?v=1.3"></script>
     {% else %}
         <p class="message message-info centered">
