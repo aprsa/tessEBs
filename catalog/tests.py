@@ -29,7 +29,8 @@ from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.paginator import Paginator
-from django.db import connection
+from django.db import connection, transaction
+from django.db.models import ProtectedError
 from django.forms.models import model_to_dict
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
@@ -43,7 +44,7 @@ from tessEBs import settings as project_settings
 
 from . import backend, geometry, jobs, pipeline, provenances, remote
 from .client import client_address
-from .models import EB, TIC, Comment, Disposition, DispositionEntry, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Origin, Provenance, Sector
+from .models import EB, TIC, Comment, Disposition, DispositionEntry, Ephemeris, EphemerisSource, HistoryEntry, Job, News, Origin, Provenance, Sector, SharedSignal
 from .progress import Progress
 from .views import SearchResultsView
 
@@ -1148,6 +1149,285 @@ class DispositionTests(TestCase):
         self.assertEqual(eb.disposition, 'confirmed')
         self.assertEqual(self.entries(eb), [('confirmed', 'Deep eclipses.'), ('candidate', 'First look.')])
         self.assertEqual(eb.disposition_log.first().user, self.user)
+
+
+class SharedSignalTests(TestCase):
+    """EBs with the same signal: linking them, and what follows from where the signal comes from."""
+
+    # three neighbors with the same signal, as measured; the first two are recorded with it:
+    CONFIRMED, STAGED, ORIGIN = 237117591, 237117595, 237117602
+    RELEASE = date(2100, 1, 1)
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user('curator')
+        cls.source = EphemerisSource.objects.create(model='QATS', version='1.0', author='A. Author')
+        cls.tics = {
+            tess_id: TIC.objects.create(tess_id=tess_id, ra=ra, dec=dec)
+            for tess_id, ra, dec in ((cls.CONFIRMED, 269.902752, 55.038084), (cls.STAGED, 269.905148, 55.036812), (cls.ORIGIN, 269.893583, 55.026623), (5, 10.0, 10.0))
+        }
+        cls.eb = cls.add(cls.CONFIRMED, 6.79669, disposition=Disposition.CONFIRMED)
+        cls.staged = cls.add(cls.STAGED, 6.79808, disposition=Disposition.STAGED, release_date=cls.RELEASE)
+
+    @classmethod
+    def add(cls, tess_id, period, **fields):
+        tic = cls.tics[tess_id]
+        ephemeris = Ephemeris.objects.create(tic=tic, source=cls.source, bjd0=1955.55, period=period) if period else None
+        return EB.objects.create(tic=tic, ephemeris=ephemeris, **fields)
+
+    def counterpart(self, tess_id, eb=None):
+        return (eb or self.eb).counterpart(self.tics[tess_id], user=self.user)
+
+    def state(self):
+        """What each star has: its dispositions, and whether they are linked (+) or the origin (*)."""
+        return {
+            eb.tic.tess_id: eb.disposition + ('' if eb.shared_signal is None else '*' if eb.shared_signal.true_source == eb else '+')
+            for eb in EB.objects.select_related('tic', 'shared_signal')
+        }
+
+    def reasons(self, eb):
+        return [entry.reason for entry in eb.disposition_log.all()]
+
+    def test_linking_leaves_the_dispositions_while_the_origin_is_not_known(self):
+        self.eb.link(self.counterpart(self.STAGED), user=self.user)
+        self.assertEqual(self.state(), {self.CONFIRMED: 'confirmed+', self.STAGED: 'staged+'})
+        self.assertFalse(DispositionEntry.objects.exists())
+        self.assertEqual([(entry.description, entry.username) for entry in self.staged.history.all()], [(SharedSignal.LINK_HISTORY, 'curator')])
+        self.eb.link(self.staged)  # again
+        self.assertEqual((SharedSignal.objects.count(), self.staged.history.count()), (1, 1))
+
+    def test_a_star_without_the_signal_gets_it(self):
+        neighbor = self.counterpart(self.ORIGIN)
+        self.assertEqual((neighbor.signal_id, neighbor.disposition, neighbor.release_date), (1, 'candidate', None))
+        self.assertEqual((neighbor.ephemeris.tic, neighbor.ephemeris.bjd0, neighbor.ephemeris.period), (self.tics[self.ORIGIN], 1955.55, 6.79669))
+        self.assertEqual(neighbor.ephemeris.source.model, 'linking')  # it was not measured on this star
+        self.assertEqual((self.reasons(neighbor), neighbor.disposition_log.get().user), ([SharedSignal.ADDED], self.user))
+        self.assertEqual(self.counterpart(self.ORIGIN), neighbor)  # a double click does not add another
+
+        # a star with another signal gets a second one:
+        self.add(5, 1.23, disposition=Disposition.CONFIRMED)
+        self.assertEqual(self.counterpart(5).signal_id, 2)
+
+    def test_a_linked_eb_is_the_counterpart_whatever_its_period(self):
+        neighbor = self.add(self.ORIGIN, 3.611)
+        self.eb.link(neighbor)
+        self.assertEqual(self.counterpart(self.ORIGIN), neighbor)
+
+    def test_the_closest_period_is_the_counterpart(self):
+        self.add(self.ORIGIN, 6.7920)
+        closest = self.add(self.ORIGIN, 6.7970, signal_id=2)
+        self.assertEqual(self.counterpart(self.ORIGIN), closest)
+
+    def test_an_eb_without_a_period_is_taken_to_be_the_signal(self):
+        neighbor = self.add(self.ORIGIN, None)
+        self.assertEqual(self.counterpart(self.ORIGIN), neighbor)
+        neighbor.refresh_from_db()
+        self.assertEqual(neighbor.ephemeris.period, 6.79669)
+        self.assertIn('filled in on linking', neighbor.history.get().description)
+        # which unlinking undoes:
+        self.eb.link(neighbor)
+        neighbor.unlink()
+        neighbor.refresh_from_db()
+        self.assertEqual((neighbor.ephemeris, neighbor.shared_signal, neighbor.disposition), (None, None, 'candidate'))
+        self.assertFalse(self.tics[self.ORIGIN].ephemerides.exists())
+
+    def test_a_staged_eb_does_not_make_its_signal_public(self):
+        public = self.add(self.ORIGIN, None)
+        neighbor = self.counterpart(self.ORIGIN, self.staged)
+        self.assertEqual((neighbor.signal_id, neighbor.disposition, neighbor.release_date), (2, 'staged', self.RELEASE))
+        public.refresh_from_db()
+        self.assertIsNone(public.ephemeris)
+
+    def test_no_counterpart(self):
+        with self.assertRaisesMessage(ValueError, 'its own star'):
+            self.counterpart(self.CONFIRMED)
+        with self.assertRaisesMessage(ValueError, 'has no period'):
+            self.counterpart(self.CONFIRMED, self.add(self.ORIGIN, None))
+
+    def test_setting_the_origin(self):
+        # linked before or along with it, the outcome is the same:
+        for linked_before in (True, False):
+            with self.subTest(linked_before=linked_before), transaction.atomic():
+                self.eb.refresh_from_db()
+                self.eb.link(self.counterpart(self.STAGED))
+                neighbor = self.counterpart(self.ORIGIN)
+                if linked_before:
+                    self.eb.link(neighbor)
+                neighbor.set_as_origin('Gaia sees it here.', [self.eb], attribution='N. N.', reference='priv. comm.', user=self.user)
+                self.assertEqual(self.state(), {self.CONFIRMED: 'false_positive+', self.STAGED: 'false_positive+', self.ORIGIN: 'confirmed*'})
+                for eb in EB.objects.all():
+                    entry = eb.disposition_log.first()
+                    self.assertEqual((entry.reason, entry.attribution, entry.reference, entry.user), ('Gaia sees it here.', 'N. N.', 'priv. comm.', self.user))
+                # the instances are up to date, so saving them does not undo it:
+                self.assertEqual((self.eb.disposition, neighbor.disposition), ('false_positive', 'confirmed'))
+                self.assertTrue(EB.objects.get(tic__tess_id=self.STAGED).is_unreleased)
+                transaction.set_rollback(True)
+
+    def test_a_star_that_is_linked_later_becomes_a_false_positive(self):
+        self.eb.set_as_origin('Its own.', [self.staged])
+        neighbor = self.counterpart(self.ORIGIN)
+        self.eb.link(neighbor)
+        self.assertEqual(self.state(), {self.CONFIRMED: 'confirmed*', self.STAGED: 'false_positive+', self.ORIGIN: 'false_positive+'})
+        self.assertEqual(self.reasons(neighbor), [SharedSignal.SETTLED, SharedSignal.ADDED])
+        self.assertEqual(self.reasons(self.eb), ['Its own.'])  # nothing changed for the others
+
+    def test_correcting_the_origin(self):
+        self.eb.set_as_origin('A first guess.', [self.staged, self.counterpart(self.ORIGIN)])
+        EB.objects.get(tic__tess_id=self.ORIGIN).set_as_origin('Gaia sees it here.')
+        self.assertEqual(self.state(), {self.CONFIRMED: 'false_positive+', self.STAGED: 'false_positive+', self.ORIGIN: 'confirmed*'})
+        self.assertEqual(self.reasons(self.eb), ['Gaia sees it here.', 'A first guess.'])
+
+    def test_a_staged_origin_stays_staged(self):
+        self.staged.set_as_origin('Gaia sees it here.', [self.eb])
+        self.assertEqual(self.state(), {self.CONFIRMED: 'false_positive+', self.STAGED: 'staged*'})
+        # so does one that was a false positive before:
+        self.eb.set_as_origin('Or here.')
+        self.staged.refresh_from_db()
+        self.staged.set_as_origin('No, there.')
+        self.assertEqual(self.state(), {self.CONFIRMED: 'false_positive+', self.STAGED: 'staged*'})
+
+    def test_a_staged_eb_without_a_date_is_not_made_public(self):
+        EB.objects.filter(pk=self.staged.pk).update(release_date=None)
+        with self.assertRaisesMessage(ValueError, 'staged without a release date'):
+            self.eb.set_as_origin('Its own.', [self.staged])
+        self.assertEqual(self.state(), {self.CONFIRMED: 'confirmed', self.STAGED: 'staged'})
+        self.assertFalse(SharedSignal.objects.exists() or DispositionEntry.objects.exists())
+
+    def test_an_origin_of_its_own(self):
+        candidate = self.add(5, 1.23)
+        candidate.set_as_origin('Deep eclipses.', user=self.user)
+        self.assertEqual((candidate.disposition, candidate.shared_signal, self.reasons(candidate)), ('confirmed', None, ['Deep eclipses.']))
+
+    def test_merging(self):
+        neighbor, fourth = self.counterpart(self.ORIGIN), self.counterpart(5)
+        neighbor.set_as_origin('Gaia sees it here.', [self.eb])
+        fourth.link(self.staged)
+        self.assertEqual(SharedSignal.objects.count(), 2)
+        self.eb.link(fourth)
+        self.assertEqual(SharedSignal.objects.count(), 1)
+        self.assertEqual(self.state(), {self.CONFIRMED: 'false_positive+', self.STAGED: 'false_positive+', self.ORIGIN: 'confirmed*', 5: 'false_positive+'})
+
+    def test_signals_of_different_stars_are_not_merged(self):
+        self.eb.set_as_origin('Its own.', [self.counterpart(self.ORIGIN)])
+        self.staged.set_as_origin('Its own.', [self.counterpart(5, self.staged)])
+        before = self.state()
+        with self.assertRaisesMessage(ValueError, 'come from different stars'):
+            self.eb.link(self.staged)
+        self.assertEqual(self.state(), before)
+
+    def test_two_signals_of_a_star_are_not_linked(self):
+        second = self.add(self.CONFIRMED, 1.23, signal_id=2)
+        self.eb.link(self.staged)
+        for one, other in ((self.eb, second), (self.staged, second)):
+            with self.assertRaisesMessage(ValueError, 'two signals of the same star'):
+                one.link(other)
+        self.assertFalse(second.history.exists())
+
+    def test_unlinking_removes_what_linking_added(self):
+        for known in (False, True):
+            with self.subTest(known=known):
+                self.eb.refresh_from_db()
+                self.eb.link(self.staged)
+                if known:
+                    self.eb.set_as_origin('Its own.')
+                neighbor = self.counterpart(self.ORIGIN)
+                self.eb.link(neighbor)
+                neighbor.unlink()
+                self.assertEqual(self.state(), {self.CONFIRMED: 'confirmed' + '+*'[known], self.STAGED: ('staged+', 'false_positive+')[known]})
+                self.assertFalse(self.tics[self.ORIGIN].ephemerides.exists())
+
+    def test_unlinking_keeps_what_has_been_looked_at(self):
+        # an EB that was there before:
+        self.eb.set_as_origin('Its own.', [self.staged])
+        self.staged.unlink(user=self.user)
+        self.assertEqual(self.state(), {self.CONFIRMED: 'confirmed', self.STAGED: 'staged'})
+        self.assertEqual(self.reasons(self.staged), [SharedSignal.UNLINKED, 'Its own.'])
+        self.assertFalse(SharedSignal.objects.exists())  # there is only one star left
+
+        # one that linking added, but that was judged since, or got an ephemeris of its own:
+        judged, measured = self.counterpart(self.ORIGIN), self.counterpart(5)
+        self.eb.link(judged)
+        self.eb.link(measured)
+        DispositionEntry.add(judged, Disposition.CANDIDATE, 'Shallow, but there.')
+        measured.add_history('ephemeris changed in triage')
+        for eb in (judged, measured):
+            eb.unlink()
+            eb.refresh_from_db()
+            self.assertEqual((eb.disposition, eb.shared_signal, eb.ephemeris.period), ('candidate', None, 6.79669))
+
+    def test_the_origin_stays_linked(self):
+        self.eb.set_as_origin('Its own.', [self.staged])
+        with self.assertRaisesMessage(ValueError, 'comes from this star'):
+            self.eb.unlink()
+        with self.assertRaises(ProtectedError):
+            self.eb.delete()
+        self.eb.refresh_from_db()
+        self.assertIsNotNone(self.eb.shared_signal)
+
+    def test_dispositions_follow_from_the_origin(self):
+        self.eb.set_as_origin('Its own.', [self.staged])
+        self.client.force_login(self.user)
+        for eb, disposition, message in (
+            (self.eb, 'false_positive', 'The same signal on other stars comes from this one'),
+            (self.staged, 'confirmed', f'This signal comes from TIC {self.CONFIRMED}'),
+        ):
+            with self.subTest(eb=eb):
+                with self.assertRaisesMessage(ValidationError, message):
+                    DispositionEntry.add(eb, disposition, 'Something else.')
+                response = self.client.post(reverse('triage', kwargs={'tess_id': eb.tic.tess_id}), {
+                    'update_disposition': '', 'eb': eb.pk, 'disposition': disposition, 'reason': 'Something else.', 'release_date': '',
+                })
+                self.assertEqual(response.status_code, 400)
+        DispositionEntry.add(self.staged, 'false_positive', 'More evidence.')
+        self.assertEqual(self.state(), {self.CONFIRMED: 'confirmed*', self.STAGED: 'false_positive+'})
+
+    def test_an_email_address_is_refused(self):
+        with self.assertRaises(ValidationError):
+            self.eb.set_as_origin('Its own.', [self.staged], attribution='someone@example.com')
+        self.assertEqual(self.state(), {self.CONFIRMED: 'confirmed', self.STAGED: 'staged'})
+
+    def page(self, tess_id, **params):
+        html = self.client.get(f'/{tess_id:010d}', params).content.decode()
+        return re.sub(r'\s+', ' ', re.sub(r'<[^>]*>', '', html)), re.findall(r'href="(\d{10}\.\d\d)"', html)
+
+    def test_the_pages_link_to_the_other_stars(self):
+        self.assertNotIn('Same signal on', self.page(self.CONFIRMED)[0])
+        neighbor = self.counterpart(self.ORIGIN)
+        self.eb.link(neighbor)
+        text, links = self.page(self.CONFIRMED)
+        self.assertIn('Same signal on', text)
+        self.assertEqual(links, [f'0{self.CONFIRMED}.01', f'0{self.ORIGIN}.01'])
+        self.assertNotIn('(origin)', text)
+
+        neighbor.set_as_origin('Gaia sees it here.')
+        text, _ = self.page(self.CONFIRMED)
+        self.assertIn(f'This signal is a false positive: it comes from TIC {self.ORIGIN}, 45&Prime; away.', text)
+        self.assertIn(f'{self.ORIGIN} (origin)', text)
+        text, _ = self.page(self.ORIGIN)
+        self.assertNotIn('is a false positive', text)
+        self.assertIn('Gaia sees it here.', text)
+
+    def test_the_pages_do_not_give_away_a_staged_star(self):
+        self.eb.link(self.staged)
+        self.assertNotIn(str(self.STAGED), self.page(self.CONFIRMED)[0])
+        self.staged.set_as_origin('Gaia sees it elsewhere.')
+        for logged_in in (False, True):
+            if logged_in:
+                self.client.force_login(self.user)
+            text, _ = self.page(self.CONFIRMED)
+            self.assertEqual(str(self.STAGED) in text, logged_in)
+            self.assertEqual('it comes from another star, which is not public yet.' in text, not logged_in)
+
+    def test_the_admin_shows_what_is_linked(self):
+        self.eb.set_as_origin('Its own.', [self.staged])
+        self.client.force_login(User.objects.create_superuser('admin'))
+        response = self.client.get(reverse('admin:catalog_eb_change', args=[self.staged.pk]))
+        self.assertContains(response, f'0{self.CONFIRMED}:01, 0{self.STAGED}:01 (from 0{self.CONFIRMED}:01)')
+        self.assertNotContains(response, 'name="shared_signal"')
+
+    def test_separation(self):
+        self.assertAlmostEqual(self.tics[self.CONFIRMED].separation(self.tics[self.STAGED]), 6.7, delta=0.1)
+        self.assertIsNone(self.tics[self.CONFIRMED].separation(TIC(tess_id=9)))
 
 
 class ProvenanceFilesTests(SimpleTestCase):

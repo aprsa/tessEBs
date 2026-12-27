@@ -206,6 +206,23 @@ Comments, attributions and references are shown to everyone on the page of the T
 
 A staged EB can have a tentative release date, which the page of its TIC announces. When it turns out to be a false positive, it stays hidden for as long as it has that date.
 
+### Linking EBs that show the same signal
+
+TESS has large pixels, so the eclipses of an EB can show up in the light curves of its neighbors too. The EBs with the same signal are linked to one `SharedSignal`, whether or not it is known which star the signal comes from:
+```python
+>>> from catalog.models import EB, TIC
+>>> eb = EB.objects.get(tic__tess_id=237117591, signal_id=1)
+>>> neighbor = eb.counterpart(TIC.objects.get(tess_id=237117602))
+>>> eb.link(neighbor)
+```
+`counterpart()` gives the EB of the other star that has this signal. A star that does not have it yet gets it: as a candidate, or staged if `eb` is not public yet.
+
+Once it is known where the signal comes from, `set_as_origin()` confirms that EB and makes false positives of all others that are linked to it. The reason goes into the disposition log of each, with its credit:
+```python
+>>> neighbor.set_as_origin('Gaia only sees the eclipses on this star.', attribution='A. Colleague, Some University', reference='priv. comm.')
+```
+An EB that is linked to it later becomes a false positive right away. To correct a wrong origin, set another EB as the origin. `eb.unlink()` undoes a link; an EB that was only added by linking is deleted then.
+
 ### Creating or updating static files
 
 As mentioned above, the class method `from_mast()` can optionally generate all static files (when `create_static=True` is passed). There is also a dedicated method to generate static files:

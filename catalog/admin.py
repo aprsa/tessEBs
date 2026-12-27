@@ -89,7 +89,7 @@ class EBAdmin(admin.ModelAdmin):
     model = EB
     exclude = ('history',)  # would otherwise list every history entry in the database; shown by HistoryInline
     inlines = [DispositionInline, HistoryInline]
-    readonly_fields = ('disposition',)
+    readonly_fields = ('disposition', 'shared_signal')
     autocomplete_fields = ('tic', 'ephemeris')
     ordering = ('-pk',)
     search_fields = ('tic__tess_id',)

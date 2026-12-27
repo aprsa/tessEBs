@@ -523,6 +523,14 @@ class TIC(models.Model):
                 ax.plot(data[provenance]['periods'], data[provenance]['powers'], 'b-')
                 backend.save_plot(fig, fname)
 
+    def separation(self, other):
+        """The distance to another TIC on the sky, in arcsec; None if the position of either is not known."""
+        if None in (self.ra, self.dec, other.ra, other.dec):
+            return None
+        ra1, dec1, ra2, dec2 = np.radians([self.ra, self.dec, other.ra, other.dec])
+        half_chord = np.sqrt(np.sin((dec2 - dec1) / 2)**2 + np.cos(dec1) * np.cos(dec2) * np.sin((ra2 - ra1) / 2)**2)
+        return float(np.degrees(2 * np.arcsin(half_chord)) * 3600)
+
     def prep_for_triage(self, static_dir='static/catalog', filelist=None, ephemerides=None):
         # under review.
         return
@@ -753,10 +761,90 @@ class EBQuerySet(models.QuerySet):
         return self.none() if user.is_authenticated else self.filter(EB.UNRELEASED)
 
 
+class SharedSignal(models.Model):
+    """
+    A signal that is seen on more than one star. TESS has large pixels, so the eclipses
+    of an EB can also show up in the light curves of its neighbors. Each of these stars
+    has an EB with the signal, and all of these are linked to the same SharedSignal.
+
+    They are equal members of it until it is known where the signal comes from. From then
+    on that EB, the `true_source`, is confirmed and all others are false positives.
+    EB.link(), EB.unlink() and EB.set_as_origin() change who is linked and where the
+    signal comes from, and keep the dispositions in step; do not set the fields directly.
+    """
+
+    # what linking writes in the disposition logs and histories. They are public, so they do
+    # not name the other star, which may not be; the pages name it to those who may see it:
+    ADDED = 'Shows the same signal as another star.'
+    SETTLED = 'Shows the same signal as another star, where it comes from.'
+    UNLINKED = 'Not linked anymore to the star that the signal was taken to come from.'
+    LINK_HISTORY = 'linked to the same signal on another star'
+    UNLINK_HISTORY = 'not linked anymore to the same signal on another star'
+
+    # called the origin on the pages; in the code, an Origin is who contributed an EB:
+    true_source = models.OneToOneField('catalog.EB', on_delete=models.PROTECT, null=True, blank=True, related_name='source_of')
+
+    @classmethod
+    def join(cls, ebs, user=None):
+        """
+        Links `ebs` to one shared signal, and returns it. If some are already linked, what
+        they are linked to is merged. Raises a ValueError if these signals come from
+        different stars, or if a star would be in it twice. Needs a transaction.
+        """
+        ebs = EB.objects.select_for_update().filter(pk__in=[eb.pk for eb in ebs]).order_by('pk')
+        signals = {eb.shared_signal_id for eb in ebs} - {None}
+        signals = list(cls.objects.select_for_update().filter(pk__in=signals).order_by('pk'))
+        sources = [signal.true_source_id for signal in signals if signal.true_source_id]
+        if len(sources) > 1:
+            raise ValueError('These signals were found to come from different stars; unlink one of them first.')
+
+        joined, *others = signals or [cls.objects.create()]
+        for eb in ebs:
+            if eb.shared_signal_id is None and not eb.added_by_link:
+                eb.add_history(cls.LINK_HISTORY, username=user and user.get_username())
+        EB.objects.filter(models.Q(pk__in=[eb.pk for eb in ebs]) | models.Q(shared_signal__in=others)).update(shared_signal=joined, date_modified=timezone.now())
+        if joined.ebs.values('tic').distinct().count() < joined.ebs.count():
+            raise ValueError('That would link two signals of the same star to each other.')
+
+        cls.objects.filter(pk__in=[signal.pk for signal in others]).delete()
+        if sources and joined.true_source_id is None:
+            joined.true_source_id = sources[0]
+            joined.save()
+        return joined
+
+    def settle(self, reason=None, attribution='', reference='', user=None):
+        """
+        Gives the linked EBs the dispositions that follow from where the signal comes from,
+        if that is known. The EBs whose disposition changes get an entry in their log; with
+        a `reason`, all of them do. A signal that comes from a staged EB leaves it staged.
+        """
+        if self.true_source_id is None:
+            return
+        for eb in self.ebs.select_for_update().order_by('pk'):
+            if eb.pk == self.true_source_id:
+                disposition = Disposition.STAGED if eb.is_unreleased else Disposition.CONFIRMED
+            else:
+                disposition = Disposition.FALSE_POSITIVE
+                if eb.disposition == Disposition.STAGED and eb.release_date is None:
+                    # only the date keeps a false positive from becoming public (see EB.UNRELEASED):
+                    raise ValueError(f'{eb} is staged without a release date, so it would become public as a false positive; set the date first.')
+            if reason is not None or eb.disposition != disposition:
+                DispositionEntry.add(eb, disposition, reason or self.SETTLED, attribution=attribution, reference=reference, user=user)
+
+    def __str__(self):
+        ebs = ', '.join(str(eb) for eb in self.ebs.select_related('tic').order_by('tic__tess_id'))
+        return f'{ebs} (from {self.true_source})' if self.true_source_id else ebs
+
+
 class EB(models.Model):
     tic = models.ForeignKey('catalog.TIC', on_delete=models.PROTECT)
     origin = models.ManyToManyField(Origin)
     signal_id = models.IntegerField('signal id', default=1)
+
+    # the same signal on other stars; changed by link(), unlink() and set_as_origin():
+    shared_signal = models.ForeignKey(SharedSignal, on_delete=models.SET_NULL, null=True, blank=True, related_name='ebs')
+    # whether the EB was added because another star with its signal was linked to its TIC, so that unlinking removes it again:
+    added_by_link = models.BooleanField('added by linking', default=False, db_default=False, editable=False)
 
     # what the latest entry of the disposition log says; it is changed by adding an entry (see
     # DispositionEntry). The database has the default too, so that bulk inserts can leave it out:
@@ -932,6 +1020,144 @@ class EB(models.Model):
         """Whether the EB is in the catalog, which is what its disposition says."""
         return self.disposition == Disposition.CONFIRMED
 
+    @property
+    def is_unreleased(self):
+        """Whether only users who are logged in may see the EB (see UNRELEASED)."""
+        return self.disposition == Disposition.STAGED or (self.disposition == Disposition.FALSE_POSITIVE and self.release_date is not None)
+
+    def counterpart(self, tic, ephemeris=None, user=None):
+        """
+        The EB of another star that has the signal of this one, to link() it to or to set as
+        its origin. If the star has none yet, one is added:
+
+        * an EB that is linked to this one, or else has the same period to 0.1%, is the one;
+        * otherwise, if the star has an EB without a period, that EB is taken to be this
+          signal, as on ingest (see save()), and its ephemeris is filled in;
+        * otherwise a new EB is added: a candidate, or staged until the same date if this
+          EB is not public yet. An EB without a period is then left alone, too, because
+          filling in its ephemeris would make that public.
+
+        Parameters
+        ----------
+        tic : TIC
+            The other star.
+        ephemeris : Ephemeris, optional
+            What to look for, and what to give to the star's EB; default the ephemeris of
+            this EB. The star gets a copy if it is one of another star.
+        user : User, optional
+            Who is linking the stars.
+
+        Raises
+        ------
+        ValueError
+            If `tic` is the star of this EB, or if there is no period to look for.
+        """
+        ephemeris = ephemeris or self.ephemeris
+        if tic == self.tic:
+            raise ValueError(f'{self} cannot be linked to its own star.')
+        if ephemeris is None or not ephemeris.period:
+            raise ValueError(f'{self} has no period, so it cannot be told which signal of TIC {tic.tess_id} is the same.')
+
+        with transaction.atomic():
+            TIC.objects.select_for_update().only('pk').get(pk=tic.pk)  # one at a time, so that a double click does not add two
+            ebs = list(EB.objects.filter(tic=tic).select_related('tic', 'ephemeris').order_by('signal_id'))
+            for eb in ebs:
+                if eb.shared_signal_id is not None and eb.shared_signal_id == self.shared_signal_id:
+                    return eb
+            differences = {eb: abs(eb.ephemeris.period / ephemeris.period - 1) for eb in ebs if eb.ephemeris and eb.ephemeris.period}
+            closest = min(differences, key=differences.get, default=None)
+            if closest is not None and differences[closest] < 1e-3:
+                return closest
+
+            if ephemeris.tic_id != tic.pk:
+                ephemeris = Ephemeris.objects.create(
+                    tic=tic, source=EphemerisSource.linking(),
+                    **{name: getattr(ephemeris, name) for name in ('bjd0', 'bjd0_uncert', 'period', 'period_uncert')}
+                )
+            for eb in ebs:
+                if eb not in differences and not self.is_unreleased:
+                    eb.ephemeris = ephemeris
+                    eb.save()
+                    eb.add_history(f'ephemeris filled in on linking: none -> {ephemeris} ({ephemeris.source})', username=user and user.get_username())
+                    return eb
+
+            eb = EB.objects.create(
+                tic=tic, signal_id=max((eb.signal_id for eb in ebs), default=0) + 1, ephemeris=ephemeris, source=self.source,
+                release_date=self.release_date if self.is_unreleased else None, added_by_link=True,
+            )
+            DispositionEntry.add(eb, Disposition.STAGED if self.is_unreleased else Disposition.CANDIDATE, SharedSignal.ADDED, user=user)
+            return eb
+
+    def link(self, other, user=None):
+        """
+        Records that `other`, an EB of another star, has the same signal as this one (see
+        SharedSignal). If it is known where the signal comes from, the EBs that are linked
+        to it become false positives. Raises a ValueError if they cannot be linked.
+        """
+        with transaction.atomic():
+            SharedSignal.join([self, other], user).settle(user=user)
+        self._reload_link()
+        other._reload_link()
+
+    def set_as_origin(self, reason, shown_on=(), attribution='', reference='', user=None):
+        """
+        Records that the signal comes from this star, and why. This EB is confirmed, or stays
+        staged if it is not public yet, and all EBs that it is linked to become false
+        positives; each gets an entry with the reason in its disposition log. The EBs in
+        `shown_on` are linked first. Another star that was the origin before is not anymore.
+        Raises a ValueError if they cannot be linked, and a ValidationError if the
+        reason or its credit is not valid.
+        """
+        with transaction.atomic():
+            self._reload_link()
+            if self.shared_signal_id is None and not shown_on:  # seen on this star only
+                DispositionEntry.add(self, Disposition.STAGED if self.is_unreleased else Disposition.CONFIRMED, reason, attribution=attribution, reference=reference, user=user)
+                return
+            signal = SharedSignal.join([self, *shown_on], user)
+            signal.true_source = self
+            signal.save()
+            signal.settle(reason, attribution=attribution, reference=reference, user=user)
+        for eb in (self, *shown_on):
+            eb._reload_link()
+
+    def unlink(self, user=None):
+        """
+        Takes this EB out of its shared signal. An EB that was only added by linking is
+        deleted, unless something has been said about it since; any other one becomes a
+        candidate, or staged, if it was a false positive because of the link, and loses the
+        ephemeris that linking filled in. Raises a ValueError if the signal comes from this star.
+        """
+        with transaction.atomic():
+            signal = SharedSignal.objects.select_for_update().filter(ebs=self).first()
+            if signal is None:
+                return
+            if signal.true_source_id == self.pk:
+                raise ValueError(f'The signal of {self} comes from this star; set another one as its origin first.')
+
+            self.refresh_from_db()
+            self.shared_signal = None
+            ephemeris = self.ephemeris if self.ephemeris and self.ephemeris.source == EphemerisSource.linking() else None
+            by_linking = models.Q(reason__in=[SharedSignal.ADDED, SharedSignal.SETTLED, SharedSignal.UNLINKED])
+            if self.added_by_link and not self.history.exists() and not self.disposition_log.exclude(by_linking).exists():
+                self.delete()
+            else:
+                if ephemeris is not None and not self.added_by_link:
+                    self.ephemeris = None
+                self.save()
+                self.add_history(SharedSignal.UNLINK_HISTORY, username=user and user.get_username())
+                if signal.true_source_id is not None:
+                    DispositionEntry.add(self, Disposition.STAGED if self.is_unreleased else Disposition.CANDIDATE, SharedSignal.UNLINKED, user=user)
+            if ephemeris is not None and not ephemeris.ebs.exists():
+                ephemeris.delete()
+
+            # a signal that is only seen on one star is not shared:
+            if signal.ebs.count() < 2:
+                signal.delete()
+
+    def _reload_link(self):
+        """Brings what linking changes up to date in this instance, so that saving it does not undo that."""
+        self.refresh_from_db(fields=['shared_signal', 'disposition', 'date_modified'])
+
     def add_history(self, description, username=None):
         """
         Record a change to this EB in its history. For a change that applies
@@ -1096,6 +1322,11 @@ class EphemerisSource(models.Model):
     author = models.CharField(max_length=64)
     reference = models.CharField(max_length=64, null=True, blank=True)
 
+    @classmethod
+    def linking(cls):
+        """The source of the ephemerides that a star got from another one with the same signal (see EB.counterpart())."""
+        return cls.objects.get_or_create(model='linking', version='1.0', author='tessEBs', reference=None)[0]
+
     def __str__(self):
         if self.model == 'manual':
             return f'{self.author} ({self.model})'
@@ -1243,6 +1474,25 @@ class DispositionEntry(models.Model):
             super().save(*args, **kwargs)
             EB.objects.filter(pk=self.eb_id).update(disposition=self.disposition, date_modified=timezone.now())
         self.eb.disposition = self.disposition  # or saving this instance would undo it
+
+    @classmethod
+    def add(cls, eb, disposition, reason, **credit):
+        """Adds an entry to the log of `eb`, unless it is not valid; raises a ValidationError then."""
+        entry = cls(eb=eb, disposition=disposition, reason=reason, **credit)
+        entry.full_clean()
+        entry.save()
+        return entry
+
+    def clean(self):
+        """The disposition of an EB that is linked to a signal follows from where that comes from (see SharedSignal)."""
+        signal = self.eb.shared_signal if self.eb_id else None
+        if signal is None or signal.true_source_id is None or not self.disposition:
+            return
+        if signal.true_source_id == self.eb.pk:
+            if self.disposition not in (Disposition.CONFIRMED, Disposition.STAGED):
+                raise ValidationError('The same signal on other stars comes from this one; set another star as its origin first.')
+        elif self.disposition != Disposition.FALSE_POSITIVE:
+            raise ValidationError(f'This signal comes from TIC {signal.true_source.tic.tess_id}; set another star as its origin, or unlink it, first.')
 
     def __str__(self):
         return f'{self.eb}: {self.get_disposition_display()}'
