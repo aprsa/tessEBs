@@ -1630,6 +1630,73 @@ class PeriodogramTests(SimpleTestCase):
         self.assertTrue(np.all(np.isnan(spd['powers'])))
 
 
+class RefineEphemerisTests(SimpleTestCase):
+    BJD0, PERIOD = 1955.546, 6.797985
+
+    def light_curve(self, sectors, secondary=0.01, noise=0.002, bjd0=BJD0, period=PERIOD, cadence=0.02):
+        """The times and fluxes of an EB with eclipses of 5 hours, 0.02 deep, in sectors that start at these times."""
+        times = np.concatenate([np.arange(start, start + 26, cadence) for start in sectors])
+        fluxes = 1 + noise * np.random.default_rng(1).standard_normal(len(times))
+        for phase, depth in ((0, 0.02), (0.47, secondary)):
+            cycles = (times - bjd0) / period - phase
+            fluxes -= depth * np.exp(-0.5 * ((cycles - np.round(cycles)) * period / 0.08) ** 2)
+        return times, fluxes
+
+    def assert_refined(self, light_curve, bjd0, period, expected_bjd0=BJD0, expected_period=PERIOD):
+        refined_bjd0, refined_period, uncertainty = backend.refine_ephemeris(*light_curve, bjd0, period)
+        self.assertAlmostEqual(refined_bjd0, expected_bjd0, delta=0.01)
+        self.assertLess(abs(refined_period - expected_period), 5 * uncertainty)
+        return uncertainty
+
+    def test_a_period_that_is_off(self):
+        # years of data with gaps; at 0.5% off, the eclipses drift through more than a whole period:
+        light_curve = self.light_curve([1680, 1710, 1930, 2420, 2450, 3560])
+        for change in (0, 1e-5, 1e-3, -5e-3):
+            with self.subTest(change=change):
+                uncertainty = self.assert_refined(light_curve, self.BJD0 + 0.1, self.PERIOD * (1 + change))
+                self.assertLess(uncertainty, 1e-4)
+
+    def test_a_short_period(self):
+        # too many periods to try them all on all the data:
+        light_curve = self.light_curve([1680, 1710, 1930, 2420, 3560], bjd0=1700.1, period=0.8123456, cadence=0.007)
+        self.assert_refined(light_curve, 1700.1, 0.8123456 * 1.002, 1700.1, 0.8123456)
+
+    def test_bjd0_moves_to_the_middle_of_the_nearest_eclipse(self):
+        light_curve = self.light_curve([1930, 1960])
+        secondary = self.BJD0 + 0.47 * self.PERIOD
+        # near an eclipse, that one stays at phase 0, even if it is the shallower one:
+        self.assert_refined(light_curve, self.BJD0 - 0.3, self.PERIOD)
+        self.assert_refined(light_curve, secondary + 0.3, self.PERIOD, secondary)
+        # far from both, it is the deepest one:
+        self.assert_refined(light_curve, self.BJD0 + 0.25 * self.PERIOD, self.PERIOD)
+
+    def test_bjd0_outside_the_data_moves_to_an_eclipse_in_the_data(self):
+        light_curve = self.light_curve([1930, 1960])
+        for bjd0 in (0, self.BJD0 - 100 * self.PERIOD, self.BJD0 + 100 * self.PERIOD):  # the page starts with 0
+            with self.subTest(bjd0=bjd0):
+                refined, _, _ = backend.refine_ephemeris(*light_curve, bjd0, self.PERIOD)
+                self.assertTrue(1925 < refined < 1991)
+                cycles = (refined - self.BJD0) / self.PERIOD
+                self.assertAlmostEqual(cycles, round(cycles), delta=0.005)
+
+    def test_outliers_and_missing_values(self):
+        times, fluxes = self.light_curve([1680, 1930, 2420])
+        fluxes[::97] = np.nan
+        fluxes[50::500] += 1  # flares
+        self.assert_refined((times, fluxes), self.BJD0, self.PERIOD * 1.001)
+
+    def test_what_cannot_be_refined(self):
+        times, fluxes = self.light_curve([1930, 1960])
+        for light_curve, period, message in (
+            ((times, fluxes), 40, 'there have to be at least two periods of data'),
+            ((times[:10], fluxes[:10]), 0.05, 'there have to be at least two periods of data'),
+            ((times, np.ones_like(times)), self.PERIOD, 'the light curve is constant'),
+            ((times, fluxes), self.PERIOD * 1.0105, 'the best period is not within 1% of this one'),
+        ):
+            with self.subTest(message=message), self.assertRaisesMessage(ValueError, message):
+                backend.refine_ephemeris(*light_curve, self.BJD0, period)
+
+
 class GeometryTests(SimpleTestCase):
     """The geometric models, against the results of the original codes for the same light curve."""
 
@@ -2561,6 +2628,42 @@ class LightCurvePagesTests(TestCase):
             with self.subTest(**changes):
                 self.assertEqual(self.add_ephem(**changes), (400, {'status': 'failure', 'error': message}))
         self.assertFalse(Ephemeris.objects.exists())
+
+    def refine(self, **query):
+        query = {'provenance': 'SPOC', 'bjd0': 1330.2, 'period': 3.003, **query}
+        response = self.client.get(reverse('refine_ephemeris', kwargs={'tess_id': self.tic.tess_id}), query)
+        return response.status_code, response.json()
+
+    def test_refine(self):
+        # the period changes after the first 100 days, so that the times that are used show:
+        times = 1300 + np.arange(0, 200, 0.02)
+        phases = np.where(times < 1400, (times - 1330) / 3, (times - 1330) / 3.01)
+        fluxes = 1 - 0.1 * np.exp(-0.5 * ((phases - np.round(phases)) / 0.02) ** 2)
+        with mock.patch.object(backend, 'load_data', return_value={'SPOC': {'times': times, 'fluxes': fluxes}}) as load_data:
+            for query, period in (({'end': 1400}, 3), ({'start': 1400, 'end': 1500}, 3.01)):
+                with self.subTest(**query):
+                    status, data = self.refine(**query)
+                    self.assertEqual((status, set(data)), (200, {'bjd0', 'period', 'uncertainty'}))
+                    self.assertAlmostEqual(data['period'], period, places=4)
+        load_data.assert_called_with(self.tic.tess_id, provenance='SPOC')
+        self.assertFalse(Ephemeris.objects.exists())  # that takes a commit
+
+    def test_refine_when_it_cannot(self):
+        missing = (404, {'error': 'there is no such light curve'})
+        self.assertEqual(self.refine(), missing)  # not syndicated
+        write_fits(self.fits_file, ['SPOC'])
+        self.assertEqual(self.refine(provenance='QLP'), missing)
+        self.assertEqual(self.refine(period=1000), (400, {'error': 'there have to be at least two periods of data'}))
+        for query in ({'period': 0}, {'period': 'nan'}, {'bjd0': ''}, {'end': 'x'}):
+            with self.subTest(**query):
+                self.assertEqual(self.refine(**query), (400, {'error': 'bjd0 and period must be given, and all values must be numbers'}))
+        self.client.logout()
+        response = self.client.get(reverse('refine_ephemeris', kwargs={'tess_id': self.tic.tess_id}))
+        self.assertEqual(response.status_code, 302)
+
+    def test_ephem_page_refines(self):
+        write_fits(self.fits_file, ['SPOC'])
+        self.assertIn('/api/tic/123456789/refine', self.ephem_page().context['bokeh_script'])
 
     def test_ephem_add(self):
         self.assertEqual(self.add_ephem(), (200, {'status': 'success', 'created': True}))
