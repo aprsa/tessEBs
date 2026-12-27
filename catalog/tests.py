@@ -1,7 +1,6 @@
 import contextlib
 import csv
 import functools
-import glob
 import importlib
 import os
 import re
@@ -9,7 +8,6 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone as tz
 from types import SimpleNamespace
 from unittest import mock
@@ -1626,7 +1624,7 @@ class PeriodogramTests(SimpleTestCase):
         self.assert_same_as_scipy(data, pstep=0.02)
 
     def test_a_constant_light_curve_has_no_power(self):
-        # its plot is left out (TIC.create_static_files) when all the powers are NaN
+        # the page of the TIC leaves it out when the powers are NaN (see views.ApiPeriodogramView)
         with np.errstate(invalid='ignore'):
             spd = pipeline.run_lombscargle({'times': np.arange(50.0), 'fluxes': np.ones(50)}, pstep=0.02)
         self.assertTrue(np.all(np.isnan(spd['powers'])))
@@ -1873,7 +1871,6 @@ class TriageTests(TestCase):
         self.assertEqual(sorted(config['own_brightness']), ['QLP', 'TESS-SPOC'])
         self.assertEqual(config['urls']['lightcurve'], '/api/tic/TESS_ID/lightcurve/PROVENANCE')
         self.assertEqual((config['urls']['page'], config['urls']['ephemerides']), ('/TESS_ID', '/ephem/TESS_ID'))
-        self.assertNotContains(response, '<img src="/static/catalog/plots')
         self.assertEqual(config['state'], self.client.get(self.url('triage_api')).json())
 
     def test_state(self):
@@ -2386,7 +2383,6 @@ class PlottedProvenancesTests(TestCase):
         self.syndicate('VU_FFIEB', 'QLP')
         self.client.force_login(self.user)
         response = self.client.get(reverse('triage', kwargs={'tess_id': 123456789}))
-        self.assertNotContains(response, 'catalog/plots/')
         self.assertEqual(response.context['config']['state']['stars'][0]['provenances'], ['VU_FFIEB', 'QLP'])
 
     def test_ephemerides_page_opens_with_the_same_one(self):
@@ -2549,8 +2545,7 @@ class LightCurvePagesTests(TestCase):
                 self.assertEqual(data['error'], f'TIC {tess_id} has no stored {provenance} periodogram')
 
     def add_ephem(self, tess_id=123456789, **changes):
-        """Commits an ephemeris as the ephemerides page does; plots go to the temporary directory."""
-        self.enterContext(contextlib.chdir(self.data_dir))
+        """Commits an ephemeris as the ephemerides page does."""
         self.client.force_login(self.user)
         response = self.client.post(reverse('add_ephemeris'), {
             'tess_id': tess_id, 't0': 1325.5, 'period': 2.25, 'model': 'manual',
@@ -2567,32 +2562,15 @@ class LightCurvePagesTests(TestCase):
                 self.assertEqual(self.add_ephem(**changes), (400, {'status': 'failure', 'error': message}))
         self.assertFalse(Ephemeris.objects.exists())
 
-    def test_ephem_add_with_one_provenance(self):
-        # the plot used to fail for a single provenance, after the ephemeris was stored:
-        write_fits(self.fits_file, ['QLP'])
+    def test_ephem_add(self):
         self.assertEqual(self.add_ephem(), (200, {'status': 'success', 'created': True}))
         ephem = Ephemeris.objects.get(tic=self.tic)
         self.assertEqual((ephem.bjd0, ephem.period, ephem.source.author), (1325.5, 2.25, 'Ann Curator'))
-        self.assertTrue(os.path.exists(f'static/catalog/triage/tic0123456789.all.eph{ephem.pk:07d}.ph.png'))
 
     def test_ephem_add_twice_stores_one(self):
-        write_fits(self.fits_file, ['QLP'])
         self.add_ephem()
         self.assertEqual(self.add_ephem(), (200, {'status': 'success', 'created': False}))
         self.assertEqual(Ephemeris.objects.filter(tic=self.tic).count(), 1)
-
-    def test_ephem_add_without_a_plot(self):
-        # never syndicated, so there is nothing to plot; the ephemeris is stored all the same:
-        status, data = self.add_ephem()
-        self.assertEqual((status, data['status'], data['created']), (200, 'success', True))
-        self.assertIn('phase plot could not be made', data['warning'])
-        self.assertEqual(Ephemeris.objects.filter(tic=self.tic).count(), 1)
-
-        # once syndicated, committing it again makes the missing plot:
-        write_fits(self.fits_file, ['QLP'])
-        self.assertEqual(self.add_ephem(), (200, {'status': 'success', 'created': False}))
-        ephem = Ephemeris.objects.get(tic=self.tic)
-        self.assertTrue(os.path.exists(f'static/catalog/triage/tic0123456789.all.eph{ephem.pk:07d}.ph.png'))
 
     def test_ephem_add_for_an_unknown_tic(self):
         status, data = self.add_ephem(tess_id=5)
@@ -2604,10 +2582,9 @@ class LightCurvePagesTests(TestCase):
         response = self.client.post(reverse('syndicate_data'), {'tess_id': self.tic.tess_id, **data})
         return response, [(m.level_tag, m.message) for m in get_messages(response.wsgi_request)]
 
-    @mock.patch.object(TIC, 'create_static_files')
     @mock.patch.object(TIC, 'attach_spds_to_data')
     @mock.patch.object(TIC, 'syndicate_data')
-    def test_syndicate_button_without_a_referer(self, syndicate_data, attach_spds_to_data, create_static_files):
+    def test_syndicate_button_without_a_referer(self, syndicate_data, attach_spds_to_data):
         response, messages = self.post_syndicate(force_overwrite='False')
         self.assertRedirects(response, reverse('details', kwargs={'tess_id': self.tic.tess_id}), fetch_redirect_response=False)
         self.assertEqual(messages, [('success', 'TIC 123456789: data syndicated.')])
@@ -2615,35 +2592,6 @@ class LightCurvePagesTests(TestCase):
 
         self.post_syndicate(force_overwrite='true')
         self.assertEqual(syndicate_data.call_args.kwargs['force_overwrite'], True)
-
-    @mock.patch.object(TIC, 'attach_spds_to_data')
-    @mock.patch.object(TIC, 'syndicate_data')
-    def test_syndicate_button_makes_the_missing_plots(self, syndicate_data, attach_spds_to_data):
-        # syndicated, with periodograms, for a TIC with one EB; plots go to the temporary directory:
-        write_fits(self.fits_file, ['SPOC', 'QLP'], spds=['SPOC', 'QLP'])
-        EB.objects.create(tic=self.tic, signal_id=1, disposition=Disposition.CONFIRMED)
-        self.enterContext(contextlib.chdir(self.data_dir))
-        plots = [
-            f'static/catalog/plots/{provenance}/789/tic0123456789.{name}.png' for provenance in ('SPOC', 'QLP')
-            for name in (f'{provenance}.lc', f'{provenance}.zlc', f'{provenance}.spd', f'01.{provenance}.ph')
-        ]
-        # one plot made before, which is kept:
-        older = 'static/catalog/plots/SPOC/789/tic0123456789.SPOC.spd.png'
-        os.makedirs(os.path.dirname(older))
-        with open(older, 'w') as f:
-            f.write('an older plot')
-
-        response, messages = self.post_syndicate()
-        self.assertEqual(messages, [('success', 'TIC 123456789: data syndicated.')])
-        for plot in plots:
-            self.assertTrue(os.path.exists(plot), plot)
-        with open(older) as f:
-            self.assertEqual(f.read(), 'an older plot')
-
-        # syndicating anew draws all of them anew:
-        self.post_syndicate(force_overwrite='true')
-        with open(older, 'rb') as f:
-            self.assertEqual(f.read(8), b'\x89PNG\r\n\x1a\n')
 
     @mock.patch.object(TIC, 'syndicate_data', side_effect=AstroqueryTimeout('Timeout limit of 60 exceeded.'))
     def test_syndicate_button_when_mast_does_not_answer(self, syndicate_data):
@@ -2720,11 +2668,6 @@ class LightCurvePagesTests(TestCase):
         tables = fits_tables(self.fits_file)
         self.assertIn('QLP-SPD', tables)
         self.assertNotIn('SPOC-SPD', tables)  # and the old one went
-
-    def test_static_figures_skip_a_light_curve_without_a_periodogram(self):
-        write_fits(self.fits_file, ['SPOC', 'QLP'], spds=['QLP'], empty=['SPOC'])
-        self.tic.create_static_files(static_dir=self.data_dir, plot_lc=False)
-        self.assertEqual(glob.glob('plots/**/*.png', root_dir=self.data_dir, recursive=True), ['plots/QLP/789/tic0123456789.QLP.spd.png'])
 
     def test_ephem_page_leaves_out_light_curves_without_data(self):
         # SPOC is empty, and the file lacks TESS-SPOC, which it lists:
@@ -3007,23 +2950,21 @@ class JobTests(TestCase):
         job = response.json()
         return {key: job[key] for key in ('kind', 'title', 'tess_id', 'state', 'steps', 'items_done', 'items_total', 'messages')}
 
-    @mock.patch.object(TIC, 'create_static_files')
     @mock.patch.object(TIC, 'attach_spds_to_data')
     @mock.patch.object(TIC, 'syndicate_data')
-    def test_syndicate_job(self, syndicate_data, attach_spds_to_data, create_static_files):
+    def test_syndicate_job(self, syndicate_data, attach_spds_to_data):
         def syndicate(force_overwrite, progress):
             progress.step('Downloading the SPOC light curves', total=2)
             progress.advance(1)
             progress.note('warning', 'MAST did not deliver a_lc.fits (Read timed out.); trying again.')
             progress.advance(2)
         syndicate_data.side_effect = syndicate
-        # the downloads' count, as the job recorded it before it went on to the plots:
+        # the downloads' count, as the job recorded it before it went on to the periodograms:
         counts = []
         attach_spds_to_data.side_effect = lambda progress: counts.append(Job.objects.values_list('items_done', 'items_total').get())
 
         job = self.start('syndicate_data', force_overwrite='on')
         self.assertEqual(syndicate_data.call_args.kwargs['force_overwrite'], True)
-        create_static_files.assert_called_once_with(force_overwrite=True)
         self.assertEqual(counts, [(2, 2)])
         self.assertEqual(Job.objects.get().username, 'curator')
         self.assertEqual(self.poll(job), {
@@ -3031,9 +2972,9 @@ class JobTests(TestCase):
             'title': 'Syndicating the data of TIC 123456789',
             'tess_id': 123456789,
             'state': 'done',
-            'steps': ['Downloading the SPOC light curves', 'Making the plots'],
-            'items_done': None,
-            'items_total': None,
+            'steps': ['Downloading the SPOC light curves'],
+            'items_done': 2,
+            'items_total': 2,
             'messages': [
                 ['warning', 'MAST did not deliver a_lc.fits (Read timed out.); trying again.'],
                 ['success', 'TIC 123456789: data syndicated.'],
@@ -3083,10 +3024,9 @@ class JobTests(TestCase):
         self.assertEqual(self.start('syndicate_data')['id'], str(running.pk))
         syndicate_data.assert_not_called()
 
-    @mock.patch.object(TIC, 'create_static_files')
     @mock.patch.object(TIC, 'attach_spds_to_data')
     @mock.patch.object(TIC, 'syndicate_data')
-    def test_an_interrupted_job_is_started_again(self, syndicate_data, attach_spds_to_data, create_static_files):
+    def test_an_interrupted_job_is_started_again(self, syndicate_data, attach_spds_to_data):
         stale = Job.objects.create(kind='syndicate', tess_id=self.tic.tess_id, steps=['Downloading the SPOC light curves'])
         Job.objects.filter(pk=stale.pk).update(updated=timezone.now() - settings.JOB_STALE_AFTER - timedelta(seconds=1))
         job = self.poll({'url': reverse('job', kwargs={'job_id': stale.pk})})
@@ -3096,10 +3036,9 @@ class JobTests(TestCase):
         self.assertNotEqual(self.start('syndicate_data')['id'], str(stale.pk))
         syndicate_data.assert_called_once()
 
-    @mock.patch.object(TIC, 'create_static_files')
     @mock.patch.object(TIC, 'attach_spds_to_data')
     @mock.patch.object(TIC, 'syndicate_data')
-    def test_old_jobs_are_cleared(self, syndicate_data, attach_spds_to_data, create_static_files):
+    def test_old_jobs_are_cleared(self, syndicate_data, attach_spds_to_data):
         old = Job.objects.create(kind='syndicate', tess_id=self.tic.tess_id, state='done')
         Job.objects.filter(pk=old.pk).update(updated=timezone.now() - settings.JOB_KEEP_FOR - timedelta(days=1))
         self.start('syndicate_data')
@@ -3132,36 +3071,6 @@ class JobTests(TestCase):
         response = self.client.get(reverse('details', kwargs={'tess_id': self.tic.tess_id}))
         self.assertNotContains(response, '<dialog id="job-dialog"')
         self.assertEqual(response.context['running_jobs'], [])
-
-
-class PlotTests(SimpleTestCase):
-    """The plots, which jobs and requests can make at the same time in threads of one process."""
-
-    def make_plots(self, static_dir, tess_id):
-        """Makes every plot of a star whose light curve is unlike that of any other `tess_id`."""
-        times = np.linspace(0.0, 30.0, 400)
-        lc = np.rec.fromarrays([times, 1 + tess_id * np.sin(times * tess_id)], names='times,fluxes')
-        spd = np.rec.fromarrays([times + 0.1, np.exp(-((times - tess_id) / 2)**2) + 1e-3], names='periods,powers')
-        tic = TIC(tess_id=tess_id)
-        tic.get_lightcurve = lambda provenance: {provenance: lc}
-        tic.get_spd = lambda provenance: {provenance: spd}
-        tic.create_static_files(static_dir=static_dir, provenance='QLP')
-        EB(tic=tic, ephemeris=Ephemeris(tic=tic, bjd0=1.0, period=tess_id)).create_static_files(static_dir=static_dir, provenance='QLP')
-        backend.plot_plc(f'{static_dir}/triage/{tess_id}.png', {'QLP': lc, 'SPOC': lc}, 1.0, tess_id, title=f'TIC {tess_id}')
-
-    def test_plots_made_at_the_same_time_are_not_mixed_up(self):
-        plots = {}
-        for workers in (1, 4):
-            static_dir = self.enterContext(tempfile.TemporaryDirectory())
-            os.mkdir(os.path.join(static_dir, 'triage'))
-            with ThreadPoolExecutor(workers) as threads:
-                list(threads.map(self.make_plots, [static_dir] * 8, range(1, 9)))
-            plots[workers] = {}
-            for path in glob.glob(f'{static_dir}/**/*.png', recursive=True):
-                with open(path, 'rb') as f:
-                    plots[workers][os.path.relpath(path, static_dir)] = f.read()
-        self.assertEqual(len(plots[1]), 8 * 5)
-        self.assertEqual({name for name, plot in plots[4].items() if plot != plots[1][name]}, set())
 
 
 class LoginTests(TestCase):

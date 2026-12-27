@@ -649,9 +649,6 @@ def create_ephemeris_ui(tess_id):
             }))
             .then(data => {
                 if (data.status === 'success') {
-                    if (data.warning) {
-                        alert(data.warning);
-                    }
                     // reload the page, which lists the new ephemeris:
                     dialog.visible = false;
                     window.location.reload();
