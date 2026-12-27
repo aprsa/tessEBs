@@ -9,7 +9,6 @@ from .progress import Progress
 from .provenances import supported_provenances
 
 import logging
-import os
 import re
 import uuid
 import numpy as np
@@ -268,12 +267,9 @@ class TIC(models.Model):
             If True, the method will attach spectral power density data
             to the syndicated data. Note that `syndicate_data` must also
             be set to True.
-        create_static : bool, optional, default False
-            If True, the method will create static files for the target.
-        static_dir : str, optional, default 'static/catalog'
-            The directory where the static files will be stored.
         overwrite_static_files : bool, optional, default False
-            If True, the method will overwrite existing static files.
+            If True, light curves and spectral power density data that
+            are syndicated already will be syndicated anew.
 
         Returns
         -------
@@ -301,11 +297,6 @@ class TIC(models.Model):
             # theirs are computed anyway, while those of the light curves kept are reused:
             if kwargs.get('attach_spd_data', True):
                 tic.attach_spds_to_data(force_overwrite=force_overwrite)
-
-        # create static files if requested:
-        if kwargs.get('create_static', False):
-            force_overwrite = kwargs.get('overwrite_static_files', True)
-            tic.create_static_files(force_overwrite=force_overwrite)
 
         return tic
 
@@ -452,76 +443,7 @@ class TIC(models.Model):
         #     else:
         #         origin = origins[0]
 
-        # prepare the TIC for triage:
-        tic.prep_for_triage(ephemerides=[ephemeris])
-
         return tic
-
-    def create_static_files(self, static_dir='static/catalog', provenance=None, plot_lc=True, plot_spd=True, force_overwrite=False):
-        """
-        Create static files for the TIC. Static files include:
-        * lightcurve plots
-        * spectral power density plots
-        All are png files; see backend.plot_path() for where they go.
-
-        Parameters
-        ----------
-        static_dir : str, optional, default 'static/catalog'
-            The root directory where the static files will be stored.
-        provenance : str, optional, default None
-            The provenance name to select the data from. If None, all
-            provenances will be used.
-        plot_lc : bool, optional, default True
-            If True, the method will generate lightcurve plots.
-        plot_spd : bool, optional, default True
-            If True, the method will generate spectral power density plots.
-        force_overwrite : bool, optional, default False
-            If True, the method will overwrite existing files.
-
-        Raises
-        ------
-        ValueError
-            If no fits data are found for the TIC.
-        """
-
-        provenances = [provenance] if provenance is not None else [p.name for p in self.provenances.all()]
-
-        if plot_lc:
-            for provenance in provenances:
-                fname = f'{static_dir}/{backend.plot_path(self.tess_id, provenance, "lc")}'
-                if os.path.exists(fname) and not force_overwrite:
-                    continue
-
-                data = self.get_lightcurve(provenance=provenance)
-                if len(data[provenance]) <= 1:
-                    continue
-
-                fig, ax = backend.new_plot('Truncated Barycentric Julian Date', 'Normalized PDC flux', figsize=(16, 5))
-                ax.plot(data[provenance]['times'], data[provenance]['fluxes'], 'b.')
-                backend.save_plot(fig, fname)
-
-                flt = data[provenance]['times'] < data[provenance]['times'][0] + 10  # first 10 days of data
-                fig, ax = backend.new_plot('Truncated Barycentric Julian Date', 'Normalized PDC flux', figsize=(16, 5))
-                ax.plot(data[provenance]['times'][flt], data[provenance]['fluxes'][flt], 'b.')
-                backend.save_plot(fig, f'{static_dir}/{backend.plot_path(self.tess_id, provenance, "zlc")}')
-
-        if plot_spd:
-            for provenance in provenances:
-                fname = f'{static_dir}/{backend.plot_path(self.tess_id, provenance, "spd")}'
-                if os.path.exists(fname) and not force_overwrite:
-                    continue
-
-                try:
-                    data = self.get_spd(provenance=provenance)
-                except KeyError:  # no periodogram for this provenance
-                    continue
-                if np.all(np.isnan(data[provenance]['powers'])):
-                    continue
-
-                fig, ax = backend.new_plot('Period [d]', 'Lomb-Scargle power (log scale)')
-                ax.set_yscale('log')
-                ax.plot(data[provenance]['periods'], data[provenance]['powers'], 'b-')
-                backend.save_plot(fig, fname)
 
     def separation(self, other):
         """The distance to another TIC on the sky, in arcsec; None if the position of either is not known."""
@@ -530,35 +452,6 @@ class TIC(models.Model):
         ra1, dec1, ra2, dec2 = np.radians([self.ra, self.dec, other.ra, other.dec])
         half_chord = np.sqrt(np.sin((dec2 - dec1) / 2)**2 + np.cos(dec1) * np.cos(dec2) * np.sin((ra2 - ra1) / 2)**2)
         return float(np.degrees(2 * np.arcsin(half_chord)) * 3600)
-
-    def prep_for_triage(self, static_dir='static/catalog', filelist=None, ephemerides=None):
-        # under review.
-        return
-        # lcfn = f'{static_dir}/lc_data/tic{self.tess_id:010d}.norm.lc'
-        # if os.path.exists(lcfn):
-        #     times, fluxes = np.loadtxt(lcfn, usecols=(0, 1), unpack=True)
-        # else:
-        #     times, fluxes, _ = read_from_all_fits(self.tess_id, filelist=filelist)
-
-        # if times is None or fluxes is None:
-        #     raise ValueError(f'cannot find any local data associated with TIC {self.tess_id:010d}.')
-
-        # if ephemerides is None:
-        #     ephemerides = self.ephemerides.all()
-
-        # for eph in ephemerides:
-        #     for period_str, period_mult, in zip(['half', 'period', 'double'], [0.5, 1.0, 2.0]):
-        #         phases = bjd2phase(times=times, bjd0=eph.bjd0 if eph.bjd0 is not None else 0.0, period=eph.period*period_mult)
-
-        #         plt.figure()
-        #         plt.xlabel('Phase')
-        #         plt.ylabel('Normalized PDC flux')
-        #         plt.title(f'TIC {self.tess_id:010d}, period {eph.period*period_mult:0.8f} days')
-        #         plt.plot(phases, fluxes, 'b.')
-        #         plt.plot(phases[phases > +0.4]-1.0, fluxes[phases > +0.4], 'c.')
-        #         plt.plot(phases[phases < -0.4]+1.0, fluxes[phases < -0.4], 'c.')
-        #         plt.savefig(f'{static_dir}/triage/tic{self.tess_id:010d}.{eph.pk}.{period_str}.phase.png')
-        #         plt.close()
 
     def describe_sectors(self):
         """The sectors the TIC was observed in, such as '14-26, 40-41', for the pages."""
@@ -1237,34 +1130,6 @@ class EB(models.Model):
             self.add_history(description, username=username)
         return models
 
-    def create_static_files(self, static_dir='static/catalog', provenance=None, plot_ph=True, force_overwrite=False):
-        provenances = [provenance] if provenance is not None else [p.name for p in self.tic.provenances.all()]
-
-        if plot_ph:
-            eph = self.ephemeris
-            bjd0 = eph.bjd0 if eph and eph.bjd0 is not None else 0.0
-            period = eph.period if eph and eph.period is not None else 1.0
-
-            for provenance in provenances:
-                fname = f'{static_dir}/{backend.plot_path(self.tic.tess_id, provenance, "ph", self.signal_id)}'
-                if os.path.exists(fname) and not force_overwrite:
-                    continue
-
-                try:
-                    data = self.tic.get_lightcurve(provenance=provenance)
-                except (ValueError, FileNotFoundError):  # local FITS file or requested provenance is missing
-                    continue
-                if len(data[provenance]) <= 1:
-                    continue
-
-                phases = backend.bjd2phase(times=data[provenance]['times'], bjd0=bjd0, period=period)
-
-                fig, ax = backend.new_plot('Phase', 'Normalized PDC flux', title=f'TIC {self.tic.tess_id:010d}, period {period:0.4f} days')
-                ax.plot(phases, data[provenance]['fluxes'], 'b.')
-                ax.plot(phases[phases > +0.4]-1.0, data[provenance]['fluxes'][phases > +0.4], 'b.')
-                ax.plot(phases[phases < -0.4]+1.0, data[provenance]['fluxes'][phases < -0.4], 'b.')
-                backend.save_plot(fig, fname)
-
     def __str__(self):
         return '%010d:%02d' % (self.tic.tess_id, self.signal_id)
 
@@ -1400,50 +1265,6 @@ class Ephemeris(models.Model):
             return False
         cycles = (other.bjd0 - self.bjd0) / self.period
         return abs(cycles - round(cycles)) < self.SAME_EPOCH
-
-    def generate_plots(self, static_dir='static/catalog', provenance=None, force_overwrite=False):
-        """
-        Generate plots for the ephemeris.
-
-        Parameters
-        ----------
-        static_dir : str, optional, default 'static/catalog'
-            The root directory where the static files will be stored.
-        provenance : str, optional, default None
-            The provenance name to select the data from. If None, all
-            provenances will be used.
-        force_overwrite : bool, optional, default False
-            If True, the method will overwrite existing files.
-
-        Raises
-        ------
-        FileNotFoundError
-            If the TIC's data have not been syndicated.
-        ValueError
-            If the syndicated file has no light curves, or not the requested provenance.
-        """
-
-        bjd0 = self.bjd0 or 0.0
-        period = self.period or 1.0
-
-        fname = f'{static_dir}/triage/tic{self.tic.tess_id:010d}.{provenance or "all"}.eph{self.pk:07d}.ph.png'
-        if os.path.exists(fname) and not force_overwrite:
-            return
-
-        data = backend.load_data(self.tic.tess_id, provenance=provenance)
-        if not data:
-            raise ValueError(f'no lightcurve data found for TIC {self.tic.tess_id:010d}.')
-
-        os.makedirs(os.path.dirname(fname), exist_ok=True)
-        backend.plot_plc(
-            filename=fname,
-            data=data,
-            bjd0=bjd0,
-            period=period,
-            title=f'TIC {self.tic.tess_id:010d}, period {period:0.4f} days',
-            xlabel='Phase',
-            ylabel='Normalized PDC flux'
-        )
 
 
 def validate_no_email(value):

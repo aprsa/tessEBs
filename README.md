@@ -123,16 +123,14 @@ bash (venv)$ ./manage.py shell
 
 ### Adding TIC entries to the database
 
-The preferred way to add a new TIC entry is to use a class method `from_mast()` to import it from MAST. It takes `tess_id` as a required argument; it can optionally also download data and create static files:
+The preferred way to add a new TIC entry is to use a class method `from_mast()` to import it from MAST. It takes `tess_id` as a required argument; it can optionally also download data and compute their periodograms:
 ```python
 >>> tic = TIC.from_mast(
-...     tess_id=1234567890
+...     tess_id=1234567890,
 ...     syndicate_data=True,
-...     attach_spd_data=True,
-...     create_static=True,
-...     static_dir='static/catalog')
+...     attach_spd_data=True)
 ```
-This will query MAST for all TIC parameters, download data to the local directory,  create static files (timeseries and spectral power density figures), and store them under `static_dir`.
+This will query MAST for all TIC parameters, download data to the local directory, and store the light curves and their spectral power densities in a FITS file in `static/catalog/lc_data`, where the pages read them from.
 
 Alternatively, we can instantiate a `TIC`-class object by passing all relevant parameters:
 ```python
@@ -222,26 +220,3 @@ Once it is known where the signal comes from, `set_as_origin()` confirms that EB
 >>> neighbor.set_as_origin('Gaia only sees the eclipses on this star.', attribution='A. Colleague, Some University', reference='priv. comm.')
 ```
 An EB that is linked to it later becomes a false positive right away. To correct a wrong origin, set another EB as the origin. `eb.unlink()` undoes a link; an EB that was only added by linking is deleted then.
-
-### Creating or updating static files
-
-As mentioned above, the class method `from_mast()` can optionally generate all static files (when `create_static=True` is passed). There is also a dedicated method to generate static files:
-```python
->>> from catalog.models import TIC
->>> tic = TIC.objects.filter(tess_id=123456789)[0]
->>> tic.create_static_files(static_dir='static/catalog')
-```
-The plots are stored in `plots/<provenance>/<last three digits of the TESS ID>` under `static_dir`, such as `plots/QLP/789/tic0123456789.QLP.lc.png`; `backend.plot_path()` gives the path of any plot.
-
-The arguments to `create_static_files()` are listed in the table below.
-
-| Argument | Type | Default | Description |
-|----------|------|---------|-------------|
-| `static_dir` | string | 'static/catalog' | base directory to store the static files in |
-| `data_dir` | string | 'static/catalog' | base directory with cached fits files |
-| `filelist` | list | None | an optional cached list of fits files (output of `glob(*.fits`) |
-| `export_lc` | boolean | True | should data files be exported to an ascii file |
-| `export_spd` | boolean | True | should a power spectrum be computed and exported to an ascii file |
-| `plot_lc` | boolean | True | should all LC-related plots (lc, zlc, ph) be plotted |
-| `plot_spd` | boolean | True | should a power spectrum plot be plotted |
-| `force_overwrite` | boolean | False | should existing data/plots be overwritten |
