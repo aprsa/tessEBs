@@ -12,7 +12,7 @@ from .provenances import by_preference
 from bokeh.themes import Theme
 from bokeh import events
 from bokeh.plotting import figure
-from bokeh.models import ColumnDataSource, Div, Spinner, Select, Button, HelpButton, InlineStyleSheet, Tooltip, Dialog, TextInput
+from bokeh.models import ColumnDataSource, Div, Spinner, Select, Button, HelpButton, InlineStyleSheet, Paragraph, Tooltip, Dialog, TextInput
 from bokeh.models import BoxAnnotation, BoxSelectTool, BoxZoomTool, CrosshairTool, HoverTool, PanTool, ResetTool, SaveTool, WheelZoomTool
 from bokeh.models.callbacks import CustomJS
 from bokeh.layouts import row, column
@@ -411,6 +411,86 @@ def create_ephemeris_ui(tess_id):
         sizing_mode='stretch_width',
     )
 
+    # refining starts from the ephemeris in the widgets and uses the data that the phase plot
+    # shows, but not thinned (see ApiRefineEphemerisView); undo brings back what was there before:
+    refine_button = Button(
+        label='Refine',
+        button_type='default',
+        width=120,
+        height=35,
+    )
+
+    undo_button = Button(
+        label='Undo',
+        button_type='default',
+        width=120,
+        height=35,
+        disabled=True,
+    )
+
+    refine_note = Paragraph(text='', width=250, visible=False)
+
+    refine_button.js_on_click(CustomJS(
+        args=dict(
+            button=refine_button, undo=undo_button, note=refine_note, t0=t0_widget, period=period_widget,
+            light_curve=light_curve, time_range=lcf.x_range, url=reverse('refine_ephemeris', kwargs={'tess_id': tess_id}),
+        ),
+        code="""
+            const before = [t0.value, period.value];
+            const query = new URLSearchParams({provenance: light_curve.tags[0], bjd0: before[0], period: before[1]});
+            for (const bound of ['start', 'end']) {
+                if (Number.isFinite(time_range[bound])) {
+                    query.set(bound, time_range[bound]);
+                }
+            }
+            const say = text => { note.text = text; note.visible = true; };
+
+            button.disabled = true;
+            say('Refining...');
+            fetch(`${url}?${query}`, {headers: {'Accept': 'application/json'}})
+                .then(response => response.json().catch(() => {
+                    // not the API's answer, say a login page after the session expired:
+                    return {error: `unexpected response from the server (${response.status} ${response.statusText})`};
+                }))
+                .then(data => {
+                    if (data.error) {
+                        throw new Error(data.error);
+                    }
+                    if (t0.value !== before[0] || period.value !== before[1]) {
+                        say('Not refined: the ephemeris was changed meanwhile.');
+                        return;
+                    }
+                    undo.tags = before;
+                    undo.disabled = false;
+                    t0.value = data.bjd0;
+                    note.tags = [data.period];
+                    period.value = data.period;
+                    // the uncertainty with two digits, and the period with as many decimals:
+                    const decimals = Math.min(Math.max(1 - Math.floor(Math.log10(data.uncertainty)), 0), 10);
+                    say(`P = ${data.period.toFixed(decimals)} \u00b1 ${data.uncertainty.toFixed(decimals)} days`);
+                })
+                .catch(error => say(`Not refined: ${error.message}.`))
+                .finally(() => { button.disabled = false; });
+        """,
+    ))
+
+    undo_button.js_on_click(CustomJS(
+        args=dict(undo=undo_button, t0=t0_widget, period=period_widget),
+        code="""
+            [t0.value, period.value] = undo.tags;
+            undo.disabled = true;
+        """,
+    ))
+
+    # the note is about the period that was found, which its tags have; it goes when another one is set:
+    period_widget.js_on_change('value', CustomJS(args=dict(note=refine_note), code="""
+        if (cb_obj.value !== note.tags[0]) {
+            note.visible = false;
+        }
+    """))
+
+    refine_row = row(children=[refine_button, undo_button], sizing_mode='stretch_width')
+
     yaxis_widget = Select(
         title='Displayed quantity:',
         value='flux',
@@ -727,6 +807,8 @@ def create_ephemeris_ui(tess_id):
             t0_widget,
             period_widget,
             harmonic_row,
+            refine_row,
+            refine_note,
             pmin_widget,
             pmax_widget,
             pstep_widget,

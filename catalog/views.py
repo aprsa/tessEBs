@@ -620,6 +620,39 @@ class ApiLombScargleView(View):
             return JsonResponse({'error': str(e)}, status=400)
 
 
+@method_decorator(login_required, name='dispatch')
+class ApiRefineEphemerisView(View):
+    """
+    Refines an ephemeris of a TIC with its syndicated light curve (see backend.refine_ephemeris).
+    Nothing is stored.
+
+    GET parameters:
+    ---------------
+    provenance: str
+        Of the light curve.
+    bjd0, period: float
+        The ephemeris to start from.
+    start, end: float, optional
+        The times to use; by default all of them.
+    """
+
+    def get(self, request, tess_id):
+        provenance = request.GET.get('provenance', '')
+        try:
+            lc = backend.load_data(tess_id, provenance=provenance)[provenance]
+        except (FileNotFoundError, KeyError, ValueError):
+            return JsonResponse({'error': 'there is no such light curve'}, status=404)
+
+        times, fluxes = np.asarray(lc['times'], 'f8'), np.asarray(lc['fluxes'], 'f8')
+        try:
+            numbers = read_ephemeris(request.GET)
+            used = (times >= numbers.get('start', -np.inf)) & (times <= numbers.get('end', np.inf))
+            bjd0, period, uncertainty = backend.refine_ephemeris(times[used], fluxes[used], numbers['bjd0'], numbers['period'])
+        except ValueError as e:
+            return JsonResponse({'error': str(e)}, status=400)
+        return JsonResponse({'bjd0': bjd0, 'period': period, 'uncertainty': uncertainty})
+
+
 def is_withheld(tess_id, user):
     """Whether the data of a TIC are not for `user` to see yet, as all of its EBs are staged."""
     ebs = EB.objects.filter(tic__tess_id=tess_id)
@@ -724,6 +757,17 @@ class ApiNeighborsView(View):
         return JsonResponse({'stars': triage.relate(tic, [star for star in stars if star['tess_id'] != tic.tess_id])})
 
 
+def read_ephemeris(data):
+    """The `bjd0` and `period`, and the `start` and `end` of the times to use if they are given, as numbers; a ValueError if they are not."""
+    try:
+        numbers = {name: float(data[name]) for name in ('bjd0', 'period', 'start', 'end') if name in data}
+    except ValueError:
+        numbers = {}
+    if not {'bjd0', 'period'} <= set(numbers) or not all(map(math.isfinite, numbers.values())) or numbers['period'] <= 0:
+        raise ValueError('bjd0 and period must be given, and all values must be numbers')
+    return numbers
+
+
 @method_decorator(login_required, name='dispatch')
 class ApiDepthsView(View):
     """
@@ -746,11 +790,9 @@ class ApiDepthsView(View):
     def get(self, request, tess_id):
         tic = get_object_or_404(TIC, tess_id=tess_id)
         try:
-            numbers = {name: float(request.GET[name]) for name in ('bjd0', 'period', 'start', 'end') if name in request.GET}
-            if not {'bjd0', 'period'} <= set(numbers) or not all(map(math.isfinite, numbers.values())) or numbers['period'] <= 0:
-                raise ValueError
-        except ValueError:
-            return JsonResponse({'error': 'bjd0 and period must be given, and all values must be numbers'}, status=400)
+            numbers = read_ephemeris(request.GET)
+        except ValueError as e:
+            return JsonResponse({'error': str(e)}, status=400)
         return JsonResponse(triage.depths(tic, request.GET.get('provenance', ''), **numbers))
 
 

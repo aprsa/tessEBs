@@ -648,3 +648,177 @@ def fit_geometry(tess_id, ephemeris, provenance=None, time_ranges=None, data_dir
             phases = bjd2phase(times[usable], ephemeris.bjd0, ephemeris.period)
             return geometry.fit_geometry(phases, fluxes[usable], ferrs[usable]), name
     raise ValueError(f'TIC {tess_id:010d} has no usable {provenance or "syndicated"} light curve' + (' from these times.' if time_ranges is not None else '.'))
+
+
+def _folded(cycles, fluxes, nbins):
+    """The mean of the fluxes in each of `nbins` bins in phase, and how many there are; empty bins are interpolated over."""
+    bins = ((cycles % 1) * nbins).astype(np.intp) % nbins
+    counts = np.bincount(bins, minlength=nbins)
+    filled = np.flatnonzero(counts)
+    means = np.bincount(bins, weights=fluxes, minlength=nbins)[filled] / counts[filled]
+    return np.interp(np.arange(nbins), filled, means, period=nbins), counts
+
+
+def _lines_up(times, fluxes, period, nbins):
+    """How well the light curve lines up with itself at a period: the variance of its means in phase bins, times the number of points."""
+    means, counts = _folded(times / period, fluxes, nbins)
+    return np.sum(counts * means**2)
+
+
+def _search_period(times, fluxes, period, nbins, tolerance):
+    """
+    The period within `tolerance` (relative) of `period` at which the light curve lines
+    up the best. The times are relative to where the ephemeris that this starts from is.
+
+    The more periods the light curve covers, the more finely the trial periods have to be
+    spaced, so for short periods trying all of them on all points would take long. The
+    search then starts with the points near time 0, and follows the best NBEST periods as
+    it takes in points that are farther and farther away.
+    """
+    NBEST = 5  # periods to follow from one stage to the next
+    AROUND = 40  # how many of the previous stage's steps to look around each of them
+    WORK = 2e7  # points times trial periods to start with, which take some 0.3 s
+
+    distances = np.sort(np.abs(times))
+    trials = 16 * tolerance * nbins * distances / period  # at most, with the points up to each of the distances
+    reach = distances[np.count_nonzero(trials * np.arange(1, len(times) + 1) < WORK) - 1]
+    best, spread = [period], tolerance * period
+    while True:
+        used = np.abs(times) <= reach
+        step = 0.25 * period**2 / nbins / np.ptp(times[used])  # moves the last point by a quarter of a bin
+        around = np.arange(-np.ceil(spread / step), np.ceil(spread / step) + 1)
+        steps = np.unique(np.concatenate([np.round((p - period) / step) + around for p in best]))
+        trials = period + step * steps
+        trials = trials[np.abs(trials / period - 1) <= tolerance]
+        scores = [_lines_up(times[used], fluxes[used], trial, nbins) for trial in trials]
+
+        best = []
+        for i in np.argsort(scores)[::-1]:
+            if all(abs(trials[i] - p) > 4 * step for p in best):  # not next to one that is there already
+                best.append(trials[i])
+                if len(best) == NBEST:
+                    break
+        if used.all():
+            return best[0]
+        spread = AROUND * step
+        # twice as far, or up to the first points after a gap:
+        reach = max(2 * reach, 1.02 * distances[np.searchsorted(distances, reach, side='right')])
+
+
+def _fit_period(times, fluxes, period, nbins):
+    """
+    The period that lines the light curve up the best, from a least-squares fit, and its
+    uncertainty. `period` has to be close already: a light curve with a period that is a
+    little off drifts in phase, and the fit finds the drift against its mean shape.
+    """
+    times = times - np.mean(times)
+    uncertainty = np.inf
+    for _ in range(10):
+        cycles = times / period
+        shape, _ = _folded(cycles, fluxes, nbins)
+        shape = (np.roll(shape, 1) + 2 * shape + np.roll(shape, -1)) / 4
+        slope = (np.roll(shape, -1) - np.roll(shape, 1)) / 2 * nbins  # per cycle
+        phases, centers = cycles % 1, (np.arange(nbins) + 0.5) / nbins
+        residuals = fluxes - np.interp(phases, centers, shape, period=1)
+        slopes = np.interp(phases, centers, slope, period=1)
+
+        design = np.array([slopes, slopes * cycles])
+        try:
+            covariance = np.linalg.inv(design @ design.T)
+        except np.linalg.LinAlgError:  # a constant light curve
+            break
+        drift = (covariance @ design @ residuals)[1]
+        limit = 0.25 / nbins / np.ptp(cycles)
+        period *= 1 - np.clip(drift, -limit, limit)
+        uncertainty = period * np.std(residuals) * np.sqrt(covariance[1, 1])
+        if abs(drift) * period < 0.05 * uncertainty:
+            break
+    return period, uncertainty
+
+
+def _eclipse_center(cycles, fluxes, nbins):
+    """
+    The phase, from -0.5 to 0.5, of the middle of an eclipse: the one at phase 0, if there
+    is one within 0.1 that is at least a third as deep as the deepest, otherwise the deepest.
+    """
+    nbins = min(nbins, 400)
+    shape, _ = _folded(cycles, fluxes, nbins)
+    shape = (np.roll(shape, 1) + shape + np.roll(shape, -1)) / 3
+    depths = np.median(shape) - shape
+
+    lowest = np.argmax(depths)
+    nearby = np.arange(-(nbins // 10), nbins // 10 + 1)
+    here = nearby[np.argmax(depths[nearby])]
+    if here not in (nearby[0], nearby[-1]) and depths[here] > depths[lowest] / 3:
+        lowest = here
+
+    # halfway between ingress and egress, at several depths:
+    middles = []
+    for level in depths[lowest] * np.linspace(0.3, 0.7, 9):
+        ends = []
+        for direction in (-1, 1):
+            offsets = direction * np.arange(nbins // 2)
+            i = np.argmax(depths[(lowest + offsets) % nbins] < level)  # the first one that is out of the eclipse
+            inside, outside = depths[(lowest + offsets[[i - 1, i]]) % nbins]
+            ends.append(direction * (i - 1 + (inside - level) / (inside - outside)) if i else 0)
+        middles.append(lowest + np.mean(ends))
+    phase = (np.median(middles) + 0.5) / nbins
+    return phase - np.round(phase)
+
+
+def refine_ephemeris(times, fluxes, bjd0, period, tolerance=0.01):
+    """
+    Refines an ephemeris that is a little off: finds the period near `period` at which the
+    eclipses line up the best, and the middle of the eclipse that is at phase 0.
+
+    Parameters
+    ----------
+    times, fluxes : ndarray
+        The light curve.
+    bjd0, period : float
+        The ephemeris to start from. If there is no eclipse at its phase 0, the new one has
+        the deepest eclipse there.
+    tolerance : float, optional
+        How far from `period` to look, relative to it.
+
+    Returns
+    -------
+    bjd0 : float
+        If the one given is not at a time in the light curve, an eclipse that is, near it:
+        far from the data, the uncertainty of the period adds up over the cycles.
+    period : float
+    uncertainty : float
+        Of the period, for white noise.
+
+    Raises
+    ------
+    ValueError
+        If the light curve cannot tell the period, or if it is not in this range.
+    """
+    times, fluxes = np.asarray(times, dtype=np.float64), np.asarray(fluxes, dtype=np.float64)
+    usable = np.isfinite(times) & np.isfinite(fluxes)
+    times, fluxes = times[usable], fluxes[usable]
+    if len(times) < 50 or np.ptp(times) < 2 * period:
+        raise ValueError('there have to be at least two periods of data')
+
+    # means of 10 minutes, or of 0.01 in phase if that is shorter, are as good, and faster:
+    _, cells, counts = np.unique(np.floor(times / min(10 / 1440, period / 100)), return_inverse=True, return_counts=True)
+    times, fluxes = np.bincount(cells, weights=times) / counts, np.bincount(cells, weights=fluxes) / counts
+
+    # flares and other bright outliers would line up, too:
+    median = np.median(fluxes)
+    fluxes = np.minimum(fluxes, median + 5 * 1.4826 * np.median(np.abs(fluxes - median)))
+    fluxes -= np.mean(fluxes)
+    if not np.any(fluxes):
+        raise ValueError('the light curve is constant')
+
+    # start from the time in the data where the ephemeris is the closest to being right:
+    start = bjd0 + np.round((times[np.argmin(np.abs(times - bjd0))] - bjd0) / period) * period
+    nbins = int(np.clip(period / 0.03, 40, 1000))  # of 45 minutes, as eclipses take hours at any period
+    best = _search_period(times - start, fluxes, period, nbins, tolerance)
+    if abs(best / period - 1) > 0.99 * tolerance:
+        raise ValueError(f'the best period is not within {tolerance:.0%} of this one')
+    refined, uncertainty = _fit_period(times - start, fluxes, best, nbins)
+
+    start += _eclipse_center((times - start) / refined, fluxes, nbins) * refined
+    return float(start), float(refined), float(uncertainty)
