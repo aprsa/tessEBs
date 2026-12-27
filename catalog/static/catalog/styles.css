@@ -306,6 +306,23 @@ input[type=number], input[type=text] {
 /* The disposition log, whose comments can be long: */
 .disposition-log td { overflow-wrap: anywhere; text-align: left; vertical-align: top; }
 
+/* The plots of the TIC page. They take their place at once, but are only seen when they are drawn
+   (see lightcurves.js); a note appears if that takes longer than half a second: */
+.lightcurves-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin: 18px 0 10px; }
+.lightcurves-below { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+.lightcurves-below > :first-child[hidden] + div { grid-column: 1 / -1; }
+@media (max-width: 900px) { .lightcurves-below { grid-template-columns: minmax(0, 1fr); } }
+.drawing { visibility: hidden; min-height: 600px; }
+.drawing::before {
+    visibility: visible;
+    content: 'Loading the light curves…';
+    position: absolute;
+    color: #555;
+    opacity: 0;
+    animation: drawing-late 0.2s 0.5s forwards;
+}
+@keyframes drawing-late { to { opacity: 1; } }
+
 /* The form that changes a disposition, on the triage page: */
 .disposition-form { margin: 0.6em 0 1.2em 1.2em; }
 .disposition-form label { display: block; margin-bottom: 0.6em; }

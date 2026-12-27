@@ -496,6 +496,22 @@ def load_data(tess_id, datatype='lc', provenance=None, data_dir='static/catalog/
         return result
 
 
+def syndicated_provenances(tess_id, data_dir='static/catalog/lc_data'):
+    """
+    The names of the provenances with data in the syndicated file of a TIC, in the order
+    that the file lists them; none if there is no file. Only its headers are read. The
+    metadata lists all provenances that MAST has for the TIC, syndicated or not.
+    """
+    filename = f'{data_dir}/tic{tess_id:010d}.fits'
+    if not os.path.exists(filename):
+        return []
+    with fits.open(filename) as hdul:
+        return [
+            name for name in hdul[0].header['PROVS'].split(',')
+            if name in hdul and hdul[name].header['NAXIS2'] > 1  # not empty, nor a placeholder (see is_placeholder)
+        ]
+
+
 def fit_geometry(tess_id, ephemeris, provenance=None, time_ranges=None, data_dir='static/catalog/lc_data'):
     """
     Fits the geometric models (see geometry.py) to a syndicated light curve.
