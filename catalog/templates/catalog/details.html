@@ -130,10 +130,24 @@
 
     {% if list_of_ebs %}
 
+    {% for eb in list_of_ebs %}
+        {% if eb.shared_signal.true_source_id and eb.shared_signal.true_source_id != eb.pk %}
+            <p class="message message-warning">
+                {% if list_of_ebs|length > 1 %}Signal {{ eb.signal_id }}{% else %}This signal{% endif %} is a false positive: it comes from
+                {% if eb.true_source %}
+                    <a href="{{ eb.true_source.tic.tess_id|stringformat:'010d' }}.{{ eb.true_source.signal_id|stringformat:'02d' }}">TIC {{ eb.true_source.tic.tess_id }}</a>{% if eb.true_source_separation is not None %}, {{ eb.true_source_separation|floatformat:0 }}&Prime; away{% endif %}.
+                {% else %}
+                    another star, which is not public yet.
+                {% endif %}
+            </p>
+        {% endif %}
+    {% endfor %}
+
     <table class="details-table">
         <thead>
             <th><div class="tooltip">Signal<span class="tooltiptext">TIC signal ID</span></div></th>
             <th><div class="tooltip">Disposition<span class="tooltiptext">What this signal is considered to be; the confirmed ones are in the EB catalog</span></div></th>
+            {% if any_linked %}<th><div class="tooltip">Same signal on<span class="tooltiptext">The other stars whose light curves show this signal</span></div></th>{% endif %}
             <th><div class="tooltip">t<sub>0</sub> [days]<span class="tooltiptext">Time of superior conjunction</span></div></th>
             <th><div class="tooltip">&sigma;<sub>t0</sub> [days]<span class="tooltiptext">Uncertainty of t0</span></div></th>
             <th><div class="tooltip">P [days]<span class="tooltiptext">Orbital period in days</span></div></th>
@@ -146,6 +160,13 @@
             <tr>
                 <td> <a href="{{tess_id|stringformat:'010d'}}.{{eb.signal_id|stringformat:'02d'}}">{{ eb.signal_id }}</a> </td>
                 <td> {{ eb.get_disposition_display|capfirst }}{% if eb.release_date %} (withheld until {{ eb.release_date|date:"M j, Y" }}){% endif %} </td>
+                {% if any_linked %}
+                    <td>
+                        {% for other in eb.same_signal %}
+                            <a href="{{ other.tic.tess_id|stringformat:'010d' }}.{{ other.signal_id|stringformat:'02d' }}">{{ other.tic.tess_id }}</a>{% if other.pk == other.shared_signal.true_source_id %} (origin){% endif %}{% if not forloop.last %}, {% endif %}
+                        {% endfor %}
+                    </td>
+                {% endif %}
                 <td> {{ eb.ephemeris.bjd0 }} </td>
                 <td> {{ eb.ephemeris.bjd0_uncert }} </td>
                 <td> {{ eb.ephemeris.period }} </td>
