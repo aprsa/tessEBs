@@ -786,24 +786,16 @@ class ApiEphemAddView(View):
             with transaction.atomic():
                 tic = TIC.objects.select_for_update().get(tess_id=tess_id)
                 eph_source, _ = EphemerisSource.objects.get_or_create(author=attribution, model=model, version=version, reference=reference)
-                ephem = Ephemeris.objects.filter(tic=tic, source=eph_source, bjd0=t0, period=period).first()
-                created = ephem is None
+                created = not Ephemeris.objects.filter(tic=tic, source=eph_source, bjd0=t0, period=period).exists()
                 if created:
-                    ephem = Ephemeris.objects.create(tic=tic, source=eph_source, bjd0=t0, period=period)
+                    Ephemeris.objects.create(tic=tic, source=eph_source, bjd0=t0, period=period)
         except Exception as e:
             return JsonResponse({
                 'status': 'failure',
                 'error': str(e)
             }, status=400)
 
-        # a plot that is already there is kept, so a repeated commit makes one only if it is missing:
-        response = {'status': 'success', 'created': created}
-        if data.get('generate_plots', True):
-            try:
-                ephem.generate_plots()
-            except Exception as e:
-                response['warning'] = f'The ephemeris is stored, but its phase plot could not be made: {e}'
-        return JsonResponse(response)
+        return JsonResponse({'status': 'success', 'created': created})
 
 
 def profile(request):

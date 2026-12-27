@@ -17,7 +17,6 @@ python-dotenv==1.2.4
 # science stack:
 numpy==2.5.5
 scipy==1.18.1
-matplotlib==3.11.2
 astropy==8.0.3
 astroquery==0.4.11
 # astroquery brings these in, but catalog/backend.py also uses them directly
@@ -25,7 +24,7 @@ astroquery==0.4.11
 requests==2.34.2
 pyvo==1.10.0
 
-# interactive plots on the ephemeris page; the page loads the matching BokehJS
+# the interactive plots; their pages load the matching BokehJS
 # from the installed package (see the uWSGI command in docker-compose.yaml):
 bokeh==3.10.2
 

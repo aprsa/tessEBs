@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import backend
-from .models import EB, Job, TIC
+from .models import Job, TIC
 from .progress import Progress
 
 logger = logging.getLogger(__name__)
@@ -72,19 +72,14 @@ def refresh_meta(job, progress):
 
 def syndicate(job, progress, force_overwrite=False):
     """
-    Syndicates the light curves of the TIC, attaches their periodograms and makes the
-    plots of the TIC's pages that are missing (all of them anew with `force_overwrite`);
-    see backend.syndicate_data.
+    Syndicates the light curves of the TIC and attaches their periodograms (all of them
+    anew with `force_overwrite`); see backend.syndicate_data.
     """
 
     tic = TIC.objects.get(tess_id=job.tess_id)
     try:
         tic.syndicate_data(force_overwrite=force_overwrite, progress=progress)
         tic.attach_spds_to_data(progress=progress)
-        progress.step('Making the plots')
-        tic.create_static_files(force_overwrite=force_overwrite)
-        for eb in EB.objects.filter(tic=tic):
-            eb.create_static_files(force_overwrite=force_overwrite)
     except backend.SERVICE_ERRORS as error:
         progress.note('error', (
             f'TIC {tic.tess_id}: MAST did not deliver the light curves ({error}). The files downloaded '
