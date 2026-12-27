@@ -20,7 +20,7 @@ from matplotlib.figure import Figure
 from . import geometry
 from . import provenances
 from .progress import Progress
-from .remote import SERVICE_ERRORS, with_timeout as _with_timeout
+from .remote import SERVICE_ERRORS, ask_mast, with_timeout as _with_timeout
 
 logger = logging.getLogger(__name__)
 
@@ -42,10 +42,10 @@ class ServiceUnavailable(Exception):
         super().__init__(f'{service} is not responding at {" and ".join(errors)}')
 
 
-# Metadata lookups run while the user waits for the page, so every request gets
-# a (connect, read) timeout instead of astroquery's default of none. These are
-# separate instances from astroquery's shared ones, and from the ones that download
-# light curves (provenances.py), so that the short timeouts only apply to lookups:
+# Every request of a metadata lookup gets a (connect, read) timeout instead of
+# astroquery's default of none. These are separate instances from astroquery's shared
+# ones, and from the one that downloads light curves (provenances.py), so that these
+# timeouts only apply to lookups:
 _mast_catalogs = _with_timeout(CatalogsClass, settings.MAST_LOOKUP_TIMEOUT)
 _mast_observations = _with_timeout(ObservationsClass, settings.MAST_LOOKUP_TIMEOUT)
 _mast_tesscut = _with_timeout(TesscutClass, settings.MAST_LOOKUP_TIMEOUT)
@@ -181,7 +181,8 @@ def download_meta(tess_id, progress=None):
     """
     Downloads metadata for a given TESS ID from MAST and SIMBAD.
 
-    MAST is required. The Gaia DR3 id comes from the local TIC - Gaia
+    MAST is required, so requests that it fails are made again (see
+    remote.ask_mast). The Gaia DR3 id comes from the local TIC - Gaia
     crossmatch (see `tic_gaia_dr3_id`), or from SIMBAD when the crossmatch has
     none. SIMBAD also provides the ASAS and KIC designations. If none of its
     mirrors answers, the KIC designation comes from the TIC entry instead, the
@@ -229,7 +230,7 @@ def download_meta(tess_id, progress=None):
     progress = progress or Progress()
     try:
         progress.step('Looking up the TIC at MAST')
-        mast_entry = _mast_catalogs.query_criteria(catalog='TIC', ID=tess_id)
+        mast_entry = ask_mast(lambda: _mast_catalogs.query_criteria(catalog='TIC', ID=tess_id), 'look up the TIC', progress)
         if len(mast_entry) == 0:
             return {
                 'status': 'error',
@@ -245,11 +246,14 @@ def download_meta(tess_id, progress=None):
         # these same coordinates anyway:
         coordinates = SkyCoord(values['ra'], values['dec'], unit='deg')
         progress.step('Finding the TESS sectors that observed it')
-        sectors = [int(s) for s in _mast_tesscut.get_sectors(coordinates=coordinates)['sector'].data]
+        observed = ask_mast(lambda: _mast_tesscut.get_sectors(coordinates=coordinates), 'find the sectors', progress)
+        sectors = [int(s) for s in observed['sector'].data]
         progress.step('Listing its light curve provenances at MAST')
-        provenances = [
-            str(provenance) for provenance in set(_mast_observations.query_criteria(target_name=tess_id, dataproduct_type='timeseries', project='TESS')['provenance_name'])
-        ]
+        light_curves = ask_mast(
+            lambda: _mast_observations.query_criteria(target_name=tess_id, dataproduct_type='timeseries', project='TESS'),
+            'list the light curve provenances', progress,
+        )
+        provenances = [str(provenance) for provenance in set(light_curves['provenance_name'])]
     except SERVICE_ERRORS as error:
         logger.warning('MAST lookup of TIC %s failed: %s', tess_id, error)
         raise ServiceUnavailable('MAST', {'mast.stsci.edu': error}) from error
@@ -383,8 +387,8 @@ def syndicate_data(tic, dest_dir='static/catalog/lc_data', force_overwrite=False
     ------
     ValueError
         If the TIC has no provenances.
-    provenances.DownloadError
-        If MAST does not deliver a light curve (an OSError, so one of SERVICE_ERRORS).
+    remote.MASTError
+        If MAST does not list or deliver the light curves (an OSError, so one of SERVICE_ERRORS).
     """
 
     progress = progress or Progress()

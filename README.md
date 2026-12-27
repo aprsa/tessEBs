@@ -84,13 +84,13 @@ The timeouts are optional. Remote services get two timeouts in seconds, separate
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `MAST_LOOKUP_TIMEOUT` | `5 30` | timeouts of metadata lookups at MAST, which run while a curator waits for the page |
+| `MAST_LOOKUP_TIMEOUT` | `10 180` | timeouts of metadata lookups at MAST; an overloaded MAST can take more than a minute to answer a search, and gives up on one by itself after 90 seconds |
 | `SIMBAD_TIMEOUT` | `5 5` | timeouts of metadata lookups at SIMBAD (each mirror) |
-| `MAST_DOWNLOAD_TIMEOUT` | `10 60` | timeouts of light curve downloads from MAST |
-| `MAST_DOWNLOAD_ATTEMPTS` | `3` | how often a file that MAST does not deliver is tried before the syndication gives up on it |
+| `MAST_DOWNLOAD_TIMEOUT` | `10 180` | timeouts of light curve downloads from MAST, and of the searches for them |
+| `MAST_QUERY_TIMEOUT` | `300` | seconds that astroquery waits for a MAST query that is still executing (astroquery's own default is 600); it also throws away an answer that took longer, so keep it above the read timeouts |
+| `MAST_ATTEMPTS` | `5` | how often in all a request that MAST fails is made before the lookup or the syndication gives up |
 | `MAST_RETRY_DELAY` | `5` | seconds between those attempts |
-| `MAST_QUERY_TIMEOUT` | `60` | seconds that astroquery waits for a MAST query that is still executing (astroquery's own default is 600) |
-| `JOB_STALE_MINUTES` | `5` | minutes after which a running background job that has not reported its progress counts as interrupted; keep it well above the read timeout of `MAST_DOWNLOAD_TIMEOUT` |
+| `JOB_STALE_MINUTES` | `10` | minutes after which a running background job that has not reported its progress counts as interrupted; keep it above `MAST_QUERY_TIMEOUT` plus a read timeout of MAST |
 | `JOB_KEEP_DAYS` | `30` | days that finished background jobs are kept for the record |
 
 ### Failed logins
