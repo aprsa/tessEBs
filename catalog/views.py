@@ -112,9 +112,20 @@ class DetailsView(TemplateView):
         if self.request.GET.get('signals') == 'all' or hidden.filter(signal_id=context.get('signal_id')).exists():
             shown, hidden = ebs, ebs.none()
         # each signal's row opens its history; the disposition log is a table of its own:
-        shown = shown.prefetch_related('history', 'disposition_log__user')
+        shown = shown.select_related('shared_signal').prefetch_related('history', 'disposition_log__user')
         context['list_of_ebs'] = shown
         context['hidden_ebs'] = hidden
+
+        # the other stars with the same signals, and which of them the signals come from, as
+        # far as visitors may know (true_source is None for a star that is not public yet):
+        linked = EB.objects.visible_to(self.request.user).filter(
+            shared_signal__in=[eb.shared_signal_id for eb in shown if eb.shared_signal_id]
+        ).select_related('tic', 'shared_signal').order_by('tic__tess_id')
+        for eb in shown:
+            eb.same_signal = [other for other in linked if other.shared_signal_id == eb.shared_signal_id and other.pk != eb.pk]
+            eb.true_source = next((other for other in eb.same_signal if other.pk == other.shared_signal.true_source_id), None)
+            eb.true_source_separation = tic.separation(eb.true_source.tic) if eb.true_source else None
+        context['any_linked'] = any(eb.same_signal for eb in shown)
 
         # the plots are of the first signal shown, unless the address names one:
         signal_id = context.setdefault('signal_id', shown[0].signal_id if shown else 1)
