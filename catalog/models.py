@@ -653,6 +653,15 @@ class EBQuerySet(models.QuerySet):
         """The EBs that `user` may not see; the others are visible_to() them."""
         return self.none() if user.is_authenticated else self.filter(EB.UNRELEASED)
 
+    def use_ephemeris(self, ephemeris, user=None):
+        """Gives the EBs the ephemeris; those of other stars get a copy of it (see Ephemeris.on())."""
+        for eb in self.select_related('tic', 'ephemeris__source'):
+            old, eb.ephemeris = eb.ephemeris, ephemeris.on(eb.tic)
+            if eb.ephemeris != old:
+                eb.save(update_fields=['ephemeris', 'date_modified'])
+                old = f'{old} ({old.source})' if old else 'none'
+                eb.add_history(f'ephemeris changed: {old} -> {eb.ephemeris} ({eb.ephemeris.source})', username=user and user.get_username())
+
 
 class SharedSignal(models.Model):
     """
@@ -708,11 +717,14 @@ class SharedSignal(models.Model):
     def settle(self, reason=None, attribution='', reference='', user=None):
         """
         Gives the linked EBs the dispositions that follow from where the signal comes from,
-        if that is known. The EBs whose disposition changes get an entry in their log; with
-        a `reason`, all of them do. A signal that comes from a staged EB leaves it staged.
+        if that is known, and its ephemeris. The EBs whose disposition changes get an entry
+        in their log; with a `reason`, all of them do. A signal that comes from a staged EB
+        leaves it staged.
         """
         if self.true_source_id is None:
             return
+        if self.true_source.ephemeris is not None:
+            self.ebs.use_ephemeris(self.true_source.ephemeris, user)
         for eb in self.ebs.select_for_update().order_by('pk'):
             if eb.pk == self.true_source_id:
                 disposition = Disposition.STAGED if eb.is_unreleased else Disposition.CONFIRMED
@@ -918,6 +930,10 @@ class EB(models.Model):
         """Whether only users who are logged in may see the EB (see UNRELEASED)."""
         return self.disposition == Disposition.STAGED or (self.disposition == Disposition.FALSE_POSITIVE and self.release_date is not None)
 
+    def with_linked(self):
+        """This EB and those that are linked to it."""
+        return EB.objects.filter(pk=self.pk) if self.shared_signal_id is None else EB.objects.filter(shared_signal=self.shared_signal_id)
+
     def counterpart(self, tic, ephemeris=None, user=None):
         """
         The EB of another star that has the signal of this one, to link() it to or to set as
@@ -961,11 +977,7 @@ class EB(models.Model):
             if same is not None:
                 return same
 
-            if ephemeris.tic_id != tic.pk:
-                ephemeris = Ephemeris.objects.create(
-                    tic=tic, source=EphemerisSource.linking(),
-                    **{name: getattr(ephemeris, name) for name in ('bjd0', 'bjd0_uncert', 'period', 'period_uncert')}
-                )
+            ephemeris = ephemeris.on(tic)
             for eb in ebs:
                 if not (eb.ephemeris and eb.ephemeris.period) and not self.is_unreleased:
                     eb.ephemeris = ephemeris
@@ -984,7 +996,8 @@ class EB(models.Model):
         """
         Records that `other`, an EB of another star, has the same signal as this one (see
         SharedSignal). If it is known where the signal comes from, the EBs that are linked
-        to it become false positives. Raises a ValueError if they cannot be linked.
+        to it become false positives and get its ephemeris. Raises a ValueError if they
+        cannot be linked.
         """
         with transaction.atomic():
             SharedSignal.join([self, other], user).settle(user=user)
@@ -995,8 +1008,9 @@ class EB(models.Model):
         """
         Records that the signal comes from this star, and why. This EB is confirmed, or stays
         staged if it is not public yet, and all EBs that it is linked to become false
-        positives; each gets an entry with the reason in its disposition log. The EBs in
-        `shown_on` are linked first. Another star that was the origin before is not anymore.
+        positives with its ephemeris; each gets an entry with the reason in its disposition
+        log. The EBs in `shown_on` are linked first. Another star that was the origin before
+        is not anymore.
         Raises a ValueError if they cannot be linked, and a ValidationError if the
         reason or its credit is not valid.
         """
@@ -1016,8 +1030,8 @@ class EB(models.Model):
         """
         Takes this EB out of its shared signal. An EB that was only added by linking is
         deleted, unless something has been said about it since; any other one becomes a
-        candidate, or staged, if it was a false positive because of the link, and loses the
-        ephemeris that linking filled in. Raises a ValueError if the signal comes from this star.
+        candidate, or staged, if it was a false positive because of the link, and keeps its
+        present ephemeris. Raises a ValueError if the signal comes from this star.
         """
         with transaction.atomic():
             signal = SharedSignal.objects.select_for_update().filter(ebs=self).first()
@@ -1033,8 +1047,6 @@ class EB(models.Model):
             if self.added_by_link and not self.history.exists() and not self.disposition_log.exclude(by_linking).exists():
                 self.delete()
             else:
-                if ephemeris is not None and not self.added_by_link:
-                    self.ephemeris = None
                 self.save()
                 self.add_history(SharedSignal.UNLINK_HISTORY, username=user and user.get_username())
                 if signal.true_source_id is not None:
@@ -1048,7 +1060,7 @@ class EB(models.Model):
 
     def _reload_link(self):
         """Brings what linking changes up to date in this instance, so that saving it does not undo that."""
-        self.refresh_from_db(fields=['shared_signal', 'disposition', 'date_modified'])
+        self.refresh_from_db(fields=['shared_signal', 'disposition', 'ephemeris', 'date_modified'])
 
     def add_history(self, description, username=None):
         """
@@ -1188,7 +1200,7 @@ class EphemerisSource(models.Model):
 
     @classmethod
     def linking(cls):
-        """The source of the ephemerides that a star got from another one with the same signal (see EB.counterpart())."""
+        """The source of the ephemerides that a star got from another one with the same signal (see Ephemeris.on())."""
         return cls.objects.get_or_create(model='linking', version='1.0', author='tessEBs', reference=None)[0]
 
     def __str__(self):
@@ -1252,6 +1264,13 @@ class Ephemeris(models.Model):
             f"triage_period='{self.triage_period}', "
             f"triage_username='{self.triage_username}')>"
         )
+
+    def on(self, tic):
+        """This ephemeris for a star that shows the same signal: the one that `tic` has with these values, or else a new copy."""
+        if self.tic_id == tic.pk:
+            return self
+        values = {name: getattr(self, name) for name in ('bjd0', 'bjd0_uncert', 'period', 'period_uncert')}
+        return tic.ephemerides.filter(**values).first() or tic.ephemerides.create(source=EphemerisSource.linking(), **values)
 
     def with_same_period(self, ebs):
         """The one of `ebs`, the EBs of a star, whose period is the closest to this one, if it is the same to 0.1%; otherwise None."""

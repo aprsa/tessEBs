@@ -586,12 +586,16 @@
         $('ephemeris').parentNode.hidden = stars.length === 0;
     }
 
+    // Linked stars show one signal, so all of them get the ephemeris:
     function drawUse() {
-        const isOwn = star(target).ephemerides.some(({id}) => id === ephemeris()?.id);
         $('use').hidden = !signal() || !ephemeris();
-        $('use').textContent = `Use for signal ${signal()?.signal}`;
-        $('use').disabled = !isOwn || signal()?.ephemeris === ephemeris()?.id;
-        $('use').title = isOwn ? '' : 'Only an ephemeris of this TIC; linking gives the other stars theirs.';
+        if (!$('use').hidden) {
+            const signals = signal().group ? linked() : [{tess_id: target, ...signal()}];
+            const isTheirs = signals.some(({tess_id}) => star(tess_id).ephemerides.includes(ephemeris()));
+            $('use').textContent = signal().group ? 'Use for all linked stars' : `Use for signal ${signal().signal}`;
+            $('use').disabled = !isTheirs || signals.every(({eb}) => ephemeris().used_by.includes(eb));
+            $('use').title = isTheirs ? '' : 'Only an ephemeris of this TIC or of a star that is linked to it.';
+        }
     }
 
     // The address follows what is shown, so that the page can be reloaded or shared:

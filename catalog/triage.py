@@ -95,7 +95,8 @@ def state(tic):
     `group`; one of these can be its `origin`, and then the group is `settled`. For those
     that are not linked, each ephemeris has the signals that are like it, as the primary
     keys of their EBs: at most one of each star with the `same_period`, as EB.counterpart()
-    finds it, and which of these have the `same_epoch` too.
+    finds it, and which of these have the `same_epoch` too. `used_by` are the EBs that have
+    this bjd0 and period.
     """
     stars = [tic, *neighborhood(tic)]
     ebs = EB.objects.filter(tic__in=stars).select_related('shared_signal', 'ephemeris').prefetch_related('origin').order_by('signal_id')
@@ -129,6 +130,7 @@ def state(tic):
             'bjd0': ephemeris.bjd0,
             'period': ephemeris.period,
             'text': describe_ephemeris(ephemeris),
+            'used_by': [eb.pk for eb in ebs if eb.ephemeris and (eb.ephemeris.bjd0, eb.ephemeris.period) == (ephemeris.bjd0, ephemeris.period)],
             **similar(ephemeris),
         } for ephemeris in ephemerides if ephemeris.tic_id == star.pk and ephemeris.period],
     } for star in stars])}
@@ -216,13 +218,17 @@ def _signal(tic, data):
     return _get(data, 'eb', EB.objects.filter(tic=tic), 'pk', f'Select a signal of TIC {tic.tess_id}.')
 
 
+def _ephemeris(data):
+    """The ephemeris that is selected on the page, if there is one."""
+    return _get(data, 'ephemeris', Ephemeris.objects, 'pk', 'Select an ephemeris.') if data.get('ephemeris') else None
+
+
 def _counterpart(eb, tess_id, data, user):
     """The signal `eb` on another star, looked for with the ephemeris that is selected on the page."""
     star = TIC.objects.filter(tess_id=tess_id).first()
     if star is None:
         raise ValueError(f'TIC {tess_id} is not in the database yet; add it first.')
-    ephemeris = _get(data, 'ephemeris', Ephemeris.objects, 'pk', 'Select an ephemeris.') if data.get('ephemeris') else None
-    return eb.counterpart(star, ephemeris, user)
+    return eb.counterpart(star, _ephemeris(data), user)
 
 
 def _credit(data):
@@ -242,11 +248,17 @@ def unlink(tic, data, user):
 
 
 def set_origin(tic, data, user):
-    """Sets the star that the signal comes from, and links it and the stars in `also` to the signal of the TIC."""
+    """
+    Sets the star that the signal comes from, and links it and the stars in `also` to the
+    signal of the TIC. All of them get the ephemeris that is selected on the page.
+    """
     eb = _signal(tic, data)
     on = {tess_id: _counterpart(eb, tess_id, data, user) for tess_id in [data.get('star'), *data.getlist('also')] if tess_id != str(tic.tess_id)}
     on[str(tic.tess_id)] = eb
     source = on.pop(data.get('star'))
+    ephemeris = _ephemeris(data)
+    if ephemeris is not None:
+        source.with_linked().use_ephemeris(ephemeris, user)
     source.set_as_origin(shown_on=list(on.values()), user=user, **_credit(data))
     return source
 
@@ -271,15 +283,10 @@ def set_disposition(tic, data, user):
 
 
 def set_ephemeris(tic, data, user):
-    """Gives a signal another one of the ephemerides of the TIC."""
-    eb = _signal(tic, data)
-    ephemeris = _get(data, 'ephemeris', Ephemeris.objects.filter(tic=tic), 'pk', f'Select an ephemeris of TIC {tic.tess_id}.')
-    old = eb.ephemeris
-    if ephemeris != old:
-        eb.ephemeris = ephemeris
-        eb.save(update_fields=['ephemeris', 'date_modified'])
-        old = f'{old} ({old.source})' if old else 'none'
-        eb.add_history(f'ephemeris changed in triage: {old} -> {ephemeris} ({ephemeris.source})', username=user.get_username())
+    """Gives a signal, on the TIC and on the stars that are linked to it, another one of their ephemerides."""
+    ebs = _signal(tic, data).with_linked()
+    ephemerides = Ephemeris.objects.filter(tic__in=ebs.values('tic'))
+    ebs.use_ephemeris(_get(data, 'ephemeris', ephemerides, 'pk', f'Select an ephemeris of TIC {tic.tess_id}, or of a star that is linked to it.'), user)
 
 
 ACTIONS = {
