@@ -219,4 +219,4 @@ Once it is known where the signal comes from, `set_as_origin()` confirms that EB
 ```python
 >>> neighbor.set_as_origin('Gaia only sees the eclipses on this star.', attribution='A. Colleague, Some University', reference='priv. comm.')
 ```
-An EB that is linked to it later becomes a false positive right away. To correct a wrong origin, set another EB as the origin. `eb.unlink()` undoes a link; an EB that was only added by linking is deleted then.
+All of them get its ephemeris, too. An EB that is linked to it later becomes a false positive right away. To correct a wrong origin, set another EB as the origin. `eb.unlink()` undoes a link; an EB that was only added by linking is deleted then, and any other one keeps its present ephemeris. To give all linked EBs another one, use `eb.with_linked().use_ephemeris(ephemeris)`.

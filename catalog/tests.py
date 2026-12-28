@@ -1213,12 +1213,11 @@ class SharedSignalTests(TestCase):
         neighbor.refresh_from_db()
         self.assertEqual(neighbor.ephemeris.period, 6.79669)
         self.assertIn('filled in on linking', neighbor.history.get().description)
-        # which unlinking undoes:
+        # which unlinking keeps:
         self.eb.link(neighbor)
         neighbor.unlink()
         neighbor.refresh_from_db()
-        self.assertEqual((neighbor.ephemeris, neighbor.shared_signal, neighbor.disposition), (None, None, 'candidate'))
-        self.assertFalse(self.tics[self.ORIGIN].ephemerides.exists())
+        self.assertEqual((neighbor.ephemeris.period, neighbor.shared_signal, neighbor.disposition), (6.79669, None, 'candidate'))
 
     def test_a_staged_eb_does_not_make_its_signal_public(self):
         public = self.add(self.ORIGIN, None)
@@ -1259,6 +1258,38 @@ class SharedSignalTests(TestCase):
         self.assertEqual(self.state(), {self.CONFIRMED: 'confirmed*', self.STAGED: 'false_positive+', self.ORIGIN: 'false_positive+'})
         self.assertEqual(self.reasons(neighbor), [SharedSignal.SETTLED, SharedSignal.ADDED])
         self.assertEqual(self.reasons(self.eb), ['Its own.'])  # nothing changed for the others
+
+    def periods(self):
+        return {eb.tic.tess_id: eb.ephemeris.period for eb in EB.objects.select_related('tic', 'ephemeris') if eb.ephemeris.tic == eb.tic}
+
+    def test_linked_stars_get_the_same_ephemeris(self):
+        self.eb.link(self.staged)
+        self.assertEqual(self.periods(), {self.CONFIRMED: 6.79669, self.STAGED: 6.79808})  # linking alone does not change them
+        refined = Ephemeris.objects.create(tic=self.tics[self.CONFIRMED], source=self.source, bjd0=1955.546, period=6.797982, period_uncert=3e-6)
+        for _ in range(2):  # the second time, nothing changes
+            self.staged.refresh_from_db()
+            self.staged.with_linked().use_ephemeris(refined, self.user)
+            self.assertEqual(self.periods(), {self.CONFIRMED: 6.797982, self.STAGED: 6.797982})
+            self.assertEqual([entry.description for entry in self.staged.history.order_by('pk')], [
+                SharedSignal.LINK_HISTORY, 'ephemeris changed: 1955.55 + E x 6.79808 (QATS 1.0) -> 1955.546 + E x 6.797982 (linking 1.0)',
+            ])
+            self.assertEqual(self.tics[self.STAGED].ephemerides.count(), 2)  # its own stays in the list
+
+        # a copy finds its way back to the ephemeris that it was made of:
+        self.staged.refresh_from_db()
+        self.assertEqual((self.staged.ephemeris.bjd0, self.staged.ephemeris.period_uncert), (1955.546, 3e-6))
+        self.assertEqual(self.staged.ephemeris.on(self.tics[self.CONFIRMED]), refined)
+
+        self.staged.unlink()
+        self.assertEqual(self.periods(), {self.CONFIRMED: 6.797982, self.STAGED: 6.797982})
+
+    def test_linked_stars_get_the_ephemeris_of_the_origin(self):
+        self.staged.set_as_origin('Gaia sees it here.', [self.eb])
+        later = self.add(self.ORIGIN, 6.7970)
+        self.eb.link(later)
+        self.assertEqual(self.periods(), {self.CONFIRMED: 6.79808, self.STAGED: 6.79808, self.ORIGIN: 6.79808})
+        # the instances are up to date, so saving them does not undo it:
+        self.assertEqual((self.eb.ephemeris.period, later.ephemeris.period), (6.79808, 6.79808))
 
     def test_correcting_the_origin(self):
         self.eb.set_as_origin('A first guess.', [self.staged, self.counterpart(self.ORIGIN)])
@@ -2137,8 +2168,10 @@ class TriageTests(TestCase):
     def test_set_as_origin(self):
         data = {'star': self.ORIGIN, 'also': [self.STAGED], 'ephemeris': self.better.pk}
         changes = {
-            self.TARGET: 'confirmed → false positive; linked',
-            self.STAGED: 'staged → false positive; linked; withheld until 2100-01-01',
+            self.TARGET: 'confirmed → false positive; '
+                         'ephemeris: 1955.550000 + E × 6.796690 (QATS 1.0) → 1955.546000 + E × 6.797985 (linking 1.0); linked',
+            self.STAGED: 'staged → false positive; '
+                         'ephemeris: 1772.000000 + E × 6.798080 (QATS 1.0) → 1955.546000 + E × 6.797985 (linking 1.0); linked; withheld until 2100-01-01',
             self.ORIGIN: 'added with the ephemeris 1955.546000 + E × 6.797985 (QATS 1.0); confirmed; the origin of the signal; public from now on; '
                          'its eclipse depths and widths stay empty, as it has no light curves yet',
         }
@@ -2162,6 +2195,26 @@ class TriageTests(TestCase):
             self.STAGED: 'stays false positive; withheld until 2100-01-01',
             self.ORIGIN: 'confirmed → false positive; not the origin anymore',
         })
+
+    def test_use_an_ephemeris(self):
+        def used_by(ephemeris):
+            stars = self.client.get(self.url('triage_api')).json()['stars']
+            return next(found['used_by'] for star in stars for found in star['ephemerides'] if found['id'] == ephemeris.pk)
+
+        refined = Ephemeris.objects.create(tic=self.tics[self.TARGET], source=self.source, bjd0=1955.5462, period=6.797982)
+        changes = {self.TARGET: 'ephemeris: 1955.550000 + E × 6.796690 (QATS 1.0) → 1955.546200 + E × 6.797982 (QATS 1.0)'}
+        self.assertEqual((used_by(self.eb.ephemeris), used_by(refined)), ([self.eb.pk], []))
+        self.assertEqual(self.texts(self.post('ephemeris', preview=1, ephemeris=refined.pk)), changes)
+        self.assertIn('Select an ephemeris', self.post('ephemeris', 400, ephemeris=self.staged.ephemeris.pk)['error'])
+
+        # linked stars get it too, and it can be one of theirs:
+        self.post('link', star=self.STAGED)
+        changes[self.STAGED] = 'ephemeris: 1772.000000 + E × 6.798080 (QATS 1.0) → 1955.546200 + E × 6.797982 (linking 1.0); withheld until 2100-01-01'
+        self.assertEqual(self.texts(self.post('ephemeris', ephemeris=refined.pk)), changes)
+        self.assertEqual(used_by(refined), [self.eb.pk, self.staged.pk])
+        self.assertEqual(self.texts(self.post('ephemeris', ephemeris=refined.pk)), {})
+        self.post('ephemeris', ephemeris=self.staged.ephemeris.pk)
+        self.assertEqual(used_by(self.staged.ephemeris), [self.eb.pk, self.staged.pk])
 
     def test_the_eclipses_of_a_new_origin_are_measured(self):
         self.light_curve(self.ORIGIN, 0.17)
@@ -2197,7 +2250,7 @@ class TriageTests(TestCase):
             ('unlink', {'eb': others.pk}, 'not linked anymore'),
             ('origin', {'star': self.STAGED, 'reason': ' '}, 'cannot be blank'),
             ('origin', {'star': self.STAGED, 'reason': 'Mail from someone@example.org.'}, 'cannot contain an email address'),
-            ('ephemeris', {'ephemeris': self.better.pk}, f'Select an ephemeris of TIC {self.TARGET}.'),
+            ('ephemeris', {'ephemeris': self.better.pk}, f'Select an ephemeris of TIC {self.TARGET}, or of a star that is linked to it.'),
         ):
             with self.subTest(action=action, data=data):
                 self.assertIn(message, self.post(action, 400, **data)['error'])
