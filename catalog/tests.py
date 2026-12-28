@@ -1390,10 +1390,10 @@ class SharedSignalTests(TestCase):
 
         neighbor.set_as_origin('Gaia sees it here.')
         text, _ = self.page(self.CONFIRMED)
-        self.assertIn(f'This signal is a false positive: it comes from TIC {self.ORIGIN}, 45&Prime; away.', text)
+        self.assertIn('False positive', text)
         self.assertIn(f'{self.ORIGIN} (origin)', text)
         text, _ = self.page(self.ORIGIN)
-        self.assertNotIn('is a false positive', text)
+        self.assertNotIn('False positive', text)
         self.assertIn('Gaia sees it here.', text)
 
     def test_the_pages_do_not_give_away_a_staged_star(self):
@@ -1405,7 +1405,7 @@ class SharedSignalTests(TestCase):
                 self.client.force_login(self.user)
             text, _ = self.page(self.CONFIRMED)
             self.assertEqual(str(self.STAGED) in text, logged_in)
-            self.assertEqual('it comes from another star, which is not public yet.' in text, not logged_in)
+            self.assertIn('False positive', text)
 
     def test_the_admin_shows_what_is_linked(self):
         self.eb.set_as_origin('Its own.', [self.staged])
@@ -1917,13 +1917,19 @@ class TriageTests(TestCase):
     def dispositions(self):
         return {eb.tic.tess_id: eb.disposition + ('*' if eb.shared_signal and eb.shared_signal.true_source == eb else '') for eb in EB.objects.all()}
 
-    def light_curve(self, tess_id, depth, period=6.797985, noise=0.0):
-        """Syndicates a QLP light curve with eclipses that are `depth` deep, from three sectors over two years."""
+    def light_curve(self, tess_id, depth, period=6.797985, noise=0.0, **others):
+        """
+        Syndicates a QLP light curve with eclipses that are `depth` deep, from three sectors over
+        two years, and those of `others`, which are the depths by provenance.
+        """
         times = np.concatenate([np.arange(start, start + 27, 0.02) for start in (1683.0, 1950.0, 2400.0)])
         phases = backend.bjd2phase(times, 1955.546, period)
-        fluxes = np.where(np.abs(phases) < 0.02, 1 - depth, 1.0) + noise * np.random.default_rng(1).normal(size=len(times))
-        table = Table([times, fluxes, np.full(len(times), 0.01)], names=('times', 'fluxes', 'ferrs'), meta={'extname': 'QLP'})
-        fits.HDUList([fits.PrimaryHDU(header=fits.Header({'provs': 'QLP'})), fits.table_to_hdu(table)]).writeto(f'{self.data_dir}/tic{tess_id:010d}.fits')
+        hdus = [fits.PrimaryHDU(header=fits.Header({'provs': ','.join(['QLP', *others])}))]
+        for provenance, depth in {'QLP': depth, **others}.items():
+            fluxes = np.where(np.abs(phases) < 0.02, 1 - depth, 1.0) + noise * np.random.default_rng(1).normal(size=len(times))
+            table = Table([times, fluxes, np.full(len(times), 0.01)], names=('times', 'fluxes', 'ferrs'), meta={'extname': provenance})
+            hdus.append(fits.table_to_hdu(table))
+        fits.HDUList(hdus).writeto(f'{self.data_dir}/tic{tess_id:010d}.fits')
 
     def test_only_for_curators(self):
         self.client.logout()
@@ -1949,7 +1955,8 @@ class TriageTests(TestCase):
         self.assertEqual([ephemeris['text'] for ephemeris in origin['ephemerides']], ['1955.546000 + E × 6.797985 (QATS 1.0)'])
         [signal] = staged['signals']
         self.assertEqual((signal['label'], signal['release_date'], signal['group'], signal['origin']), ('staged', '2100-01-01', None, False))
-        self.assertEqual([round(star['dilution'], 1) for star in (target, staged, origin)], [2.0, 40.8, 8.4])  # 0, 4 and 2.18 mag fainter
+        for kind, dilutions in (('shared', [2.0, 40.8, 8.4]), ('own', [1.0, 39.8, 7.4])):  # 0, 4 and 2.18 mag fainter
+            self.assertEqual([round(star['dilution'][kind], 1) for star in (target, staged, origin)], dilutions)
 
     def test_dilution_without_a_magnitude(self):
         for tess_id, unknown in ((self.STAGED, [self.STAGED]), (self.TARGET, [self.TARGET, self.STAGED, self.ORIGIN])):
@@ -2014,7 +2021,7 @@ class TriageTests(TestCase):
         ], names=('ID', 'ra', 'dec', 'Tmag', 'objType', 'disposition'))
         table['disposition'] = MaskedColumn(table['disposition'], mask=[value == '' for value in table['disposition']])
         [star] = self.neighbors(return_value=table).json()['stars']
-        self.assertEqual((star['tess_id'], round(star['separation'], 1), star['direction'], star['Tmag'], round(star['dilution'], 1)), (7, 36.0, 'N', 12.5, 19.5))
+        self.assertEqual((star['tess_id'], round(star['separation'], 1), star['direction'], star['Tmag'], round(star['dilution']['shared'], 1)), (7, 36.0, 'N', 12.5, 19.5))
 
     def test_neighbors_when_mast_does_not_answer(self):
         with self.assertLogs(backend.logger, 'WARNING'):
@@ -2068,6 +2075,43 @@ class TriageTests(TestCase):
         depths, (start, end) = self.depths(period=6.79)
         self.assertEqual(depths, {self.TARGET: 0.02, self.ORIGIN: 0.17})
         self.assertAlmostEqual((start + end) / 2, 1955.546)
+
+    def signal_depth(self, provenance, **data):
+        query = {'provenance': provenance, 'bjd0': 1955.546, 'period': 6.797985, **data}
+        answer = self.client.get(self.url('depths'), query).json()
+        return answer['signal_depth'] and round(answer['signal_depth'], 3), answer['signal_provenance']
+
+    def test_depth_of_the_signal(self):
+        self.light_curve(self.TARGET, 0.02, noise=0.001, SPOC=0.03, TARS=0.001, TGLC=0.0)
+        self.light_curve(self.ORIGIN, 0.17, noise=0.001, TASOC=0.17)
+        for provenance, expected in (
+            ('QLP', (0.02, 'QLP')), ('SPOC', (0.03, 'SPOC')),
+            ('TARS', (0.03, 'SPOC')),  # it has the eclipses, but hardly
+            ('TGLC', (0.03, 'SPOC')),  # it does not have them
+            ('TASOC', (0.03, 'SPOC')),  # it only has a light curve of another star
+        ):
+            with self.subTest(provenance=provenance):
+                self.assertEqual(self.signal_depth(provenance), expected)
+        self.assertEqual(self.signal_depth('QLP', start=1950, end=1951), (0.03, 'SPOC'))  # no eclipse in these times
+        self.assertEqual(self.signal_depth('TARS', period=6.79), (0.03, 'SPOC'))  # they only line up near bjd0
+        self.assertEqual(self.signal_depth('QLP', bjd0=1953.0), (None, None))  # there are no eclipses
+
+    def test_depth_that_the_origin_needs(self):
+        # the staged star shows the eclipses of the origin, which is 5.3 times brighter, but they are deeper on it than there:
+        self.light_curve(self.STAGED, 0.55, SPOC=0.02)
+        url = reverse('triage_api', kwargs={'tess_id': self.STAGED})
+        [origin] = [star for star in self.client.get(url).json()['stars'] if star['tess_id'] == self.ORIGIN]
+        url = reverse('depths', kwargs={'tess_id': self.STAGED})
+        for provenances, needed in ((['QLP', 'SPOC'], 0.10), (['SPOC'], 0.02)):
+            with self.subTest(provenances=provenances), mock.patch.object(backend, 'syndicated_provenances', return_value=provenances):
+                answer = self.client.get(url, {'provenance': 'SPOC', 'bjd0': 1955.546, 'period': 6.797985}).json()
+                self.assertEqual(answer['signal_provenance'], provenances[0])
+                self.assertEqual(round(answer['signal_depth'] * origin['dilution'][answer['dilution']], 2), needed)
+
+    def test_depth_of_the_signal_without_a_light_curve(self):
+        self.light_curve(self.ORIGIN, 0.17, noise=0.001)
+        self.assertEqual(self.signal_depth('QLP'), (None, None))
+        self.assertEqual(self.signal_depth(''), (None, None))
 
     def test_depths_need_an_ephemeris(self):
         for data in ({'period': 0}, {'period': 'x'}, {'bjd0': 'nan'}, {'end': 'inf'}, {'bjd0': ''}):

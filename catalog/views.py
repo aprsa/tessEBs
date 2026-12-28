@@ -100,15 +100,12 @@ class DetailsView(TemplateView):
         context['list_of_ebs'] = shown
         context['hidden_ebs'] = hidden
 
-        # the other stars with the same signals, and which of them the signals come from, as
-        # far as visitors may know (true_source is None for a star that is not public yet):
+        # the other stars with the same signals, as far as visitors may know:
         linked = EB.objects.visible_to(self.request.user).filter(
             shared_signal__in=[eb.shared_signal_id for eb in shown if eb.shared_signal_id]
         ).select_related('tic', 'shared_signal').order_by('tic__tess_id')
         for eb in shown:
             eb.same_signal = [other for other in linked if other.shared_signal_id == eb.shared_signal_id and other.pk != eb.pk]
-            eb.true_source = next((other for other in eb.same_signal if other.pk == other.shared_signal.true_source_id), None)
-            eb.true_source_separation = tic.separation(eb.true_source.tic) if eb.true_source else None
         context['any_linked'] = any(eb.same_signal for eb in shown)
 
         # the plots are of the first signal shown, unless the address names one:
@@ -782,9 +779,11 @@ class ApiDepthsView(View):
     start, end: float, optional
         The times to use; by default all of them.
 
-    The answer has the `depths`, the `light_lost`, which can be compared between the stars, and
+    The answer has the `depths`, the `light_lost`, which can be compared between the stars,
     `lined_up`, the start and end of the times that they are from if the ephemeris is too far off
-    for all of the times that were asked for.
+    for all of the times that were asked for, and the `signal_depth` of the TIC, which the other
+    stars have to explain, with the `signal_provenance` that it is from and which `dilution` of
+    the stars goes with it.
     """
 
     def get(self, request, tess_id):

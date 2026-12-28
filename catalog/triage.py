@@ -40,10 +40,13 @@ def relate(tic, stars):
     * `dilution`: how many times deeper its eclipses have to be than those that are seen on
       the TIC, if they are its own, and the TIC only shows them because all of its light is
       in the same aperture. If only a part of it is in there, they have to be deeper still.
+      It is one number for depths that are fractions of the light of both stars, `shared`,
+      and another for fractions of the light of the TIC alone, `own` (see
+      Provenance.own_brightness).
     """
     for star in stars:
         relative = brightness(tic, star['Tmag'])
-        star['dilution'] = None if relative is None else 1 + 1 / relative
+        star['dilution'] = None if relative is None else {'shared': 1 + 1 / relative, 'own': 1 / relative}
 
     placed = [star for star in stars if None not in (star['ra'], star['dec'], tic.ra, tic.dec)]
     for star in stars:
@@ -144,27 +147,44 @@ def depths(tic, provenance, bjd0, period, start=None, end=None):
     brighter one. The light that is lost, in units of the light of the TIC, can be compared
     between the stars; it is the most on the star that the eclipses come from.
 
+    Some provenances have no light curve of the TIC, or hardly show its eclipses. How bright
+    another star has to be to cause the signal does not depend on that, so then it follows from
+    the depth in the provenance that shows the eclipses best.
+
     Returns
     -------
     dict
         The `depths` by TESS ID, for the stars that have a light curve of the provenance;
         the `light_lost` by TESS ID, for those whose brightness is known, which is empty if
         the provenance has fluxes from which it does not follow (see
-        Provenance.own_brightness); and `lined_up`, the start and end of the times near
-        bjd0 if that is where the depths are from, otherwise None.
+        Provenance.own_brightness); `lined_up`, the start and end of the times near bjd0 if
+        that is where the depths are from, otherwise None; and `signal_depth`, the depth on
+        the TIC that the other stars have to explain, with the `signal_provenance` that it is
+        from, which are None if no provenance shows the eclipses, and which `dilution` goes
+        with it (see relate()).
     """
-    def measure(star, *times):
+    def measure(star, *times, name=provenance):
         try:
-            return backend.eclipse_depth(star.tess_id, provenance, bjd0, period, *times)
+            return backend.eclipse_depth(star.tess_id, name, bjd0, period, *times)
         except (FileNotFoundError, KeyError, ValueError):  # it has no such light curve
             return None, None
+
+    def is_seen(depth, uncertainty):
+        return depth is not None and depth > 5 * uncertainty
 
     times, lined_up = (start, end), None
     margin = max(14, min(10 * period, 100))  # days
     near = (bjd0 - margin, bjd0 + margin)
-    (everywhere, _), (nearby, uncertainty) = measure(tic, *times), measure(tic, *near)
-    if None not in (everywhere, nearby) and nearby - 5 * uncertainty > max(0.001, 2 * everywhere):
+    own, (nearby, uncertainty) = measure(tic, *times), measure(tic, *near)
+    if None not in (own[0], nearby) and nearby - 5 * uncertainty > max(0.001, 2 * own[0]):
         times = lined_up = near
+        own = nearby, uncertainty
+
+    signal_depth, signal_provenance = (own[0], provenance) if is_seen(*own) else (None, None)
+    everywhere = [(name, *measure(tic, *window, name=name)) for name in backend.syndicated_provenances(tic.tess_id) for window in ((), near)]
+    clearest = max((found for found in everywhere if is_seen(*found[1:])), key=lambda found: found[1] / max(found[2], 1e-6), default=None)
+    if clearest and (signal_depth is None or signal_depth < clearest[1] / 2):
+        signal_provenance, signal_depth, _ = clearest
 
     measured = [(star, measure(star, *times)[0]) for star in [tic, *neighborhood(tic)]]
     measured = [(star, depth, brightness(tic, star.Tmag)) for star, depth in measured if depth is not None]
@@ -174,6 +194,9 @@ def depths(tic, provenance, bjd0, period, start=None, end=None):
             star.tess_id: depth * relative for star, depth, relative in measured if relative is not None
         } if measured and get_provenance(provenance).own_brightness else {},
         'lined_up': lined_up,
+        'signal_depth': signal_depth,
+        'signal_provenance': signal_provenance,
+        'dilution': 'own' if signal_provenance and get_provenance(signal_provenance).own_brightness else 'shared',
     }
 
 

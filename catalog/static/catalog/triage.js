@@ -23,6 +23,9 @@
     let neighbors = null;  // the stars around the TIC that MAST lists, once it has answered
     let depths = null;  // the eclipse depths by TESS ID, once they are measured
     let lightLost = {};  // the light that the stars lose in them, by TESS ID, if the provenance has it
+    let signalDepth = null;  // the depth that the other stars have to explain, the provenance that it is from,
+    let signalProvenance = null;
+    let signalDilution = null;  // and which dilution of the stars goes with it
     let linedUp = null;  // the times that the depths are from, if the eclipses do not line up in all of those in view
     const jobs = new Map();  // what is being done to a star, by TESS ID
     const columns = new Map();  // the plots of the stars that are shown, by TESS ID
@@ -126,8 +129,7 @@
 
     // The least depth on a star that gives the depth seen on the TIC:
     function depthNeeded({dilution}) {
-        const depth = depths?.[target];
-        return depth > 0 && dilution !== null ? depth * dilution : null;
+        return signalDepth !== null && dilution !== null ? signalDepth * dilution[signalDilution] : null;
     }
 
 
@@ -213,12 +215,13 @@
         const rows = [star(target), ...listed];
         const most = Math.max(...rows.map(({tess_id}) => lightLost[tess_id] ?? 0));
 
-        $('own-depth').textContent = depths?.[target] == null ? 'depth' : percent(depths[target]);
+        $('signal-depth').textContent = `${signalDepth === null ? 'depth' : percent(signalDepth)} seen on the target`
+            + (signalDepth === null || signalProvenance === provenance() ? '' : ` in ${signalProvenance}, which shows the eclipses more clearly than ${provenance()}`);
         const able = within.filter(isAble).length;
         $('summary').textContent = [
             neighbors === null ? `asking MAST for the stars within ${radius}″…`
-                : depths?.[target] > 0 ? `${able} of the ${within.length} stars within ${radius}″ are bright enough to cause this signal`
-                    : `${within.length} stars within ${radius}″`,
+                : signalDepth !== null ? `${able} of the ${within.length} stars within ${radius}″ are bright enough to cause this signal`
+                    : `${within.length} stars within ${radius}″` + (depths === null ? '' : '; how deep the eclipses are is not known, so none are left out'),
             ...(compared.length ? [`comparing with ${compared.join(', ')}`] : []),
         ].join('; ');
         $('listed').hidden = within.length <= MOST_LISTED || listed.length < MOST_LISTED;
@@ -270,13 +273,16 @@
         }
         measured = query;
         try {
-            const answer = query ? await ask(`${urls.depths}?${query}`) : {depths: {}, light_lost: {}, lined_up: null};
+            const answer = query ? await ask(`${urls.depths}?${query}`) : {depths: {}, light_lost: {}, lined_up: null, signal_depth: null, signal_provenance: null, dilution: null};
             if (query !== measured) {
                 return;  // something else was selected meanwhile
             }
             depths = answer.depths;
             lightLost = answer.light_lost;
             linedUp = answer.lined_up;
+            signalDepth = answer.signal_depth;
+            signalProvenance = answer.signal_provenance;
+            signalDilution = answer.dilution;
         } catch (error) {
             depths ??= {};
             say('error', `The eclipse depths could not be measured: ${error.message}`);

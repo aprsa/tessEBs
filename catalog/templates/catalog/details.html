@@ -131,19 +131,6 @@
 
     {% if list_of_ebs %}
 
-    {% for eb in list_of_ebs %}
-        {% if eb.shared_signal.true_source_id and eb.shared_signal.true_source_id != eb.pk %}
-            <p class="message message-warning">
-                {% if list_of_ebs|length > 1 %}Signal {{ eb.signal_id }}{% else %}This signal{% endif %} is a false positive: it comes from
-                {% if eb.true_source %}
-                    <a href="{{ eb.true_source.tic.tess_id|stringformat:'010d' }}.{{ eb.true_source.signal_id|stringformat:'02d' }}">TIC {{ eb.true_source.tic.tess_id }}</a>{% if eb.true_source_separation is not None %}, {{ eb.true_source_separation|floatformat:0 }}&Prime; away{% endif %}.
-                {% else %}
-                    another star, which is not public yet.
-                {% endif %}
-            </p>
-        {% endif %}
-    {% endfor %}
-
     <table class="details-table">
         <thead>
             <th><div class="tooltip">Signal<span class="tooltiptext">TIC signal ID</span></div></th>
@@ -272,8 +259,6 @@
                     {% endfor %}
                 </select>
             </label>
-            <button type="button" class="link-button" id="first-days">First 10 days</button>
-            <button type="button" class="link-button" id="all-days">All data</button>
             <span id="lightcurves-note"></span>
         </div>
         <div id="lightcurves" class="drawing">
