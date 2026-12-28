@@ -120,8 +120,6 @@
         range.properties.end.change.connect(rephase);
 
         select.addEventListener('change', () => show(select.value));
-        document.getElementById('first-days').addEventListener('click', () => range.setv({start: lightCurve.first - 0.1, end: lightCurve.first + 10.1}));
-        document.getElementById('all-days').addEventListener('click', () => range.setv({start: range.reset_start, end: range.reset_end}));
         show(select.value);
     }
 
